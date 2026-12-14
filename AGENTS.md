@@ -1,0 +1,146 @@
+# AGENTS.md
+
+> Working notes for agents, not documentation. Written for a reader with no
+> memory between sessions. `README.md` is the human entry point. This file is
+> canonical; `CLAUDE.md` is a symlink to it.
+
+## What this repo is
+
+hellen holds generic agent skills, packaged as a Claude Code plugin
+marketplace. The skills are developed in `NireBryce/nixos-configs` and moved
+here once they work in any repo. Each repo that installs a plugin keeps its own
+facts (branch names, command names, paths) in its own `AGENTS.md` and rule
+files.
+
+As of 2026-12-14 the repo holds a license, `README.md` and this file. No plugin
+exists yet. The plan and its open design questions are in
+[nixos-configs#722](https://github.com/NireBryce/nixos-configs/issues/722) and
+[hellen#1](https://github.com/NireBryce/hellen/issues/1); read those before
+adding structure.
+
+## Hard rules
+
+- **Everything here is public.** Never add a host name, account name, tailnet
+  name, address, secret or security analysis. Check each skill for these
+  before it is added. Security notes stay out of this repo: say what a guard
+  enforces and how it was verified, not what got past it.
+- **A shared skill stays generic.** The test is below, under "What belongs in
+  a shared skill".
+- **File issues and PRs only in `NireBryce/hellen`**, unless the user asks, in
+  their own message, for a specific filing elsewhere.
+- **Do work that will branch, commit or check out in its own `git worktree`**,
+  not a shared checkout, unless the user says otherwise.
+- **Land changes through a branch and a PR into `main`.** The user confirms
+  the merge. The first files in this repo were pushed straight to `main`
+  while it was empty; that is not the pattern from here on.
+- **Commits carry `Co-Authored-By: <your agent name>`**, with no model name
+  and no email (`Co-Authored-By: Claude`). An agent cannot verify which model
+  is running, so the trailer records only what it knows.
+- **Refer to the person as "the user"** in prose. A name in prose claims who
+  runs this repo, which is false for a fork.
+
+## What belongs in a shared skill
+
+A line stays here if it is true and useful in a repo that has never seen
+`nixos-configs`. A line that records a failure which happened in one repo goes
+back to that repo.
+
+- **A trap that comes from how a tool works is shared.** Flakes ignoring
+  untracked files, `${...}` interpolating inside a `''` string, and `cmd |
+  tail` hiding a failing `cmd` hold in every repo that uses the tool, so they
+  stay as plain statements.
+- **A fact about one repo is not shared.** The landing branch, recipe names and
+  their argument order, a host that wipes its root on boot, and cross
+  references to that repo's wiki or lessons stay in that repo.
+- **A shared skill's first step tells the agent to read the repo's own
+  conventions** (`AGENTS.md` and a rule file). Without them the skill uses
+  generic defaults and says that it found no local conventions. An agent that
+  is not told to read the repo layer skips it.
+- **Domains are plugins.** A repo installs only the plugins it uses, so a
+  skill goes in the plugin for the tool it is about. The planned split is in
+  nixos-configs#722.
+
+## Writing a skill
+
+- A skill is `skills/<name>/SKILL.md` inside a plugin. Its frontmatter has
+  only `name`, `description` and `when_to_use`. Do not use `allowed-tools` or
+  command injection in a skill: both run commands without a permission prompt.
+- `description` is one sentence that starts with a verb and says what the skill
+  does ("Adds a package to..."). It holds no paths and no trigger conditions.
+  `when_to_use` holds the phrases a task would say, on one line. Both are
+  plain YAML scalars: do not open either with a quote, and do not put `: ` or
+  ` #` inside.
+- The body opens with the H1, then a `**Form:**` line, then `## Applies to`,
+  which holds the full trigger detail. Other harnesses ignore `when_to_use`, so
+  nothing may live only there.
+- `**Form:** procedure` means the steps run in the same order every time.
+  Write it as a "Why this exists" block, "Before you start", numbered steps, a
+  verification step and "If something fails". `**Form:** heuristics` means the
+  next step depends on what the last one found, so write the reasons instead of
+  a sequence. Choose per skill. A skill that branches once at the start is
+  still a procedure: put a router table first, one numbered runbook per branch,
+  and the shared checks in one place.
+- A skill whose commands rely on guard hooks says so on a `**Needs:**` line
+  under the H1, because those hooks match only one harness's shell tool.
+- Number steps so another skill can cite them, and keep a step's number stable
+  once cited.
+- Keep each skill in one file. Do not add sidecar files next to `SKILL.md`.
+
+## Writing plainly
+
+This applies to everything written here: this file, skills, the README, commit
+messages and PR bodies. The readers are agents and contributors who have not
+seen the history, and they need to act on the text.
+
+- Lead with the instruction or fact, then give the reason in one sentence.
+- A heading is for navigation and the text under it is for clarity. Readers
+  skim without re-reading the heading, so the text has to make sense without
+  its words: the heading is not the first half of a sentence. A bullet is fine.
+  Under "Before you start", write "do all work in a worktree", not "a
+  worktree".
+- Use imperatives for instructions and plain declaratives for facts. Define a
+  term at first use and call the same thing by the same name throughout.
+- Show a command with its expected output instead of describing it with
+  adjectives.
+- Cut emphasis and filler (*deliberately, critically, importantly, notably,
+  actually, genuinely, simply*, "it's worth noting", "turns out"). If a point
+  matters, say what breaks when it is ignored.
+- Say literally what you mean: no metaphors, no rhetorical questions, no "not
+  X, but Y" framing where a direct statement works, and no triplets chosen for
+  rhythm.
+- Do not narrate your own process ("I found", "we discovered"). State the
+  result. For an incident, write one dated line of facts.
+- Name variables for what they hold. No one-character names in any language;
+  `_` for an ignored value is the only exception.
+- Write absolute dates ("as of 2026-12-14"), never "now" or "recently". Do not
+  copy a count, a version or a value from another file: point at the file.
+
+**Kaomoji and emoji go in the transcript only.** In chat replies, start each
+turn with one kaomoji for how you are feeling right now. Add a kaomoji or emoji
+where the words alone leave the tone, or how sure you are, ambiguous. Keep them
+out of anything that leaves the transcript: files, commit messages and PR
+bodies, where a face carries no meaning. A subagent skips the turn prefix.
+
+## Before calling it done
+
+- **Say which rung you reached, never more.** *Read*: you re-read the file
+  after writing it. *Installed*: the plugin installed from this repo into a
+  second repo and the skill appeared in its listing. *Ran*: an agent followed
+  the skill on a real task. Treat an undated "verified" as *read*.
+- **Test a new checker against a case it should catch**, in the same commit.
+- **List the choices you made that the user did not ask for.** When a task
+  changed anything, end the report with a short list: a default picked, scope
+  added or dropped, a behavior that differs from the obvious one. One line
+  each, with how to reverse it. Leave out what this file already settles, and
+  omit the list when there were no choices. In a PR body or commit message,
+  head it "Choices I made that the user didn't ask for".
+- **Mention related documents or research you already hit** while doing the
+  task, one line each with a link. Do not search for them.
+- **Request the features you needed.** When a tool or check made you write a
+  workaround, say so in the report.
+
+## Docs
+
+`README.md` says what the repo is for and its status. When a change makes it
+stale, fix it in the same change. A claim about the state of the repo carries
+its date.

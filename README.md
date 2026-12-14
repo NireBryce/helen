@@ -11,7 +11,7 @@ such as its branch names, command names and paths.
 ## Status
 
 hellen has no plugins yet, so nothing is installable. As of 2026-12-14 it holds
-this README and the license. Progress is tracked in
+this README, an `AGENTS.md` and the license. Progress is tracked in
 [hellen#1](https://github.com/NireBryce/hellen/issues/1) and
 [nixos-configs#722](https://github.com/NireBryce/nixos-configs/issues/722).
 
