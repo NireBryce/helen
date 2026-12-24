@@ -112,9 +112,15 @@ git -C <repo> diff --binary HEAD > <scratch>/moved.patch
 git -C <worktree> apply <scratch>/moved.patch
 ```
 
-Check the worktree holds the edits, then clear the shared copies with `git -C
-<repo> stash push -m "<what>"`. A stash can be recovered; `git checkout --`
-cannot.
+Check the worktree holds the edits, then clear the shared copies. Reset the new
+files first, because `git stash` can fail on a file added with `add -N`:
+
+```sh
+git -C <repo> reset -q -- <new files>
+git -C <repo> stash push --include-untracked -m "<what>" -- <your paths>
+```
+
+A stash can be recovered; edits dropped with `git checkout --` cannot.
 
 **You need a checkout to edit and throw away**, for example to plant a defect
 or test one commit alone:

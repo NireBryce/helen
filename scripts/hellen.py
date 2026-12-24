@@ -233,10 +233,12 @@ def check_links_free(target):
     if not Path(os.path.realpath(directory)).is_relative_to(
             os.path.realpath(target.top)):
         sys.exit(f"{directory} points outside the repository")
+    ours = Path(os.path.realpath(target.folder / "skills"))
     taken = [str(link) for link in target.links()
-             if link.exists() and not link.is_symlink()]
+             if (link.is_symlink() or link.exists())
+             and not Path(os.path.realpath(link)).is_relative_to(ours)]
     if taken:
-        sys.exit("already there and not a link:\n  " + "\n  ".join(taken)
+        sys.exit("already there and not made by sync:\n  " + "\n  ".join(taken)
                  + "\nMove a skill only this repository has to "
                  + f"{target.local}, or delete a copy the shared skill "
                  "replaces, after moving what is specific to this repository "

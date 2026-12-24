@@ -438,6 +438,8 @@ class SettingsTest(Base):
 
     def test_base_falls_back_to_origin_head_then_refuses(self):
         (self.repo / '.hellen/config.toml').unlink()
+        # From 2.48, `git fetch` creates a missing origin/HEAD by itself.
+        git(self.repo, 'config', 'remote.origin.followRemoteHEAD', 'never')
         result = self.run_('new', 'feat/x', '--root', str(self.root))
         self.assertEqual(result.returncode, 1)
         self.assertIn('no base branch', result.stderr)

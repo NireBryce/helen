@@ -138,10 +138,18 @@ class SyncTest(Base):
 
     def test_refuses_to_replace_a_real_skill_directory(self):
         write(self.repo / ".agents/skills/one/SKILL.md", "old copy\n")
-        self.fails("not a link", "sync")
+        self.fails("not made by sync", "sync")
         self.assertEqual((self.repo / ".agents/skills/one/SKILL.md")
                          .read_text(), "old copy\n")
         self.assertFalse((self.folder / "lock.json").exists())
+
+    def test_refuses_to_replace_a_link_it_did_not_make(self):
+        write(self.repo / "store/one/SKILL.md", "kept elsewhere\n")
+        link = self.repo / ".agents/skills/one"
+        link.parent.mkdir(parents=True)
+        link.symlink_to("../../store/one")
+        self.fails("not made by sync", "sync")
+        self.assertEqual((link / "SKILL.md").read_text(), "kept elsewhere\n")
 
     def test_links_through_a_skills_directory_that_is_a_link(self):
         (self.repo / "store/deep/skills").mkdir(parents=True)
