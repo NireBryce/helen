@@ -12,7 +12,7 @@
 current directory. An agent started in another repository passes it.
 
 Settings come from the [use-a-worktree] table of the target repository's
-`.hellen/config.toml` or `.agents/.hellen/config.toml`. All are optional:
+`.helen/config.toml` or `.agents/.helen/config.toml`. All are optional:
 
   base       the ref new branches start from and land on
   root       the directory for worktrees, relative to the main checkout
@@ -71,7 +71,7 @@ import time
 import tomllib
 from pathlib import Path
 
-CONFIG_PATHS = (".hellen/config.toml", ".agents/.hellen/config.toml")
+CONFIG_PATHS = (".helen/config.toml", ".agents/.helen/config.toml")
 ALWAYS_PROTECTED = {"main", "master"}
 LOCAL_GIT_VARIABLES = {
     "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR",
@@ -96,7 +96,7 @@ def main_checkout():
 
 
 def read_settings():
-    """The [use-a-worktree] table of the target repository's hellen config."""
+    """The [use-a-worktree] table of the target repository's helen config."""
     top = Path(git("rev-parse", "--show-toplevel"))
     found = [top / name for name in CONFIG_PATHS if (top / name).is_file()]
     if len(found) > 1:
@@ -130,7 +130,7 @@ def base_of(given, settings):
     base = given or settings.get("base") or origin_head()
     if not base:
         sys.exit("refusing: no base branch. Name one, set `base` in the "
-                 "[use-a-worktree] table of .hellen/config.toml, or run "
+                 "[use-a-worktree] table of .helen/config.toml, or run "
                  "`git remote set-head origin --auto`")
     if git("rev-parse", "-q", "--verify", f"{base}^{{commit}}",
            check=False).returncode:
