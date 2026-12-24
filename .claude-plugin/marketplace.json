@@ -7,6 +7,11 @@
       "name": "agent-workflow",
       "source": "./plugins/agent-workflow",
       "description": "Working in git as an agent: worktrees, landing changes, handoffs and filing issues"
+    },
+    {
+      "name": "nix-flakes",
+      "source": "./plugins/nix-flakes",
+      "description": "Working on a Nix flake: inputs, packages, modules and the traps of flake evaluation"
     }
   ]
 }
