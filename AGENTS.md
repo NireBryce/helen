@@ -100,9 +100,10 @@ back to that repo.
   Write it as a "Why this exists" block, "Before you start", numbered steps, a
   verification step and "If something fails". `**Form:** heuristics` means the
   next step depends on what the last one found, so write the reasons instead of
-  a sequence. Choose per skill. A skill that branches once at the start is
-  still a procedure: put a router table first, one numbered runbook per branch,
-  and the shared checks in one place.
+  a sequence. `**Form:** reference` means separate sections that a reader looks
+  up by case, with no order between them. Choose per skill. A skill that
+  branches once at the start is still a procedure: put a router table first, one
+  numbered runbook per branch, and the shared checks in one place.
 - A skill whose commands rely on guard hooks says so on a `**Needs:**` line
   under the H1, because those hooks match only one harness's shell tool.
 - Number steps so another skill can cite them, and keep a step's number stable
