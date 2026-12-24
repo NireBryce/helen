@@ -15,6 +15,7 @@ helen is new. As of 2026-12-24 it has these skills:
 | --- | --- | --- |
 | `agent-workflow` | `use-a-worktree` | doing work that branches or commits in its own git worktree |
 | `agent-workflow` | `git-archaeology` | finding the commit that changed something, through renames |
+| `agent-workflow` | `boyscouting` | fixing something small beside a change, and leaving the rest alone |
 | `agent-workflow` | `propose-issue` | drafting an issue for a bug found along the way, and asking before filing it |
 | `nix-flakes` | `new-flake-input` | adding or bumping one flake input, and proving its check runs |
 
