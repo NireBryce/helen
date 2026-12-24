@@ -9,8 +9,14 @@ other repo needs.
 
 ## Status
 
-helen is new. As of 2026-12-24 it has one plugin, `agent-workflow`, with one
-skill, `use-a-worktree`. Progress is tracked in
+helen is new. As of 2026-12-24 it has two plugins with one skill each:
+
+| Plugin | Skill | For |
+| --- | --- | --- |
+| `agent-workflow` | `use-a-worktree` | doing work that branches or commits in its own git worktree |
+| `nix-flakes` | `new-flake-input` | adding or bumping one flake input, and proving its check runs |
+
+Progress is tracked in
 [helen#1](https://github.com/NireBryce/helen/issues/1) and
 [nixos-configs#722](https://github.com/NireBryce/nixos-configs/issues/722).
 

@@ -1,0 +1,6 @@
+{
+  "name": "nix-flakes",
+  "description": "Working on a Nix flake: inputs, packages, modules and the traps of flake evaluation",
+  "author": { "name": "NireBryce" },
+  "license": "Apache-2.0"
+}
