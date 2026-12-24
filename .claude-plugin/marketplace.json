@@ -1,0 +1,12 @@
+{
+  "name": "hellen",
+  "description": "Agent skills that work in any repo",
+  "owner": { "name": "NireBryce" },
+  "plugins": [
+    {
+      "name": "agent-workflow",
+      "source": "./plugins/agent-workflow",
+      "description": "Working in git as an agent: worktrees, landing changes, handoffs and filing issues"
+    }
+  ]
+}
