@@ -17,7 +17,7 @@ The script refuses to run without that list, because a pass would then say
 nothing about names. An entry matches as a whole word, in any letter case.
 
 PRIVATE lines fail the run: a listed name; an email address, except at
-example.*, *.invalid and the noreply addresses; a home directory other than a
+example.*, *.invalid, the noreply addresses and `git@`; a home directory other than a
 placeholder; an IP address other than a loopback, unspecified or documentation
 one; a Tailscale network name; the start of a private key.
 
@@ -106,7 +106,8 @@ def private_in(line, names):
         return found
     found += [f"email address {match[0]}" for match in EMAIL.finditer(line)
               if not EMAIL_ALLOWED.search(match[0].split("@")[1])
-              and "noreply" not in match[0]]
+              and "noreply" not in match[0]
+              and not match[0].startswith("git@")]
     found += [f"home directory {match[0]}" for match in HOME.finditer(line)
               if match[1].lower() not in HOME_ALLOWED]
     found += [f"address {match[0]}" for pattern in (IPV4, IPV6)
