@@ -1,4 +1,4 @@
-"""scripts/hellen.py against a throwaway hellen and a throwaway consumer."""
+"""scripts/helen.py against a throwaway helen and a throwaway consumer."""
 import json
 import os
 import shutil
@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-TOOL = ROOT / "scripts" / "hellen.py"
+TOOL = ROOT / "scripts" / "helen.py"
 ENV = dict(os.environ, GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1",
            GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@example.invalid",
            GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@example.invalid")
@@ -29,18 +29,18 @@ def skill(name):
 
 
 class Base(unittest.TestCase):
-    folder_name = ".hellen"
+    folder_name = ".helen"
 
     def setUp(self):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         self.tmp = Path(os.path.realpath(temporary.name))
-        self.source = self.tmp / "hellen"
+        self.source = self.tmp / "helen"
         for name in ("one", "two"):
             write(self.source / f"plugins/plug/skills/{name}/SKILL.md",
                   skill(name))
         write(self.source / "plugins/plug/skills/one/scripts/run.py", "1\n")
-        write(self.source / "scripts/hellen.py", TOOL.read_text())
+        write(self.source / "scripts/helen.py", TOOL.read_text())
         git(self.source, "init", "-q", "-b", "main")
         self.first = self.commit("first")
         self.repo = self.tmp / "repo"
@@ -89,10 +89,10 @@ class SyncTest(Base):
         self.assertEqual(self.commit_in_lock(), self.first)
         self.assertIn("1 shared, 1 local", self.ok("check"))
 
-    def test_the_copied_tool_checks_without_hellen(self):
+    def test_the_copied_tool_checks_without_helen(self):
         self.ok("sync")
         shutil.rmtree(self.source)
-        self.ok("check", tool=self.folder / "hellen.py")
+        self.ok("check", tool=self.folder / "helen.py")
 
     def test_stays_on_the_locked_commit_until_update(self):
         self.ok("sync")
@@ -175,10 +175,10 @@ class SyncTest(Base):
 
 
 class SyncUnderAgentsTest(SyncTest):
-    folder_name = ".agents/.hellen"
+    folder_name = ".agents/.helen"
 
     def test_refuses_two_config_folders(self):
-        write(self.repo / ".hellen/config.toml", "skills = []\n")
+        write(self.repo / ".helen/config.toml", "skills = []\n")
         self.fails("exactly one of", "sync")
 
 
@@ -190,7 +190,7 @@ class CheckTest(Base):
         cases = (
             ("edited: ", lambda: write(remote / "SKILL.md", "x")),
             ("missing: ", (remote / "scripts/run.py").unlink),
-            ("not from hellen: ", lambda: write(remote / "extra.md", "x")),
+            ("not from helen: ", lambda: write(remote / "extra.md", "x")),
             ("not linked: ", (self.repo / ".agents/skills/one").unlink),
             ("extension of no listed skill: oen.md", lambda: write(
                 self.folder / "skills/extensions/oen.md", "x")),

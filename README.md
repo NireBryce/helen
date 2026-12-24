@@ -1,64 +1,64 @@
-# hellen
+# helen
 
 Agent skills that work in any repo, with the scripts they run.
 
 A skill is a `SKILL.md` file that a coding agent loads when a task matches it.
-hellen's skills are developed for use across several repos. Each repo keeps
+helen's skills are developed for use across several repos. Each repo keeps
 only what is specific to it: an extension to a shared skill, or a skill no
 other repo needs.
 
 ## Status
 
-hellen is new. As of 2026-12-24 it has one plugin, `agent-workflow`, with one
+helen is new. As of 2026-12-24 it has one plugin, `agent-workflow`, with one
 skill, `use-a-worktree`. Progress is tracked in
-[hellen#1](https://github.com/NireBryce/hellen/issues/1) and
+[helen#1](https://github.com/NireBryce/helen/issues/1) and
 [nixos-configs#722](https://github.com/NireBryce/nixos-configs/issues/722).
 
 The scripts need Python 3.11 or newer and git, and nothing else.
 
 ## Three ways to use the skills
 
-**Start the agent in hellen.** Clone it, start the agent there, and name the
+**Start the agent in helen.** Clone it, start the agent there, and name the
 repo to work on. Every shared skill is available, and each one reads the
 extension kept in the repo it is changing.
 
 ```sh
-git clone https://github.com/NireBryce/hellen
-cd hellen
+git clone https://github.com/NireBryce/helen
+cd helen
 claude --add-dir ../my-repo
 ```
 
 **Copy skills into a repo.** Use this when the agent starts in the repo itself,
-as in a cloud session or an editor. Write `.hellen/config.toml` in the repo:
+as in a cloud session or an editor. Write `.helen/config.toml` in the repo:
 
 ```toml
 skills = ["use-a-worktree"]
 ```
 
-Then run sync from a hellen checkout, and commit what it writes:
+Then run sync from a helen checkout, and commit what it writes:
 
 ```console
-$ python3 scripts/hellen.py sync --repo ../my-repo
+$ python3 scripts/helen.py sync --repo ../my-repo
 linked .agents/skills/use-a-worktree
 linked .claude/skills
-synced 1 skill(s) from hellen f9427d4c1b2a
+synced 1 skill(s) from helen f9427d4c1b2a
 ```
 
 **Install the Claude Code plugin.** Skills are then named with a prefix, such
 as `agent-workflow:use-a-worktree`.
 
 ```text
-/plugin marketplace add NireBryce/hellen
-/plugin install agent-workflow@hellen
+/plugin marketplace add NireBryce/helen
+/plugin install agent-workflow@helen
 ```
 
-An agent in a repo with none of these can clone hellen into a scratch
-directory, run `python3 scripts/hellen.py list` there for the path of each
+An agent in a repo with none of these can clone helen into a scratch
+directory, run `python3 scripts/helen.py list` there for the path of each
 `SKILL.md`, and read the one it needs.
 
 ## The config folder in a repo
 
-The folder is `.hellen/` or `.agents/.hellen/`, whichever the repo prefers. A
+The folder is `.helen/` or `.agents/.helen/`, whichever the repo prefers. A
 repo that has both gets an error.
 
 | Path in the folder | Written by | Holds |
@@ -67,12 +67,12 @@ repo that has both gets an error.
 | `skills/extensions/<name>.md` | you | what this repo adds to the shared skill `<name>` |
 | `skills/local/<name>/` | you | a skill only this repo has |
 | `skills/remote/<name>/` | sync | an exact copy of a shared skill |
-| `lock.json` | sync | the hellen commit the copies came from, and their hashes |
-| `hellen.py` | sync | a copy of the tool, so the repo can check itself |
+| `lock.json` | sync | the helen commit the copies came from, and their hashes |
+| `helen.py` | sync | a copy of the tool, so the repo can check itself |
 
 `sync` links the remote and local skills into `.agents/skills/`. Extensions and
 settings are read from the repo being changed, so they also work when the agent
-starts in hellen and nothing has been copied.
+starts in helen and nothing has been copied.
 
 This `config.toml` tells `use-a-worktree` where branches start:
 
@@ -87,16 +87,16 @@ protected = ["release"]
 To check the copies, for example in CI:
 
 ```console
-$ python3 .hellen/hellen.py check
+$ python3 .helen/helen.py check
 ok: 1 shared, 0 local
 ```
 
 `check` fails when a copy was edited, a link is missing, or an extension names
 a skill the repo does not list.
 
-To move to hellen's newest commit, run `python3 .hellen/hellen.py sync
---update`. To try an edit before it lands in hellen, run sync with `--from
-<your hellen checkout>`; `check` fails until the edit is committed there and
+To move to helen's newest commit, run `python3 .helen/helen.py sync
+--update`. To try an edit before it lands in helen, run sync with `--from
+<your helen checkout>`; `check` fails until the edit is committed there and
 synced again.
 
 ## What goes in a shared skill
@@ -117,7 +117,7 @@ A step the skill repeats the same way every time is a script in the skill's
 Everything here is public, so each skill is checked for host names, account
 names and security notes before it is added.
 
-## Working on hellen
+## Working on helen
 
 ```sh
 python3 -m unittest discover -t . -s tests
@@ -127,4 +127,4 @@ python3 -m unittest discover -t . -s tests
 
 ## License
 
-hellen is licensed under the [Apache License 2.0](LICENSE).
+helen is licensed under the [Apache License 2.0](LICENSE).

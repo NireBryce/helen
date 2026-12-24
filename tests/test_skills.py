@@ -28,7 +28,7 @@ def problems(folder_name, text):
         found.append("description is over the spec's 1024 characters")
     if "**Form:**" not in text or "\n## Applies to\n" not in text:
         found.append("no Form line or Applies to section")
-    if f".hellen/skills/extensions/{folder_name}.md" not in text:
+    if f".helen/skills/extensions/{folder_name}.md" not in text:
         found.append("does not tell the agent to read the extension")
     return found
 
@@ -52,7 +52,7 @@ class SkillTest(unittest.TestCase):
                 ("description: ", "description: \""),
                 ("when_to_use: ", "allowed-tools: "),
                 ("**Form:**", ""),
-                (".hellen/skills/extensions/", "")):
+                (".helen/skills/extensions/", "")):
             with self.subTest(old=old):
                 self.assertTrue(problems(name, good.replace(old, new)))
 

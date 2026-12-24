@@ -1,36 +1,36 @@
 #!/usr/bin/env python3
-"""List hellen's skills, copy chosen ones into a repository, and check the
+"""List helen's skills, copy chosen ones into a repository, and check the
 copies.
 
-  hellen.py list
-  hellen.py sync  [--repo DIR] [--update] [--from DIR] [--force]
-  hellen.py check [--repo DIR]
+  helen.py list
+  helen.py sync  [--repo DIR] [--update] [--from DIR] [--force]
+  helen.py check [--repo DIR]
 
-`list` prints each skill of the hellen checkout this file is in: its name,
+`list` prints each skill of the helen checkout this file is in: its name,
 the path of its SKILL.md, and its description.
 
-`sync` and `check` act on a repository's config folder, `.hellen/` or
-`.agents/.hellen/` at its top (having both is an error):
+`sync` and `check` act on a repository's config folder, `.helen/` or
+`.agents/.helen/` at its top (having both is an error):
 
   config.toml             written by hand; see below
-  lock.json               written by sync: the hellen commit, file hashes
-  hellen.py               written by sync: a copy of this file, so the
-                          repository can run `check` with no hellen checkout
-  skills/remote/<name>/   written by sync: exact copies of hellen's skills
+  lock.json               written by sync: the helen commit, file hashes
+  helen.py               written by sync: a copy of this file, so the
+                          repository can run `check` with no helen checkout
+  skills/remote/<name>/   written by sync: exact copies of helen's skills
   skills/extensions/<name>.md   this repository's additions to a shared skill
   skills/local/<name>/    skills only this repository has
 
 config.toml:
 
   skills = ["use-a-worktree"]                      # required
-  source = "https://github.com/NireBryce/hellen"   # optional, this default
+  source = "https://github.com/NireBryce/helen"   # optional, this default
   ref = "main"                                     # optional, this default
 
 `sync` copies the listed skills from the commit in lock.json. With no lock
 file, or with --update, it takes the commit `ref` names and records it. It
 then links every remote and local skill into `.agents/skills/`, and creates
 the `.claude/skills` link to that directory when the path is free. --from
-copies from a local hellen checkout instead, uncommitted edits included;
+copies from a local helen checkout instead, uncommitted edits included;
 `check` fails on a copy of uncommitted edits, so one cannot land unnoticed.
 sync refuses to overwrite a remote copy that was edited, unless --force.
 
@@ -53,8 +53,8 @@ import tempfile
 import tomllib
 from pathlib import Path
 
-CONFIG_DIRS = (".hellen", ".agents/.hellen")
-DEFAULT_SOURCE = "https://github.com/NireBryce/hellen"
+CONFIG_DIRS = (".helen", ".agents/.helen")
+DEFAULT_SOURCE = "https://github.com/NireBryce/helen"
 SKILL_NAME = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
 CACHE = "__pycache__"
 
@@ -67,7 +67,7 @@ def git(*args, cwd=None):
     return result.stdout.strip()
 
 
-# ---- a hellen checkout -------------------------------------------------
+# ---- a helen checkout -------------------------------------------------
 
 def frontmatter(skill_file):
     """The `key: value` lines of a SKILL.md's frontmatter."""
@@ -83,7 +83,7 @@ def frontmatter(skill_file):
 
 
 def shared_skills(checkout):
-    """{skill name: directory} over every plugin of a hellen checkout."""
+    """{skill name: directory} over every plugin of a helen checkout."""
     found = {}
     for skill_file in sorted(checkout.glob("plugins/*/skills/*/SKILL.md")):
         name = skill_file.parent.name
@@ -96,7 +96,7 @@ def shared_skills(checkout):
 def cmd_list(_args):
     skills = shared_skills(Path(__file__).resolve().parent.parent)
     if not skills:
-        sys.exit("no skills here; run `list` from a hellen checkout")
+        sys.exit("no skills here; run `list` from a helen checkout")
     for name, directory in skills.items():
         skill_file = directory / "SKILL.md"
         print(f"{name}\n  {skill_file}\n  "
@@ -157,7 +157,7 @@ class Target:
         paths = [path for path in self.remote.rglob("*")
                  if (path.is_file() or path.is_symlink())
                  and CACHE not in path.parts]
-        tool = self.folder / "hellen.py"
+        tool = self.folder / "helen.py"
         if tool.is_file():
             paths.append(tool)
         return {str(path.relative_to(self.folder)): digest(path)
@@ -171,7 +171,7 @@ class Target:
             if name not in present:
                 rows.append(f"missing: {name}")
             elif name not in locked:
-                rows.append(f"not from hellen: {name}")
+                rows.append(f"not from helen: {name}")
             elif locked[name] != present[name]:
                 rows.append(f"edited: {name}")
         return rows
@@ -202,8 +202,8 @@ def points_at(link, directory):
 # ---- sync --------------------------------------------------------------
 
 def fetch(target, update, scratch):
-    """Check out the wanted hellen commit under scratch -> (path, commit)."""
-    checkout = Path(scratch) / "hellen"
+    """Check out the wanted helen commit under scratch -> (path, commit)."""
+    checkout = Path(scratch) / "helen"
     git("clone", "-q", "--no-checkout", "--", target.source, str(checkout))
     commit = None if update else target.lock.get("commit")
     if not commit:
@@ -221,7 +221,7 @@ def fetch(target, update, scratch):
 
 
 def local_source(path):
-    """A local hellen checkout -> (path, commit, or None when it is dirty)."""
+    """A local helen checkout -> (path, commit, or None when it is dirty)."""
     checkout = Path(git("rev-parse", "--show-toplevel", cwd=path))
     dirty = git("status", "--porcelain", cwd=checkout)
     return checkout, None if dirty else git("rev-parse", "HEAD", cwd=checkout)
@@ -278,7 +278,7 @@ def cmd_sync(args):
     edits = target.edited()
     if edits and not args.force:
         sys.exit("refusing to overwrite:\n  " + "\n  ".join(edits)
-                 + "\nMake the change in hellen or in an extension, then "
+                 + "\nMake the change in helen or in an extension, then "
                  "run sync with --force")
     check_links_free(target)
     with tempfile.TemporaryDirectory() as scratch:
@@ -289,23 +289,23 @@ def cmd_sync(args):
         available = shared_skills(checkout)
         missing = [name for name in target.skills if name not in available]
         if missing:
-            sys.exit("hellen has no skill named " + ", ".join(missing))
+            sys.exit("helen has no skill named " + ", ".join(missing))
         for name in target.skills:
             for path in available[name].rglob("*"):
                 if path.is_symlink():
-                    sys.exit(f"hellen's {name} holds a symlink: {path.name}")
+                    sys.exit(f"helen's {name} holds a symlink: {path.name}")
         if target.remote.exists():
             shutil.rmtree(target.remote)
         for name in target.skills:
             shutil.copytree(available[name], target.remote / name,
                             ignore=shutil.ignore_patterns(CACHE))
-        shutil.copyfile(checkout / "scripts" / "hellen.py",
-                        target.folder / "hellen.py")
+        shutil.copyfile(checkout / "scripts" / "helen.py",
+                        target.folder / "helen.py")
     target.lock_file.write_text(json.dumps(
         {"commit": commit, "files": target.written_files()}, indent=2) + "\n")
     write_links(target)
     print(f"synced {len(target.skills)} skill(s) from "
-          + (f"hellen {commit[:12]}" if commit else "uncommitted edits"))
+          + (f"helen {commit[:12]}" if commit else "uncommitted edits"))
     return 0
 
 
@@ -317,7 +317,7 @@ def cmd_check(args):
     if not target.lock:
         problems = ["no lock.json; run sync"]
     elif not target.lock.get("commit"):
-        problems.append("synced from uncommitted edits; land them in hellen "
+        problems.append("synced from uncommitted edits; land them in helen "
                         "and run sync --update")
     for name in target.name_clashes():
         problems.append(f"both shared and local: {name}")
@@ -342,7 +342,7 @@ def cmd_check(args):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(prog="hellen.py",
+    parser = argparse.ArgumentParser(prog="helen.py",
                                      description=__doc__.split("\n\n")[0])
     commands = parser.add_subparsers(dest="command", required=True)
     listing = commands.add_parser("list", help="list this checkout's skills")
@@ -352,7 +352,7 @@ def main(argv=None):
     sync.add_argument("--update", action="store_true",
                       help="move to the commit `ref` names now")
     sync.add_argument("--from", dest="source_dir", metavar="DIR",
-                      help="copy from this local hellen checkout")
+                      help="copy from this local helen checkout")
     sync.add_argument("--force", action="store_true",
                       help="overwrite edited copies")
     sync.set_defaults(run=cmd_sync)

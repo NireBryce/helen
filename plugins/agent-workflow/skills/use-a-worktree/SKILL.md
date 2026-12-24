@@ -44,8 +44,8 @@ the session started in. Use its path as `<repo>` in every command below.
    git -C <repo> rev-parse --show-toplevel
    ```
 
-   - `<top>/.hellen/skills/extensions/use-a-worktree.md`
-   - `<top>/.agents/.hellen/skills/extensions/use-a-worktree.md`
+   - `<top>/.helen/skills/extensions/use-a-worktree.md`
+   - `<top>/.agents/.helen/skills/extensions/use-a-worktree.md`
 
    Follow the extension where it differs from this file. If neither exists,
    read the repository's `AGENTS.md` or `CLAUDE.md` for the branch that work
@@ -59,7 +59,7 @@ the session started in. Use its path as `<repo>` in every command below.
 
    It fetches, branches from `<base>` and prints one line, the new path. Pass
    `<base>` (such as `origin/main`) when step 1 named a landing branch and the
-   repository's `.hellen/config.toml` does not set one. Without either, the
+   repository's `.helen/config.toml` does not set one. Without either, the
    script uses the branch `origin/HEAD` names, which can be out of date in an
    old clone.
 

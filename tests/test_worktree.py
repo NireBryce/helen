@@ -74,8 +74,8 @@ class Base(unittest.TestCase):
         git(self.t, 'init', '-q', '--bare', '-b', 'experimental', str(self.origin))
         self.repo = self.t / 'repo'
         git(self.t, 'init', '-q', '-b', 'experimental', str(self.repo))
-        (self.repo / '.hellen').mkdir()
-        (self.repo / '.hellen/config.toml').write_text(CONFIG)
+        (self.repo / '.helen').mkdir()
+        (self.repo / '.helen/config.toml').write_text(CONFIG)
         (self.repo / '.gitignore').write_text('.claude/worktrees/\n')
         git(self.repo, 'add', '.')
         commit(self.repo, 'base')
@@ -437,7 +437,7 @@ class SettingsTest(Base):
         self.assertIn('feat/hook', self.branches())
 
     def test_base_falls_back_to_origin_head_then_refuses(self):
-        (self.repo / '.hellen/config.toml').unlink()
+        (self.repo / '.helen/config.toml').unlink()
         # From 2.48, `git fetch` creates a missing origin/HEAD by itself.
         git(self.repo, 'config', 'remote.origin.followRemoteHEAD', 'never')
         result = self.run_('new', 'feat/x', '--root', str(self.root))
@@ -456,17 +456,17 @@ class SettingsTest(Base):
         self.assertNotIn('feat/x', self.branches())
 
     def test_reads_the_config_under_agents_and_refuses_two(self):
-        other = self.repo / '.agents/.hellen'
+        other = self.repo / '.agents/.helen'
         other.mkdir(parents=True)
         (other / 'config.toml').write_text(CONFIG)
         result = self.run_('new', 'feat/x', '--root', str(self.root))
         self.assertEqual(result.returncode, 1)
         self.assertIn('keep one', result.stderr)
-        (self.repo / '.hellen/config.toml').unlink()
+        (self.repo / '.helen/config.toml').unlink()
         self.new('feat/x')
 
     def test_refuses_an_unknown_key(self):
-        (self.repo / '.hellen/config.toml').write_text(
+        (self.repo / '.helen/config.toml').write_text(
             '[use-a-worktree]\nbse = "origin/experimental"\n')
         result = self.run_('new', 'feat/x', '--root', str(self.root))
         self.assertEqual(result.returncode, 1)

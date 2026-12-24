@@ -6,7 +6,7 @@
 
 ## What this repo is
 
-hellen holds generic agent skills and the scripts they run. The skills were
+helen holds generic agent skills and the scripts they run. The skills were
 developed in `NireBryce/nixos-configs` and move here once they work in any repo.
 Each repo that uses one keeps its own facts (branch names, command names,
 paths) in its own config folder.
@@ -16,22 +16,22 @@ working:
 
 - **The agent starts in this checkout** and works on other repos from here.
   `.claude/skills` and `.agents/skills` hold a link to every shared skill.
-- **`scripts/hellen.py sync` copies them** into a repo's `.hellen/skills/remote/`.
+- **`scripts/helen.py sync` copies them** into a repo's `.helen/skills/remote/`.
 - **Claude Code installs a plugin** from `.claude-plugin/marketplace.json`.
 
 If you were started here to work on another repo, that repo's `AGENTS.md`
 governs the work there. Read it before changing anything in it. The hard rules
-below are for changes to hellen.
+below are for changes to helen.
 
 | Path | Holds |
 | --- | --- |
 | `plugins/<plugin>/skills/<name>/` | one shared skill: `SKILL.md`, and `scripts/` when it needs them |
-| `scripts/hellen.py` | `list`, `sync` and `check`; its docstring defines a repo's config folder |
+| `scripts/helen.py` | `list`, `sync` and `check`; its docstring defines a repo's config folder |
 | `tests/` | the tests, and the checks on each skill's shape |
 
 The plan for which skills move, and in what order, is in
 [nixos-configs#722](https://github.com/NireBryce/nixos-configs/issues/722) and
-[hellen#1](https://github.com/NireBryce/hellen/issues/1); read those before
+[helen#1](https://github.com/NireBryce/helen/issues/1); read those before
 adding a plugin.
 
 ## Hard rules
@@ -42,7 +42,7 @@ adding a plugin.
   enforces and how it was verified, not what got past it.
 - **A shared skill stays generic.** The test is below, under "What belongs in
   a shared skill".
-- **File issues and PRs only in `NireBryce/hellen`**, unless the user asks, in
+- **File issues and PRs only in `NireBryce/helen`**, unless the user asks, in
   their own message, for a specific filing elsewhere.
 - **Do work that will branch, commit or check out in its own `git worktree`**,
   not a shared checkout, unless the user says otherwise.
@@ -69,7 +69,7 @@ back to that repo.
   their argument order, a host that wipes its root on boot, and cross
   references to that repo's wiki or lessons stay in that repo.
 - **A shared skill's first step tells the agent to read the target repo's
-  extension**, `.hellen/skills/extensions/<name>.md` or the same path under
+  extension**, `.helen/skills/extensions/<name>.md` or the same path under
   `.agents/`. The target repo is the one being changed, which is not always the
   one the session started in. Without an extension the skill uses generic
   defaults and says so. An agent that is not told to read the extension skips
