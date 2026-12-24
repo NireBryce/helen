@@ -36,8 +36,9 @@ repository that needed it.
   `<helen>/AGENTS.md`, and the `AGENTS.md` of `<source>`.
 - Check that `<source>` lists its private names, as `private` in the
   `[move-skill]` table of its `.helen/config.toml`: hosts, accounts, networks
-  and private repositories. If it does not, ask the user which names to list.
-  Step 7 refuses to run without them.
+  and private repositories. A short list is enough, because step 7 does not rely
+  on it alone. If there is none, ask the user which names to list; the script in
+  step 7 refuses to run without them.
 
 ## Steps
 
@@ -94,8 +95,12 @@ repository that needed it.
    python3 -m unittest discover -t . -s tests
    ```
 
-7. **Check for private names** in everything that will be public. That
-   includes the commit message and the PR body:
+7. **Check for names that belong to one repository**, in everything that will be
+   public. That includes the commit message and the PR body. Do both parts: the
+   script knows only the names on its list and a few patterns, and a reader
+   skims past a name that looks like an ordinary word.
+
+   First, run the script:
 
    ```sh
    python3 <skill>/scripts/scrub.py --source <source> <each new or changed file>
@@ -104,9 +109,27 @@ repository that needed it.
 
    `PRIVATE` lines fail the check: fix each one. Read each `LOCAL` line and
    decide by the table in step 2; a dated example or an issue link can be right.
-   The script finds names, not meaning. Read the text once more yourself for a
-   description of how one network or machine is protected, which no pattern
-   finds and which stays out.
+
+   Then check the text yourself, as if the script had not run. Go through it
+   line by line, examples and code comments included, and write down every
+   name: of a machine, person, account, network, domain, service, repository,
+   directory, branch or command. For each one, ask whether a reader who has
+   never seen `<source>` would know what it is.
+
+   | The name | Do this |
+   | --- | --- |
+   | belongs to a public tool, such as `git` or `flake.lock` | keep it |
+   | is a placeholder, such as `<repo>` or `feat/<thing>` | keep it |
+   | exists only in `<source>` or on its machines | replace it with a placeholder, or move the line to the extension |
+   | is one you cannot place | search for it in `<source>`; if it is defined there, treat it as the row above |
+
+   Look for descriptions as well as names. "The laptop that wipes its root on
+   boot" identifies a machine, and how one network or machine is protected stays
+   out of helen altogether.
+
+   Put the names you replaced in your report to the user, and not in the PR. If
+   the script missed one that identifies a machine, an account or a network,
+   suggest adding it to `private`.
 
 8. **Have an agent follow the skill** on a small throwaway repository, started
    in `<helen>`. Give that repository an extension with one rule that the shared
