@@ -9,11 +9,12 @@ other repo needs.
 
 ## Status
 
-helen is new. As of 2026-12-24 it has two plugins with one skill each:
+helen is new. As of 2026-12-24 it has these skills:
 
 | Plugin | Skill | For |
 | --- | --- | --- |
 | `agent-workflow` | `use-a-worktree` | doing work that branches or commits in its own git worktree |
+| `agent-workflow` | `git-archaeology` | finding the commit that changed something, through renames |
 | `nix-flakes` | `new-flake-input` | adding or bumping one flake input, and proving its check runs |
 
 Progress is tracked in
