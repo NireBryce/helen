@@ -129,7 +129,14 @@ names and security notes before it is added.
 python3 -m unittest discover -t . -s tests
 ```
 
-`AGENTS.md` has the rules for adding a skill.
+`AGENTS.md` has the rules for adding a skill. To move one here from another
+repo, start an agent in helen and ask it to use `move-skill-to-helen`. That
+repo lists the names that must not be published in its `config.toml`:
+
+```toml
+[move-skill]
+private = ["myhost", "myaccount"]
+```
 
 ## License
 

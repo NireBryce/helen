@@ -15,7 +15,8 @@ The skills reach an agent in three ways, and a change has to keep all three
 working:
 
 - **The agent starts in this checkout** and works on other repos from here.
-  `.claude/skills` and `.agents/skills` hold a link to every shared skill.
+  `.agents/skills` holds a link to every shared skill, and `.claude/skills` is a
+  link to that directory.
 - **`scripts/helen.py sync` copies them** into a repo's `.helen/skills/remote/`.
 - **Claude Code installs a plugin** from `.claude-plugin/marketplace.json`.
 
@@ -26,6 +27,7 @@ below are for changes to helen.
 | Path | Holds |
 | --- | --- |
 | `plugins/<plugin>/skills/<name>/` | one shared skill: `SKILL.md`, and `scripts/` when it needs them |
+| `.agents/skills/<name>/` | a link to each shared skill, and as real directories the skills for work on helen itself, which are not synced or published |
 | `scripts/helen.py` | `list`, `sync` and `check`; its docstring defines a repo's config folder |
 | `tests/` | the tests, and the checks on each skill's shape |
 
@@ -109,6 +111,7 @@ back to that repo.
   folder, as Python 3.11+ using only the standard library, with a test in
   `tests/`. Say in `SKILL.md` what the script does and refuses. A judgment
   stays in the text. Do not split the text itself into several files.
+- Move an existing skill here with skill `move-skill-to-helen`, one skill per PR.
 - Link a new skill from `.agents/skills/<name>`; `tests/test_skills.py` fails
   until it is linked.
 

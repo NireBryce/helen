@@ -1,4 +1,4 @@
-"""Every shared skill is listed, linked and shaped as AGENTS.md says."""
+"""Every skill is shaped as AGENTS.md says, and every shared one is linked."""
 import json
 import re
 import unittest
@@ -6,10 +6,13 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SKILL_FILES = sorted(ROOT.glob("plugins/*/skills/*/SKILL.md"))
+# Skills for work on helen itself are real directories, not links to a plugin.
+OWN_SKILL_FILES = sorted(path for path in ROOT.glob(".agents/skills/*/SKILL.md")
+                         if not path.parent.is_symlink())
 ALLOWED = {"name", "description", "when_to_use"}
 
 
-def problems(folder_name, text):
+def problems(folder_name, text, shared=True):
     """What is wrong with a SKILL.md's text, one string each."""
     match = re.match(r"---\n(.*?)\n---\n", text, re.S)
     if not match:
@@ -28,7 +31,7 @@ def problems(folder_name, text):
         found.append("description is over the spec's 1024 characters")
     if "**Form:**" not in text or "\n## Applies to\n" not in text:
         found.append("no Form line or Applies to section")
-    if f".helen/skills/extensions/{folder_name}.md" not in text:
+    if shared and f".helen/skills/extensions/{folder_name}.md" not in text:
         found.append("does not tell the agent to read the extension")
     return found
 
@@ -42,6 +45,14 @@ class SkillTest(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertEqual(
                     problems(path.parent.name, path.read_text()), [])
+        for path in OWN_SKILL_FILES:
+            with self.subTest(path=path):
+                self.assertEqual(problems(path.parent.name, path.read_text(),
+                                          shared=False), [])
+
+    def test_no_skill_of_helens_own_hides_a_shared_one(self):
+        own = {path.parent.name for path in OWN_SKILL_FILES}
+        self.assertFalse(own & {path.parent.name for path in SKILL_FILES})
 
     def test_shape_check_catches_each_problem(self):
         good = SKILL_FILES[0].read_text()
@@ -58,7 +69,8 @@ class SkillTest(unittest.TestCase):
 
     def test_each_skill_is_linked_for_a_session_started_here(self):
         links = {path.name: path.resolve()
-                 for path in (ROOT / ".claude/skills").iterdir()}
+                 for path in (ROOT / ".claude/skills").iterdir()
+                 if path.is_symlink()}
         self.assertEqual(links, {path.parent.name: path.parent
                                  for path in SKILL_FILES})
 
