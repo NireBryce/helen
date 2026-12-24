@@ -19,6 +19,7 @@ helen is new. As of 2026-12-24 it has these skills:
 | `agent-workflow` | `propose-issue` | drafting an issue for a bug found along the way, and asking before filing it |
 | `agent-workflow` | `fact-hygiene` | writing facts, dates and cross-references that do not go stale |
 | `agent-workflow` | `investigate-bug` | taking a reported bug from a search for a record to a failing test and a fix |
+| `agent-workflow` | `handoff` | handing work to a fresh session through a pull request, and picking one up |
 | `nix-flakes` | `new-flake-input` | adding or bumping one flake input, and proving its check runs |
 
 Progress is tracked in
