@@ -6,17 +6,33 @@
 
 ## What this repo is
 
-hellen holds generic agent skills, packaged as a Claude Code plugin
-marketplace. The skills are developed in `NireBryce/nixos-configs` and moved
-here once they work in any repo. Each repo that installs a plugin keeps its own
-facts (branch names, command names, paths) in its own `AGENTS.md` and rule
-files.
+hellen holds generic agent skills and the scripts they run. The skills were
+developed in `NireBryce/nixos-configs` and move here once they work in any repo.
+Each repo that uses one keeps its own facts (branch names, command names,
+paths) in its own config folder.
 
-As of 2026-12-14 the repo holds a license, `README.md` and this file. No plugin
-exists yet. The plan and its open design questions are in
+The skills reach an agent in three ways, and a change has to keep all three
+working:
+
+- **The agent starts in this checkout** and works on other repos from here.
+  `.claude/skills` and `.agents/skills` hold a link to every shared skill.
+- **`scripts/hellen.py sync` copies them** into a repo's `.hellen/skills/remote/`.
+- **Claude Code installs a plugin** from `.claude-plugin/marketplace.json`.
+
+If you were started here to work on another repo, that repo's `AGENTS.md`
+governs the work there. Read it before changing anything in it. The hard rules
+below are for changes to hellen.
+
+| Path | Holds |
+| --- | --- |
+| `plugins/<plugin>/skills/<name>/` | one shared skill: `SKILL.md`, and `scripts/` when it needs them |
+| `scripts/hellen.py` | `list`, `sync` and `check`; its docstring defines a repo's config folder |
+| `tests/` | the tests, and the checks on each skill's shape |
+
+The plan for which skills move, and in what order, is in
 [nixos-configs#722](https://github.com/NireBryce/nixos-configs/issues/722) and
 [hellen#1](https://github.com/NireBryce/hellen/issues/1); read those before
-adding structure.
+adding a plugin.
 
 ## Hard rules
 
@@ -52,10 +68,15 @@ back to that repo.
 - **A fact about one repo is not shared.** The landing branch, recipe names and
   their argument order, a host that wipes its root on boot, and cross
   references to that repo's wiki or lessons stay in that repo.
-- **A shared skill's first step tells the agent to read the repo's own
-  conventions** (`AGENTS.md` and a rule file). Without them the skill uses
-  generic defaults and says that it found no local conventions. An agent that
-  is not told to read the repo layer skips it.
+- **A shared skill's first step tells the agent to read the target repo's
+  extension**, `.hellen/skills/extensions/<name>.md` or the same path under
+  `.agents/`. The target repo is the one being changed, which is not always the
+  one the session started in. Without an extension the skill uses generic
+  defaults and says so. An agent that is not told to read the extension skips
+  it.
+- **A script takes the target repo as an argument** (`--repo`) and reads its
+  settings from the `[<skill name>]` table of that repo's `config.toml`. Never
+  hardcode a branch or a directory layout.
 - **Domains are plugins.** A repo installs only the plugins it uses, so a
   skill goes in the plugin for the tool it is about. The planned split is in
   nixos-configs#722.
@@ -84,7 +105,12 @@ back to that repo.
   under the H1, because those hooks match only one harness's shell tool.
 - Number steps so another skill can cite them, and keep a step's number stable
   once cited.
-- Keep each skill in one file. Do not add sidecar files next to `SKILL.md`.
+- Put a step that runs the same way every time in the skill's `scripts/`
+  folder, as Python 3.11+ using only the standard library, with a test in
+  `tests/`. Say in `SKILL.md` what the script does and refuses. A judgment
+  stays in the text. Do not split the text itself into several files.
+- Link a new skill from `.agents/skills/<name>`; `tests/test_skills.py` fails
+  until it is linked.
 
 ## Writing plainly
 
@@ -123,10 +149,12 @@ bodies, where a face carries no meaning. A subagent skips the turn prefix.
 
 ## Before calling it done
 
+- **Run the tests**: `python3 -m unittest discover -t . -s tests`. CI runs the
+  same command.
 - **Say which rung you reached, never more.** *Read*: you re-read the file
-  after writing it. *Installed*: the plugin installed from this repo into a
-  second repo and the skill appeared in its listing. *Ran*: an agent followed
-  the skill on a real task. Treat an undated "verified" as *read*.
+  after writing it. *Installed*: the skill was synced or installed into a second
+  repo and appeared in its listing. *Ran*: an agent followed the skill on a
+  real task. Treat an undated "verified" as *read*.
 - **Test a new checker against a case it should catch**, in the same commit.
 - **List the choices you made that the user did not ask for.** When a task
   changed anything, end the report with a short list: a default picked, scope

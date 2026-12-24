@@ -1,0 +1,6 @@
+{
+  "name": "agent-workflow",
+  "description": "Working in git as an agent: worktrees, landing changes, handoffs and filing issues",
+  "author": { "name": "NireBryce" },
+  "license": "Apache-2.0"
+}
