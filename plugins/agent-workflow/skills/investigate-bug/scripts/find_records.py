@@ -17,7 +17,7 @@ directory). --github names the GitHub repository; the default is the `origin`
 remote.
 
 Exit status: 0 when something matched; 1 when every place was searched and
-nothing matched; 3 when nothing matched and a place could not be searched, so
+nothing matched; 3 when nothing matched and a place was not fully searched, so
 that the answer is not known; 2 on usage or a refusal. Python 3.11+, standard
 library only.
 """
@@ -46,7 +46,7 @@ def reason(result):
 
 
 def in_files(phrases, top):
-    command = ["git", "grep", "-n", "-I", "-i", "-F"]
+    command = ["git", "grep", "--no-color", "-n", "-I", "-i", "-F"]
     for phrase in phrases:
         command += ["-e", phrase]
     result = run(command, top)
@@ -59,13 +59,16 @@ def in_files(phrases, top):
 def in_commits(phrases, top):
     if run(["git", "rev-parse", "-q", "--verify", "HEAD"], top).returncode:
         return [], None
-    command = ["git", "log", "--all", "-i", "-F", "--date=short",
-               "--format=%h %ad %s"]
+    command = ["git", "log", "--all", "--no-color", "--no-show-signature", "-i",
+               "-F", "--date=short", "--format=%h %ad %s"]
     command += [f"--grep={phrase}" for phrase in phrases]
     result = run(command, top)
     if result.returncode:
         return [], reason(result)
-    return result.stdout.splitlines(), None
+    shallow = run(["git", "rev-parse", "--is-shallow-repository"], top)
+    return result.stdout.splitlines(), (
+        "shallow clone, so older commits are missing; `git fetch --unshallow` "
+        "gets them" if shallow.stdout.strip() == "true" else None)
 
 
 def on_github(phrases, top, slug):
@@ -86,10 +89,16 @@ def on_github(phrases, top, slug):
                 failed = reason(result)
                 continue
             try:
-                items = json.loads(result.stdout)["items"]
+                answer = json.loads(result.stdout)
+                items = answer["items"]
             except (ValueError, KeyError, TypeError):
                 failed = "gh gave an answer that is not a search result"
                 continue
+            if answer.get("incomplete_results"):
+                failed = "GitHub stopped before the end of its search"
+            elif answer.get("total_count", 0) > len(items):
+                failed = (f"{len(items)} of {answer['total_count']} results "
+                          f"for \"{words}\"; use a longer phrase")
             for item in items:
                 found[item["number"]] = (f"{item['state']} {item['html_url']} "
                                          f"{item['title']}")

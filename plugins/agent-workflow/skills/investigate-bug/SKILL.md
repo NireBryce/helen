@@ -46,9 +46,10 @@ holds this file.
    ```
 
    It searches the files, the commit messages, and the open and closed issues
-   and pull requests. Exit status 1 means that nothing matched. Exit status 3
-   means that a place could not be searched: look there another way, or say that
-   you did not.
+   and pull requests. Exit status 1 means that nothing matched. A line that says
+   `NOT FULLY SEARCHED` names a place where a record can still be, such as GitHub
+   without access or a shallow clone: look there another way, or say that you
+   did not.
 
 2. **If there is a record, read all of it** and go on from where it stopped: an
    untested fix, an open question, a cause that nobody confirmed. If the record

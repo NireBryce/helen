@@ -49,8 +49,8 @@ class FindRecordsTest(unittest.TestCase):
         subprocess.run(["git", *args], cwd=self.repo, check=True,
                        capture_output=True)
 
-    def answer(self, kind, *items):
-        (self.bin / kind).write_text(json.dumps({"items": [
+    def answer(self, kind, *items, **more):
+        (self.bin / kind).write_text(json.dumps({**more, "items": [
             {"number": number, "state": state, "title": title,
              "html_url": f"https://github.com/me/mine/issues/{number}"}
             for number, state, title in items]}))
@@ -111,6 +111,32 @@ class FindRecordsTest(unittest.TestCase):
         result = self.find("widget")
         self.assertEqual(result.returncode, 0)
         self.assertIn("NOT FULLY SEARCHED", result.stdout)
+
+    def test_a_cut_short_github_search_says_so(self):
+        self.answer("issue", incomplete_results=True)
+        result = self.find("absent")
+        self.assertEqual(result.returncode, 3)
+        self.assertIn("GitHub stopped before the end", result.stdout)
+        self.answer("issue", (3, "closed", "Jam again"), total_count=443)
+        self.assertIn("NOT FULLY SEARCHED: 1 of 443 results",
+                      self.find("absent").stdout)
+
+    def test_a_shallow_clone_says_so(self):
+        self.git("commit", "-q", "--allow-empty", "-m", "Second")
+        shallow = self.base / "shallow"
+        self.git("clone", "-q", "--depth", "1", f"file://{self.repo}",
+                 str(shallow))
+        result = self.find("--repo", str(shallow), "--github", "me/mine",
+                           "sprocket")
+        self.assertEqual(result.returncode, 3, result.stdout)
+        self.assertIn("commit messages: 0 match(es); NOT FULLY SEARCHED: "
+                      "shallow clone", result.stdout)
+
+    def test_a_color_setting_does_not_change_the_output(self):
+        self.git("config", "color.ui", "always")
+        result = self.find("widget", "sprocket")
+        self.assertNotIn("\x1b", result.stdout)
+        self.assertIn("docs/notes.md:1:", result.stdout)
 
     def test_the_limit(self):
         (self.repo / "many").write_text("gear\n" * 5)
