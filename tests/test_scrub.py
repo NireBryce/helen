@@ -54,7 +54,8 @@ class ScrubTest(unittest.TestCase):
 
     def test_placeholders_pass(self):
         for line in ("annual planning", "user@example.com", "t@example.invalid",
-                     "noreply@github.com", "/home/USER/x", "/home/user/x",
+                     "noreply@github.com", "git@github.com:me/mine.git",
+                     "/home/USER/x", "/home/user/x",
                      "127.0.0.1", "0.0.0.0", "::1", "192.0.2.7", "2001:db8::1",
                      "at 03:21:07", "Python 3.11.4", "a::b"):
             with self.subTest(line=line):
