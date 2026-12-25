@@ -1,7 +1,7 @@
 ---
 name: move-skill-to-helen
 description: Moves a skill from another repo into helen, splitting it into a shared skill and that repo's extension and checking it for private names.
-when_to_use: Asked to move, extract, share or generalize a skill into helen, to replace copies of one skill in several repos, or to do the next step of the plan in nixos-configs#722.
+when_to_use: Asked to move, extract, share or generalize a skill into helen, or to replace copies of one skill in several repos.
 ---
 
 # Moving a skill to helen

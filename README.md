@@ -34,9 +34,8 @@ helen is new. As of 2026-12-25 it has these skills:
 | `docs-hygiene` | `docs-audit-all` | auditing every doc of a repo, with agents that each own some files |
 | `docs-hygiene` | `trim-docs` | tightening docs without losing a fact or breaking what links to them |
 
-Progress is tracked in
-[helen#1](https://github.com/NireBryce/helen/issues/1) and
-[nixos-configs#722](https://github.com/NireBryce/nixos-configs/issues/722).
+The first move of skills from `NireBryce/nixos-configs` finished on 2026-12-25.
+A skill is added when more than one repo would use it.
 
 The scripts need Python 3.11 or newer and git. Those of `handoff`,
 `investigate-bug`, `propose-issue`, `ship` and `use-a-worktree` also use the
