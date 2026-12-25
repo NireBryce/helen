@@ -113,9 +113,16 @@ STATE_HINTS = {
 # A keyword with a bare #12. `owner/name#12` is another project's issue.
 CLOSES = re.compile(r"(?<![\w/-])(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?"
                     r"\s+#(\d+)\b", re.I)
+# Inline code. It ends with its paragraph, so it does not run over a blank line
+# or into a list item, heading, quote, table row or fence. A backtick after a
+# backslash starts none. Another skill's script has a copy of this; helen's
+# tests/test_copies.py fails when they differ.
+INLINE_CODE = (r"(?<![`\\])(?P<ticks>`+)(?!`)"
+               r"(?:(?!\n[ \t]*(?:\n|#{1,6}[ \t]|[-*+][ \t]|\d+[.)][ \t]|[>|]"
+               r"|```|~~~)).)+?(?<!`)(?P=ticks)(?!`)")
 # GitHub acts on no keyword in a comment or in code.
-UNREAD = re.compile(r"<!--.*?-->|^ {0,3}(```+|~~~+).*?(?:^ {0,3}\1|\Z)"
-                    r"|(?<!`)(`+)(?!`).+?(?<!`)\2(?!`)", re.S | re.M)
+UNREAD = re.compile(r"<!--.*?-->|^ {0,3}(```+|~~~+).*?(?:^ {0,3}\1|\Z)|"
+                    + INLINE_CODE, re.S | re.M)
 # Other skills' scripts have a copy of `visible` and of what it uses. helen's
 # tests/test_copies.py fails when they differ.
 TERMINAL_CODE = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]"

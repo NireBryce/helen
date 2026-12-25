@@ -692,6 +692,16 @@ class ShipTest(unittest.TestCase):
                          ["issues/1", "issues/5"])
         self.assertIn("Resolved by #7, merged into `main` as", self.log)
 
+    def test_a_lone_backtick_does_not_hide_a_keyword(self):
+        self.state["pull"]["body"] = (
+            "The ` key.\n\nCloses #1\n\nThe ` key.\n\n`Closes\n#4`.\n\n"
+            "- a ` b\n- Closes #2\n- a ` b\n")
+        self.state["issues"] = {number: {"state": "open"} for number in "124"}
+        self.landed()
+        self.assertEqual([line.split()[1] for line in self.log.splitlines()
+                          if line.startswith("PATCH")],
+                         ["issues/1", "issues/2"])
+
     # ---- settings
 
     def test_refusals(self):

@@ -109,6 +109,26 @@ class CheckDraftTest(unittest.TestCase):
                 result = self.with_line(line)
                 self.assertEqual(result.returncode, 0, result.stdout)
 
+    def test_a_lone_backtick_does_not_hide_what_follows(self):
+        # GitHub ends inline code at the end of its paragraph or list item.
+        for line in ("a ` b\n\n@someone\n\na ` b", "a ` b\n \t\n@someone ` b",
+                     "- a ` b\n- @someone\n- a ` b",
+                     "1. a ` b\n2. @someone ` b", "# a ` b\n@someone ` b",
+                     "a ` b\n# @someone ` b", "> a ` b\n\n> @someone ` b",
+                     "| a ` b |\n| --- |\n| @someone ` b |",
+                     "a ` b\n```\ncode\n```\n@someone ` b",
+                     "a \\` b @someone \\` c"):
+            with self.subTest(line=line):
+                self.assertIn("@someone notifies someone",
+                              self.with_line(line).stdout)
+
+    def test_code_that_runs_over_a_line_break_is_not_read(self):
+        for line in ("`a\n@someone`", "``a ` b\n@someone``",
+                     "- `a\n  @someone`"):
+            with self.subTest(line=line):
+                result = self.with_line(line)
+                self.assertEqual(result.returncode, 0, result.stdout)
+
     def test_text_after_a_closed_fence_is_read(self):
         result = self.with_line("```\ncode\n```\nthem/theirs#12")
         self.assertIn("line 8: them/theirs#12", result.stdout)
