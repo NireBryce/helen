@@ -176,12 +176,13 @@ class ShipTest(unittest.TestCase):
         self.assertEqual(result.stderr, "", result.stdout)
         return result
 
-    def ready(self, *args):
-        return self.ship("ready", "--timeout", "0.6", "--interval", "0.05",
+    def ready(self, *args, timeout="60"):
+        """It ends as soon as it is ready, so a slow machine gets its time."""
+        return self.ship("ready", "--timeout", timeout, "--interval", "0.05",
                          *args)
 
     def not_ready(self, text, *args):
-        result = self.ready(*args)
+        result = self.ready(*args, timeout="0.6")
         self.assertEqual(result.returncode, 1, result.stdout)
         self.assertIn(text, result.stdout)
         self.assertNotIn("\nREADY", result.stdout)
