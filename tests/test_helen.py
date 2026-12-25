@@ -89,6 +89,24 @@ class SyncTest(Base):
         self.assertEqual(self.commit_in_lock(), self.first)
         self.assertIn("1 shared, 1 local", self.ok("check"))
 
+    def test_a_skills_directory_that_claude_code_reads_instead(self):
+        write(self.repo / ".claude/skills/mine/SKILL.md", skill("mine"))
+        said = self.ok("sync")
+        self.assertIn("left to do: Claude Code does not see one", said)
+        self.assertEqual((self.repo / ".claude/skills/mine/SKILL.md").read_text(),
+                         skill("mine"))
+        self.fails("Claude Code does not see one", "check")
+        # A link for each skill does as well as one for the directory.
+        (self.repo / ".claude/skills/one").symlink_to("../../.agents/skills/one")
+        self.assertNotIn("left to do", self.ok("sync"))
+        self.ok("check")
+
+    def test_a_claude_link_that_leads_nowhere(self):
+        (self.repo / ".claude").mkdir()
+        (self.repo / ".claude/skills").symlink_to("../absent")
+        self.assertIn("Claude Code does not see one", self.ok("sync"))
+        self.fails("Claude Code does not see one", "check")
+
     def test_the_copied_tool_checks_without_helen(self):
         self.ok("sync")
         shutil.rmtree(self.source)

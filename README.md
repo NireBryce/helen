@@ -117,8 +117,9 @@ $ python3 .helen/helen.py check
 ok: 1 shared, 0 local
 ```
 
-`check` fails when a copy was edited, a link is missing, or an extension names
-a skill the repo does not list.
+`check` fails when a copy was edited, a link is missing, an extension names a
+skill the repo does not list, or the repo has a `.claude/skills` of its own that
+does not lead to every skill.
 
 To add one more skill, run `add` in the repo. It edits the list in
 `config.toml`, removes the repo's own skill of that name if it has one, and
