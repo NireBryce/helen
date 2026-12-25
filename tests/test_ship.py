@@ -88,6 +88,8 @@ if path.endswith("/check-runs"):
     finish({"check_runs": paged(state["checks"])})
 if path.endswith("/status"):
     finish({"statuses": paged(state["statuses"])})
+if path.startswith("commits/") and path.endswith("/pulls"):
+    finish(paged([{"number": 7, "state": "open"}, *state["holding"]]))
 if path == "pulls":
     finish(paged(state["opened"] if "head" in fields else state["stacked"]))
 finish(paged(state["lists"].get(path, [])))
@@ -143,7 +145,7 @@ class ShipTest(unittest.TestCase):
             "checks": [check()], "statuses": [], "stacked": [], "issues": {},
             "later": [], "broken": [], "refuse_merge": False,
             "auto_delete": False, "lose_answer": False,
-            "opened": [], "refuse_open": False,
+            "opened": [], "refuse_open": False, "holding": [],
             "lists": {"pulls/7/commits": [
                 {"sha": self.head, "commit": {"message": "second\n\nwhy"}}]}}
 
@@ -583,6 +585,20 @@ class ShipTest(unittest.TestCase):
         self.assertIn("pull request 9 is based on it", self.landed())
         self.assertIn('"merge_method": "merge"', self.log)
         self.assertTrue(self.on_origin())
+
+    def test_a_branch_whose_commits_another_open_pull_request_has(self):
+        # It was based on this branch, and goes to main now.
+        self.state["holding"] = [{"number": 9, "state": "open"}]
+        result = self.ready()
+        self.assertIn("pull request 9 has these commits too", result.stdout)
+        self.assertIn("by merge\n", result.stdout)
+        self.landed()
+        self.assertIn('"merge_method": "merge"', self.log)
+        self.assertEqual(self.on_origin(), "")
+
+    def test_a_closed_pull_request_with_the_commits_changes_nothing(self):
+        self.state["holding"] = [{"number": 9, "state": "closed"}]
+        self.assertIn("by rebase\n", self.ready().stdout)
 
     def test_when_github_cannot_say_what_is_based_on_the_branch(self):
         self.state["broken"] = ["pulls"]
