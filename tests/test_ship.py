@@ -21,6 +21,10 @@ here = Path(__file__).parent
 state = json.loads((here / "state.json").read_text())
 method, path = sys.argv[3], sys.argv[4].split("repos/me/mine", 1)[1].strip("/")
 fields = dict(word.split("=", 1) for word in sys.argv[6::2])
+for flag, word in zip(sys.argv[5::2], sys.argv[6::2]):
+    name, value = word.split("=", 1)
+    if flag == "-F" and value.startswith("@"):
+        fields[name] = Path(value[1:]).read_text()
 def hub(*args):
     return subprocess.run(["git", "-C", str(here / "hub.git"), *args], check=True,
                           capture_output=True, text=True).stdout.strip()
@@ -260,6 +264,14 @@ class ShipTest(unittest.TestCase):
         self.assertEqual(self.git("rev-parse", "--abbrev-ref", "@{u}"),
                          "origin/feat/new")
         self.assertIn(f"ready 8 --repo {self.repo}\n", said)
+
+    def test_open_with_a_long_body(self):
+        # Under GitHub's limit in characters, and over the one of a shell
+        # argument in bytes.
+        self.new_branch("third")
+        body = "\u65e5" * 60000
+        fields, _ = self.opened(body=body)
+        self.assertEqual(fields["body"], body)
 
     def test_open_with_a_branch_that_tracks_the_base(self):
         self.git("switch", "-q", "-c", "feat/new", "--track", "origin/main")
