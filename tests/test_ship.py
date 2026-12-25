@@ -68,6 +68,17 @@ if path.startswith("issues/") and path.count("/") == 1:
     if method == "PATCH":
         issue["state"] = fields["state"]
     finish(issue)
+if method == "POST" and path == "pulls":
+    made = {"number": 8, "html_url": "https://github.com/me/mine/pull/8",
+            "title": fields["title"], "base": {"ref": fields["base"],
+                                               "repo": {"id": 1}},
+            "head": {"ref": fields["head"], "repo": {"id": 1}}}
+    if state["refuse_open"]:
+        fail("HTTP 422")
+    state["opened"].append(made)
+    if state["lose_answer"]:
+        fail("timeout")
+    finish(made)
 if method == "POST":
     finish({})
 page, size = int(fields.get("page", 1)), int(fields.get("per_page", 100))
@@ -78,7 +89,7 @@ if path.endswith("/check-runs"):
 if path.endswith("/status"):
     finish({"statuses": paged(state["statuses"])})
 if path == "pulls":
-    finish(paged(state["stacked"]))
+    finish(paged(state["opened"] if "head" in fields else state["stacked"]))
 finish(paged(state["lists"].get(path, [])))
 '''
 
@@ -132,6 +143,7 @@ class ShipTest(unittest.TestCase):
             "checks": [check()], "statuses": [], "stacked": [], "issues": {},
             "later": [], "broken": [], "refuse_merge": False,
             "auto_delete": False, "lose_answer": False,
+            "opened": [], "refuse_open": False,
             "lists": {"pulls/7/commits": [
                 {"sha": self.head, "commit": {"message": "second\n\nwhy"}}]}}
 
@@ -195,6 +207,147 @@ class ShipTest(unittest.TestCase):
 
     def branches(self):
         return self.git("branch", "--format=%(refname:short)").splitlines()
+
+    # ---- open
+
+    def new_branch(self, *names):
+        """A branch with a commit for each name, that origin does not have."""
+        self.git("switch", "-q", "-c", "feat/new", "main")
+        for name in names:
+            self.commit(name)
+
+    def open(self, *args, body="Why.\n", repo=None):
+        note = self.base / "body.md"
+        note.write_text(body, "utf-8", "surrogateescape")
+        (self.base / "state.json").write_text(json.dumps(self.state))
+        (self.base / "log").write_text("")
+        result = subprocess.run(
+            ["python3", str(SCRIPT), "open", str(note), "--repo",
+             str(repo or self.repo), *args], capture_output=True, text=True,
+            env=self.environment, cwd=self.base)
+        self.state = json.loads((self.base / "state.json").read_text())
+        self.log = (self.base / "log").read_text()
+        self.assertEqual(result.stderr, "", result.stdout)
+        return result
+
+    def opened(self, *args, **more):
+        result = self.open(*args, **more)
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn("opened https://github.com/me/mine/pull/8",
+                      result.stdout)
+        path, fields = self.log.removeprefix("POST ").split(" ", 1)
+        self.assertEqual(path, "pulls")
+        return json.loads(fields), result.stdout
+
+    def not_opened(self, text, *args, **more):
+        before = self.git("ls-remote", "origin")
+        result = self.open(*args, **more)
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn(text, result.stdout)
+        self.assertEqual(self.log, "")
+        self.assertEqual(self.git("ls-remote", "origin"), before)
+
+    def test_open_pushes_and_opens(self):
+        self.new_branch("a thing")
+        body = "@body `x` $(y)\n\nCaf\u00e9 \U0001f916\n"
+        fields, said = self.opened(body=body)
+        self.assertEqual(fields, {"title": "a thing", "body": body,
+                                  "base": "main", "head": "feat/new"})
+        self.assertIn(self.git("rev-parse", "HEAD"), self.on_origin("feat/new"))
+        self.assertEqual(self.git("rev-parse", "--abbrev-ref", "@{u}"),
+                         "origin/feat/new")
+        self.assertIn(f"ready 8 --repo {self.repo}\n", said)
+
+    def test_open_with_a_branch_that_tracks_the_base(self):
+        self.git("switch", "-q", "-c", "feat/new", "--track", "origin/main")
+        self.commit("third")
+        main = self.on_origin("main")
+        self.opened()
+        self.assertEqual(self.on_origin("main"), main)
+        self.assertTrue(self.on_origin("feat/new"))
+
+    def test_open_takes_the_title_when_there_are_several_commits(self):
+        self.new_branch("third", "fourth")
+        self.not_opened("2 commits")
+        fields, _ = self.opened("--title", "feat: both")
+        self.assertEqual(fields["title"], "feat: both")
+
+    def test_open_to_another_base(self):
+        self.git("push", "-q", "origin", f"{BRANCH}:refs/heads/below")
+        self.git("switch", "-q", "-c", "feat/new", BRANCH)
+        self.commit("third")
+        fields, said = self.opened("--base", "below")
+        self.assertEqual((fields["base"], fields["title"]), ("below", "third"))
+        self.assertIn("--base below", said)
+
+    def test_open_uses_the_base_from_the_settings(self):
+        self.git("push", "-q", "origin", "main:refs/heads/develop")
+        self.config('base = "develop"\n')
+        self.git("switch", "-q", "-c", "feat/new", "main")
+        (self.repo / "third").write_text("x")
+        self.git("add", "third")
+        self.git("commit", "-qm", "third")
+        fields, said = self.opened()
+        self.assertEqual(fields["base"], "develop")
+        self.assertIn("1 file(s) with changes that are not committed", said)
+
+    def test_open_refuses(self):
+        self.not_opened("main is a branch that work lands on")
+        self.git("checkout", "-q", "--detach")
+        self.not_opened("no branch is checked out")
+        self.git("switch", "-q", "-c", "feat/new", "main")
+        self.not_opened("no commit that main lacks")
+        self.commit("third")
+        self.not_opened("is empty", body=" \n")
+        self.not_opened("65536", body="x" * 65537)
+        self.not_opened("one line", "--title", "a\nb")
+        self.not_opened("one line", "--title", " ")
+        self.not_opened("origin has no branch absent", "--base", "absent")
+        self.config('protected = ["feat/new"]\n')
+        self.not_opened("feat/new is a branch that work lands on")
+
+    def test_open_refuses_when_there_is_one(self):
+        self.new_branch("third")
+        self.opened()
+        self.commit("fourth")
+        self.not_opened("https://github.com/me/mine/pull/8 is open already",
+                        "--title", "x")
+        # The same name in a fork is another branch.
+        self.state["opened"][0]["head"]["repo"] = {"id": 2}
+        self.opened("--title", "x")
+
+    def test_open_does_not_overwrite_the_branch_on_origin(self):
+        self.new_branch("third")
+        self.git("push", "-q", "origin", "HEAD:refs/heads/feat/new")
+        self.git("commit", "-q", "--amend", "-m", "other")
+        self.not_opened("the push failed")
+
+    def test_open_when_github_refuses(self):
+        self.new_branch("third")
+        self.state["refuse_open"] = True
+        result = self.open()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("HTTP 422", result.stdout)
+        self.assertIn("feat/new is pushed", result.stdout)
+        self.state["refuse_open"] = False
+        self.opened()
+
+    def test_open_when_the_answer_was_lost(self):
+        self.new_branch("third")
+        self.state["lose_answer"] = True
+        self.opened()
+        self.assertEqual(self.log.count("POST"), 1)
+
+    def test_open_with_a_body_that_is_not_text(self):
+        self.new_branch("third")
+        self.not_opened("is not UTF-8 text", body="\udcff")
+
+    def test_open_without_a_body_file(self):
+        result = subprocess.run(
+            ["python3", str(SCRIPT), "open", str(self.base / "absent"),
+             "--repo", str(self.repo)], capture_output=True, text=True,
+            env=self.environment)
+        self.assertEqual(result.returncode, 2)
 
     # ---- ready
 

@@ -1,5 +1,6 @@
 """propose-issue's check_draft.py."""
 import os
+import shlex
 import subprocess
 import tempfile
 import unittest
@@ -21,6 +22,13 @@ class CheckDraftTest(unittest.TestCase):
         self.git("init", "-q")
         self.git("remote", "add", "origin", "https://github.com/me/mine.git")
         self.draft = self.repo.parent / "draft.md"
+        self.gh("true")
+
+    def gh(self, script):
+        """A stand-in for gh, first on PATH."""
+        path = self.repo.parent / "gh"
+        path.write_text(f"#!/bin/sh\n{script}\n")
+        path.chmod(0o755)
 
     def git(self, *args):
         subprocess.run(["git", *args], cwd=self.repo, check=True,
@@ -33,6 +41,8 @@ class CheckDraftTest(unittest.TestCase):
 
     def check(self, body=BODY, title="A plain title", *more, env=None):
         self.draft.write_text(body)
+        env = env or dict(os.environ)
+        env["PATH"] = f"{self.repo.parent}{os.pathsep}{env['PATH']}"
         return subprocess.run(
             ["python3", str(SCRIPT), "--repo", str(self.repo), "--title",
              title, *more, str(self.draft)], capture_output=True, text=True,
@@ -45,8 +55,27 @@ class CheckDraftTest(unittest.TestCase):
     def test_a_good_draft_prints_the_command(self):
         result = self.check(BODY, "It's broken", "--label", "bug")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn("gh issue create -R me/mine --title 'It'\"'\"'s broken' "
-                      f"--label bug --body-file {self.draft}", result.stdout)
+        command = shlex.split(result.stdout.splitlines()[-1])
+        self.assertEqual(command, [
+            "gh", "api", "repos/me/mine/issues", "-f", "title=It's broken",
+            "-f", "labels[]=bug", "-F", f"body=@{self.draft}", "--jq",
+            ".html_url"])
+
+    def test_a_label_that_does_not_exist_fails(self):
+        self.gh('echo "$2" >&2; echo "gh: Not Found (HTTP 404)" >&2; exit 1')
+        result = self.check(BODY, "A title", "--label", "to do")
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(result.stdout,
+                         'label: me/mine has none named "to do"\n')
+        self.assertEqual(self.check().returncode, 0)
+
+    def test_a_label_that_cannot_be_checked_is_a_note(self):
+        self.gh('[ "$2" = repos/me/mine/labels/a%2Fb ] || exit 0\n'
+                'echo "gh: HTTP 502" >&2; exit 1')
+        result = self.check(BODY, "A title", "--label", "a/b")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn("note: cannot check the label a/b: gh: HTTP 502",
+                      result.stdout)
 
     def test_each_reference_to_another_owners_project_fails(self):
         for line in ("see them/theirs#12", "(them/theirs#12)",
@@ -112,7 +141,7 @@ class CheckDraftTest(unittest.TestCase):
         good = "top\n\n## What happens\n\nx me/other#1\n\n## Where\n\nbottom\n"
         result = self.check(good)
         self.assertEqual(result.returncode, 0, result.stdout)
-        self.assertIn("-R me/other", result.stdout)
+        self.assertIn("repos/me/other/issues", result.stdout)
         result = self.check()
         for text in ('heading "Problem"', 'start with "top"',
                      'end with "bottom"'):
@@ -124,7 +153,7 @@ class CheckDraftTest(unittest.TestCase):
         for url in ("git@github.com:me/mine.git", "https://github.com/me/mine",
                     "ssh://git@github.com/me/mine.git"):
             self.git("remote", "set-url", "origin", url)
-            self.assertIn("-R me/mine ", self.check().stdout, url)
+            self.assertIn("repos/me/mine/issues ", self.check().stdout, url)
         self.git("remote", "set-url", "origin", "https://example.com/me/mine")
         self.assertIn("set `repo`", self.check().stderr)
 
@@ -140,7 +169,7 @@ class CheckDraftTest(unittest.TestCase):
 
     def test_inherited_git_dir_does_not_redirect_it(self):
         result = self.check(env=dict(os.environ, GIT_DIR=str(ROOT / ".git")))
-        self.assertIn("-R me/mine ", result.stdout, result.stderr)
+        self.assertIn("repos/me/mine/issues ", result.stdout, result.stderr)
 
 
 if __name__ == "__main__":

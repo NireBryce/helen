@@ -27,7 +27,9 @@ Progress is tracked in
 [helen#1](https://github.com/NireBryce/helen/issues/1) and
 [nixos-configs#722](https://github.com/NireBryce/nixos-configs/issues/722).
 
-The scripts need Python 3.11 or newer and git, and nothing else.
+The scripts need Python 3.11 or newer and git. Those of `handoff`,
+`investigate-bug`, `propose-issue`, `ship` and `use-a-worktree` also use the
+GitHub CLI, `gh`, signed in to an account that can read the repo.
 
 ## Three ways to use the skills
 

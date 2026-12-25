@@ -10,8 +10,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SKILLS = ROOT / "plugins/agent-workflow/skills"
-SHARED = {"visible": [SKILLS / "ship/scripts/ship.py",
-                      SKILLS / "investigate-bug/scripts/find_records.py"]}
+SHIP = SKILLS / "ship/scripts/ship.py"
+READ_HANDOFF = SKILLS / "handoff/scripts/read_handoff.py"
+SHARED = {"visible": [SHIP, READ_HANDOFF,
+                      SKILLS / "investigate-bug/scripts/find_records.py"],
+          "quoted": [SHIP, READ_HANDOFF]}
 
 
 def definitions(source):
