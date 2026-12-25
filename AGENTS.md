@@ -31,10 +31,10 @@ below are for changes to helen.
 | `scripts/helen.py` | `list`, `add`, `sync` and `check`; its docstring defines a repo's config folder |
 | `tests/` | the tests, and the checks on each skill's shape |
 
-The plan for which skills move, and in what order, is in
-[nixos-configs#722](https://github.com/NireBryce/nixos-configs/issues/722) and
-[helen#1](https://github.com/NireBryce/helen/issues/1); read those before
-adding a plugin.
+The first move of skills from `nixos-configs` finished on 2026-12-25. What was
+decided for each skill is in that repo's
+[skill-locations.md](https://github.com/NireBryce/nixos-configs/blob/experimental/wiki/llm-aided-dev/skill-locations.md#which-skills-are-shared-through-helen).
+Read it before moving another.
 
 ## Hard rules
 
@@ -63,6 +63,9 @@ A line stays here if it is true and useful in a repo that has never seen
 `nixos-configs`. A line that records a failure which happened in one repo goes
 back to that repo.
 
+- **More than one of the user's repos would use the skill** (the user,
+  2026-12-25). For one repo, a move only splits the text into a shared part and
+  an extension, so the skill stays there.
 - **A trap that comes from how a tool works is shared.** Flakes ignoring
   untracked files, `${...}` interpolating inside a `''` string, and `cmd |
   tail` hiding a failing `cmd` hold in every repo that uses the tool, so they
@@ -80,8 +83,7 @@ back to that repo.
   settings from the `[<skill name>]` table of that repo's `config.toml`. Never
   hardcode a branch or a directory layout.
 - **Domains are plugins.** A repo installs only the plugins it uses, so a
-  skill goes in the plugin for the tool it is about. The planned split is in
-  nixos-configs#722.
+  skill goes in the plugin for the tool it is about.
 
 ## Writing a skill
 
