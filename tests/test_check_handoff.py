@@ -1,5 +1,6 @@
 """handoff's check_handoff.py."""
 import os
+import shlex
 import subprocess
 import tempfile
 import unittest
@@ -65,9 +66,12 @@ class CheckHandoffTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn(f"git -C {self.repo} push -u origin feat/thing\n",
                       result.stdout)
-        self.assertIn("gh pr create -R me/mine --base main --head feat/thing "
-                      "--title 'feat: it'\"'\"'s a thing' --body-file "
-                      f"{self.base}/note.md", result.stdout)
+        command = shlex.split(result.stdout.splitlines()[-1])
+        self.assertEqual(command, [
+            "gh", "api", "repos/me/mine/pulls", "-f",
+            "title=feat: it's a thing", "-f", "base=main", "-f",
+            "head=feat/thing", "-F", f"body=@{self.base}/note.md", "--jq",
+            ".html_url"])
 
     def test_each_kind_of_uncommitted_file(self):
         (self.repo / "new dir").mkdir()
@@ -129,7 +133,8 @@ class CheckHandoffTest(unittest.TestCase):
                     'sections = ["Next"]\nfirst-line = "top"\nlast-line = ""\n')
         result = self.check("top\n\n## Next\n\nx\n\n## Extra\n")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn("-R me/other --base trunk", result.stdout)
+        self.assertIn("repos/me/other/pulls -f 'title=feat: it", result.stdout)
+        self.assertIn("-f base=trunk ", result.stdout)
         self.fails_with('does not start with "top"')
         self.git("branch", "-f", "main", "HEAD")
         self.git("switch", "-q", "main")
