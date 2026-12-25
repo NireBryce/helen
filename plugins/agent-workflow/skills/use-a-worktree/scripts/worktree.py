@@ -69,6 +69,7 @@ import subprocess
 import sys
 import time
 import tomllib
+import urllib.parse
 from pathlib import Path
 
 CONFIG_PATHS = (".helen/config.toml", ".agents/.helen/config.toml")
@@ -210,12 +211,12 @@ def cmd_new(args):
 
 def patch_id(commit):
     """The diff's identity, stable across rebase. None for a merge commit,
-    which `git patch-id` gives nothing for."""
-    show = subprocess.run(["git", "show", commit], capture_output=True,
-                          text=True)
+    which `git patch-id` gives nothing for. The diff stays bytes, because a file
+    can have any encoding."""
+    show = subprocess.run(["git", "show", commit], capture_output=True)
     pid = subprocess.run(["git", "patch-id", "--stable"], input=show.stdout,
-                         capture_output=True, text=True)
-    fields = pid.stdout.split()
+                         capture_output=True)
+    fields = pid.stdout.decode().split()
     return fields[0] if fields else None
 
 
@@ -229,20 +230,22 @@ def trunk_patch_ids(base, depth):
 
 
 def pr_merged(branch, tip):
-    """True when gh records a MERGED PR from `branch` whose head commit is
+    """True when gh records a merged PR from `branch` whose head commit is
     exactly `tip`. The name alone is not enough: a new branch can reuse the
     name of one merged long ago, and its tip, cut from the base,
     then has that old head as an ancestor. Returns False when there is no
-    PR, gh fails or its output can't be read, so the worktree is kept."""
-    result = subprocess.run(["gh", "pr", "list", "--head", branch, "--state",
-                             "all", "--json", "number,state,headRefOid"],
-                            capture_output=True, text=True)
-    if result.returncode != 0:
-        return False
+    PR, gh is missing or fails, or its output can't be read, so the worktree
+    is kept. `gh api` works where `gh pr` is refused, and fills in {owner} and
+    {repo} from the repository."""
+    name = urllib.parse.quote(branch, safe="")
     try:
-        return any(pr.get("state") == "MERGED" and pr.get("headRefOid") == tip
-                   for pr in json.loads(result.stdout or "[]"))
-    except (ValueError, AttributeError, TypeError):
+        result = subprocess.run(
+            ["gh", "api", "repos/{owner}/{repo}/pulls?state=closed"
+             "&head={owner}:" + name], capture_output=True, text=True)
+        return result.returncode == 0 and any(
+            pr["merged_at"] and pr["head"]["sha"] == tip
+            for pr in json.loads(result.stdout))
+    except (OSError, ValueError, KeyError, TypeError):
         return False
 
 

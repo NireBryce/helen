@@ -6,6 +6,7 @@ checkout, the worktree it runs in."""
 
 import json
 import os
+import shutil
 import subprocess
 import tempfile
 import time
@@ -16,13 +17,15 @@ ROOT = Path(__file__).resolve().parent.parent
 WT = (ROOT / 'plugins/agent-workflow/skills/use-a-worktree'
       / 'scripts/worktree.py')
 
-# Answers `gh pr list --head <b>` from $FAKE_PRS ({branch: [pr, ...]}).
+# Answers the closed pull requests of a branch from $FAKE_PRS ({branch: [pr,
+# ...]}). Like a cloud session, it refuses every other way to ask.
 FAKE_GH = r'''#!/usr/bin/env python3
-import json, os, sys
+import json, os, sys, urllib.parse
 args = sys.argv[1:]
 prs = json.loads(os.environ.get("FAKE_PRS", "{}"))
-if args[:2] == ["pr", "list"] and "--head" in args:
-    print(json.dumps(prs.get(args[args.index("--head") + 1], [])))
+start = "repos/{owner}/{repo}/pulls?state=closed&head={owner}:"
+if args[0] == "api" and len(args) == 2 and args[1].startswith(start):
+    print(json.dumps(prs.get(urllib.parse.unquote(args[1][len(start):]), [])))
     sys.exit(0)
 sys.exit("fake gh: unhandled " + " ".join(args))
 '''
@@ -244,9 +247,9 @@ class PruneTest(Base):
             if (gitdir / name).exists():
                 os.utime(gitdir / name, (when, when))
 
-    def merged(self, branch, oid):
+    def merged(self, branch, oid, when='2026-01-01T00:00:00Z'):
         return dict(self.env, FAKE_PRS=json.dumps(
-            {branch: [{'number': 3, 'state': 'MERGED', 'headRefOid': oid}]}))
+            {branch: [{'number': 3, 'merged_at': when, 'head': {'sha': oid}}]}))
 
     def test_merged_pr_counts_as_landed(self):
         # pushed, nothing ahead, and gh records a merged PR whose head is
@@ -257,6 +260,37 @@ class PruneTest(Base):
         line = self.line(result.stdout, self.pushed)
         self.assertIn('landed (PR merged)', line)
         self.assertTrue(line.startswith('remove'), line)
+
+    def test_a_pr_closed_without_a_merge_is_not_landed(self):
+        self.age(self.pushed, 120)
+        env = self.merged('feat/pushed', git(self.pushed, 'rev-parse', 'HEAD'),
+                          when=None)
+        line = self.line(self.prune(env=env).stdout, self.pushed)
+        self.assertTrue(line.startswith('keep'), line)
+
+    def test_without_gh_nothing_counts_as_merged(self):
+        self.age(self.pushed, 120)
+        only_git = self.t / 'only-git'
+        only_git.mkdir()
+        for name in ('git', 'python3'):
+            (only_git / name).symlink_to(shutil.which(name))
+        result = self.prune(env=dict(self.env, PATH=str(only_git)))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        line = self.line(result.stdout, self.pushed)
+        self.assertTrue(line.startswith('keep'), line)
+
+    def test_files_that_are_not_utf_8(self):
+        # Two files that differ only in a byte that is not UTF-8. One landed.
+        for name, content in (('one', b'caf\xe9\n'), ('two', b'caf\xe8\n')):
+            path = self.new(f'feat/{name}')
+            (path / 'latin').write_bytes(content)
+            git(path, 'add', 'latin')
+            git(path, 'commit', '-qm', name)
+        landed, kept = self.root / 'wt-one', self.root / 'wt-two'
+        git(landed, 'push', '-q', 'origin', 'HEAD:experimental')
+        result = self.prune()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('NOT landed', self.line(result.stdout, kept))
 
     def test_merged_pr_of_an_old_same_named_branch_is_not_landed(self):
         # pushed, nothing ahead; the only merged PR from that name had
