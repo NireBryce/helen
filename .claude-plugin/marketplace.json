@@ -6,17 +6,17 @@
     {
       "name": "agent-workflow",
       "source": "./plugins/agent-workflow",
-      "description": "Working in git as an agent: worktrees, landing changes, handoffs and filing issues"
+      "description": "Working in a repo as an agent: worktrees, landing changes, handoffs, bugs and issues, git history, small cleanups, and facts that stay true"
     },
     {
       "name": "nix-flakes",
       "source": "./plugins/nix-flakes",
-      "description": "Working on a Nix flake: inputs, packages, modules and the traps of flake evaluation"
+      "description": "Working on a Nix flake: adding or updating one input, and proving that its check runs"
     },
     {
       "name": "docs-hygiene",
       "source": "./plugins/docs-hygiene",
-      "description": "Keeping docs and comments clear and true: explaining hard code, and tightening prose"
+      "description": "Keeping docs and comments clear and true: correcting them with the code, auditing them, writing wiki pages, tightening prose, and explaining hard code"
     }
   ]
 }

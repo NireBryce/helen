@@ -1,6 +1,6 @@
 {
   "name": "nix-flakes",
-  "description": "Working on a Nix flake: inputs, packages, modules and the traps of flake evaluation",
+  "description": "Working on a Nix flake: adding or updating one input, and proving that its check runs",
   "author": { "name": "NireBryce" },
   "license": "Apache-2.0"
 }
