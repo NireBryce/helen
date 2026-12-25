@@ -28,7 +28,7 @@ below are for changes to helen.
 | --- | --- |
 | `plugins/<plugin>/skills/<name>/` | one shared skill: `SKILL.md`, and `scripts/` when it needs them |
 | `.agents/skills/<name>/` | a link to each shared skill, and as real directories the skills for work on helen itself, which are not synced or published |
-| `scripts/helen.py` | `list`, `sync` and `check`; its docstring defines a repo's config folder |
+| `scripts/helen.py` | `list`, `add`, `sync` and `check`; its docstring defines a repo's config folder |
 | `tests/` | the tests, and the checks on each skill's shape |
 
 The plan for which skills move, and in what order, is in

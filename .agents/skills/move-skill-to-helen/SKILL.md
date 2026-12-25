@@ -160,20 +160,25 @@ repository that needed it.
 ### In the source repository, after the merge
 
 10. **Write the extension**, `.helen/skills/extensions/<name>.md`, from the
-    table. Add the skill to `skills` in `config.toml`, and its settings table if
-    its script reads one.
+    table. Add the skill's settings table to `config.toml` if its script reads
+    one. Leave the `skills` list to step 11.
 
-11. **Replace the copy:** delete `.agents/skills/<name>` and the scripts and
-    tests that moved, then run sync, which adds the link:
+11. **Replace the copy.** `add` lists the skill in `config.toml`, removes the old
+    one, and syncs. Then delete the scripts and tests that moved and that were
+    kept outside the skill's directory:
 
     ```sh
-    python3 .helen/helen.py sync --update
+    python3 .helen/helen.py add <name> --update
     python3 .helen/helen.py check
     ```
 
-    In a repository with no `.helen/` folder yet, run `python3
-    <helen>/scripts/helen.py sync --repo <source>` the first time, and add the
-    check to what its CI runs.
+    `--update` moves the repository's other shared skills to helen's newest
+    commit too. Read what changed in them, and name it in the PR. A copy of
+    `helen.py` from before `add` existed needs one `sync --update` first.
+
+    In a repository with no `.helen/` folder yet, write `.helen/config.toml` with
+    `skills = []`, run `python3 <helen>/scripts/helen.py add <name> --repo
+    <source>` the first time, and add the check to what its CI runs.
 
 12. **Fix what named the old files.** Search for the skill's name, each moved
     script's name and each moved test's name, in every file git tracks:
@@ -211,6 +216,8 @@ repository that needed it.
   `scrub: allow`. A listed name is reported even on a marked line.
 - **sync says a path is `already there and not made by sync`.** The old copy is
   still in `.agents/skills/`. Go back to step 11.
+- **`add` refuses to remove the old copy.** A file in it is changed, untracked or
+  ignored, so git could not give it back. Commit it, or ask whose it is.
 - **sync says files were edited.** Someone changed the copy in the source
   repository. Read the change, and move it to helen or to the extension before
   you use `--force`.

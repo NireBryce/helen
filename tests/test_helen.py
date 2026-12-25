@@ -182,6 +182,200 @@ class SyncUnderAgentsTest(SyncTest):
         self.fails("exactly one of", "sync")
 
 
+class AddTest(Base):
+    def setUp(self):
+        super().setUp()
+        self.ok("sync")
+        self.save()
+
+    def save(self):
+        git(self.repo, "add", "-A")
+        git(self.repo, "commit", "-qm", "saved")
+
+    def config(self):
+        return (self.folder / "config.toml").read_text()
+
+    def old_copy(self):
+        """A skill of the repository's own, that the shared one replaces."""
+        path = self.repo / ".agents/skills/two"
+        write(path / "SKILL.md", "old copy\n")
+        write(path / "scripts/old.py", "1\n")
+        self.save()
+        return path
+
+    def unchanged(self, text, *args):
+        """It fails, and nothing in the repository is different."""
+        def state():
+            return (git(self.repo, "status", "--porcelain", "--ignored"),
+                    git(self.repo, "diff"))
+        before = state()
+        self.fails(text, "add", *args)
+        self.assertEqual(state(), before)
+
+    def test_adds_a_skill(self):
+        before = self.config()
+        said = self.ok("add", "two")
+        self.assertEqual(self.config(), before.replace('["one"]',
+                                                       '["one", "two"]'))
+        self.assertEqual((self.repo / ".claude/skills/two/SKILL.md")
+                         .read_text(), skill("two"))
+        self.assertIn(f"added two to {self.folder_name}/config.toml", said)
+        self.assertNotIn("removed", said)
+        self.ok("check")
+
+    def test_adds_the_first_skill_to_a_repository(self):
+        shutil.rmtree(self.repo)
+        self.repo.mkdir()
+        git(self.repo, "init", "-q")
+        self.configure()
+        write(self.repo / ".agents/skills/two/SKILL.md", "old copy\n")
+        self.save()
+        self.ok("add", "two")
+        self.assertEqual(self.commit_in_lock(), self.first)
+        self.ok("check")
+
+    def test_replaces_an_old_copy(self):
+        old = self.old_copy()
+        said = self.ok("add", "two")
+        self.assertTrue(old.is_symlink())
+        self.assertEqual((old / "SKILL.md").read_text(), skill("two"))
+        self.assertFalse((old / "scripts/old.py").exists())
+        self.assertIn("removed .agents/skills/two", said)
+        self.assertIn("git show HEAD:.agents/skills/two/SKILL.md", said)
+        self.assertIn(f"{self.folder_name}/skills/extensions/two.md", said)
+        self.ok("check")
+
+    def test_an_extension_that_exists_is_not_asked_for(self):
+        self.old_copy()
+        write(self.folder / "skills/extensions/two.md", "x")
+        self.assertNotIn("extensions/two.md", self.ok("add", "two"))
+
+    def test_replaces_a_local_skill(self):
+        write(self.folder / "skills/local/two/SKILL.md", "old copy\n")
+        self.ok("sync")
+        self.save()
+        self.assertIn(f"removed {self.folder_name}/skills/local/two",
+                      self.ok("add", "two"))
+        self.assertFalse((self.folder / "skills/local/two").exists())
+        self.assertIn("2 shared, 0 local", self.ok("check"))
+
+    def test_replaces_a_link_and_keeps_what_it_points_at(self):
+        write(self.repo / "store/two/SKILL.md", "kept elsewhere\n")
+        (self.repo / ".agents/skills/two").symlink_to("../../store/two")
+        self.save()
+        said = self.ok("add", "two")
+        self.assertIn("store/two is still there", said)
+        self.assertEqual((self.repo / "store/two/SKILL.md").read_text(),
+                         "kept elsewhere\n")
+        self.ok("check")
+
+    def test_replaces_through_a_skills_directory_that_is_a_link(self):
+        old = self.old_copy()
+        (self.repo / "store").mkdir()
+        old.parent.rename(self.repo / "store/skills")
+        (self.repo / "store/skills/one").unlink()       # made for the old place
+        old.parent.symlink_to("../store/skills")
+        self.ok("sync")
+        self.save()
+        self.assertIn("removed store/skills/two", self.ok("add", "two"))
+        self.ok("check")
+
+    def test_refuses_to_remove_what_git_does_not_hold(self):
+        old = self.old_copy()
+        (old / "SKILL.md").write_text("edited\n")
+        self.unchanged("SKILL.md", "two")
+        git(self.repo, "checkout", ".")
+        write(old / "notes", "x")
+        self.unchanged("notes", "two")
+        git(self.repo, "add", ".")
+        self.unchanged("notes", "two")
+        git(self.repo, "reset", "-q")
+        write(self.repo / ".git/info/exclude", "notes\n")
+        self.unchanged("notes", "two")
+        (old / "notes").unlink()
+        write(old / "scripts/__pycache__/old.pyc", "x")
+        write(self.repo / ".git/info/exclude", "__pycache__\n")
+        self.ok("add", "two")
+
+    def test_another_skill_that_is_shared_and_local_still_stops_it(self):
+        for name in ("one", "two"):
+            write(self.folder / f"skills/local/{name}/SKILL.md", skill(name))
+        self.save()
+        self.unchanged("both shared and local: one", "two")
+
+    def test_refusals_change_nothing(self):
+        self.old_copy()
+        self.unchanged("lists one already", "one")
+        self.unchanged("no skill named absent", "absent")
+        self.unchanged("not the name of a skill", "../two")
+        write(self.folder / "skills/remote/one/SKILL.md", "mine\n")
+        self.unchanged("edited: ", "two")
+        git(self.repo, "checkout", ".")
+        shutil.move(self.source, self.tmp / "gone")
+        self.unchanged("clone", "two")
+
+    def test_stays_on_the_locked_commit_unless_told(self):
+        write(self.source / "plugins/plug/skills/three/SKILL.md",
+              skill("three"))
+        second = self.commit("second")
+        self.unchanged("--update", "three")
+        self.ok("add", "two")
+        self.assertEqual(self.commit_in_lock(), self.first)
+        self.ok("add", "three", "--update")
+        self.assertEqual(self.commit_in_lock(), second)
+
+    def test_from_a_local_checkout(self):
+        write(self.source / "plugins/plug/skills/three/SKILL.md",
+              skill("three"))
+        self.ok("add", "three", "--from", str(self.source))
+        self.fails("uncommitted edits", "check")
+
+    def test_how_the_list_is_edited(self):
+        for before, after in (
+                ('skills = []', 'skills = ["two"]'),
+                ("skills = ['one']  # why", "skills = ['one', \"two\"]  # why"),
+                ('skills = ["one", ]', 'skills = ["one", "two", ]'),
+                ('# skills = ["x"]\nskills = ["one"]\n[one]\nskills = ["x"]',
+                 '# skills = ["x"]\nskills = ["one", "two"]\n[one]\n'
+                 'skills = ["x"]'),
+                ('skills = [\n  "one",\n]', 'skills = [\n  "one",\n  "two",\n]'),
+                ('skills = [\n  "one"\n]', 'skills = [\n  "one",\n  "two"\n]')):
+            with self.subTest(before=before):
+                path = self.folder / "config.toml"
+                source = f'source = "{self.source}"\n'
+                path.write_text(source + before + "\n")
+                self.ok("sync")
+                self.ok("add", "two")
+                self.assertEqual(path.read_text(), source + after + "\n")
+
+    def test_a_sorted_list_stays_sorted(self):
+        for name in ("alpha", "zeta"):
+            write(self.source / f"plugins/plug/skills/{name}/SKILL.md",
+                  skill(name))
+        self.commit("more")
+        self.configure("one", "zeta")
+        self.ok("sync", "--update")
+        self.ok("add", "two")
+        self.assertIn('["one", "two", "zeta"]', self.config())
+        self.ok("add", "alpha")
+        self.assertIn('["alpha", "one", "two", "zeta"]', self.config())
+        self.configure("zeta", "one")
+        self.ok("sync")
+        self.ok("add", "two")
+        self.assertIn('["zeta", "one", "two"]', self.config())
+
+    def test_a_list_it_cannot_edit(self):
+        path = self.folder / "config.toml"
+        path.write_text('skills = [ # like "this" ]\n"one"]\n'
+                        f'source = "{self.source}"\n')
+        self.ok("sync")
+        self.unchanged("by hand", "two")
+
+
+class AddUnderAgentsTest(AddTest):
+    folder_name = ".agents/.helen"
+
+
 class CheckTest(Base):
     def test_reports_each_kind_of_drift(self):
         self.fails("no lock.json", "check")

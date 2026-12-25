@@ -109,6 +109,23 @@ ok: 1 shared, 0 local
 `check` fails when a copy was edited, a link is missing, or an extension names
 a skill the repo does not list.
 
+To add one more skill, run `add` in the repo. It edits the list in
+`config.toml`, removes the repo's own skill of that name if it has one, and
+syncs:
+
+```console
+$ python3 .helen/helen.py add git-archaeology
+added git-archaeology to .helen/config.toml
+removed .agents/skills/git-archaeology; to read it, run git show HEAD:.agents/skills/git-archaeology/SKILL.md
+linked .agents/skills/git-archaeology
+synced 2 skill(s) from helen f9427d4c1b2a
+left to do: compare the old skill with the shared one, and put what is
+true only in this repository in .helen/skills/extensions/git-archaeology.md
+left to do: find what names the old files: git grep -n -e git-archaeology
+```
+
+It refuses when the old skill has a file that the last commit does not hold.
+
 To move to helen's newest commit, run `python3 .helen/helen.py sync
 --update`. To try an edit before it lands in helen, run sync with `--from
 <your helen checkout>`; `check` fails until the edit is committed there and
