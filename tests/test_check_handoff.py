@@ -120,6 +120,16 @@ class CheckHandoffTest(unittest.TestCase):
         self.fails_with("does not end with", NOTE.replace(END, ""))
         self.fails_with("note: empty", " \n")
 
+    def test_text_under_a_subheading_belongs_to_the_section(self):
+        result = self.check(NOTE.replace(
+            "## Why\n\nText.", "## Why\n\n### The goal\n\nText."))
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.fails_with('section "Why" is empty', NOTE.replace(
+            "## Why\n\nText.", "## Why\n\n### The goal"))
+        # The next section is not a part of this one.
+        self.fails_with('section "Why" is empty', NOTE.replace(
+            "## Why\n\nText.", "### Before\n\n## Why"))
+
     def test_a_heading_in_a_code_block_is_not_a_section(self):
         self.fails_with('no section "Why"', NOTE.replace(
             "## Why\n\nText.", "```\n## Why\nText.\n```"))
