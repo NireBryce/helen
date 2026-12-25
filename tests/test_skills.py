@@ -81,8 +81,9 @@ class SkillTest(unittest.TestCase):
         self.assertEqual(sorted(entry["name"] for entry in listed), folders)
         for entry in listed:
             manifest = ROOT / entry["source"] / ".claude-plugin/plugin.json"
-            self.assertEqual(json.loads(manifest.read_text())["name"],
-                             entry["name"])
+            described = json.loads(manifest.read_text())
+            for key in ("name", "description"):
+                self.assertEqual(described[key], entry[key])
 
 
 if __name__ == "__main__":

@@ -1,6 +1,6 @@
 {
   "name": "agent-workflow",
-  "description": "Working in git as an agent: worktrees, landing changes, handoffs and filing issues",
+  "description": "Working in a repo as an agent: worktrees, landing changes, handoffs, bugs and issues, git history, small cleanups, and facts that stay true",
   "author": { "name": "NireBryce" },
   "license": "Apache-2.0"
 }

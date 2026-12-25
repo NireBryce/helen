@@ -184,12 +184,15 @@ class Repository:
                      "set `repo` in [ship]")
         return match[1]
 
-    def api(self, path, method="GET", **fields):
-        """The JSON answer to one request. Only a read is tried again."""
+    def api(self, path, method="GET", body_file=None, **fields):
+        """The JSON answer to one request. Only a read is tried again. A long
+        text goes in `body_file`, because an argument has a limit."""
         command = ["gh", "api", "-X", method,
                    f"repos/{self.slug}" + (f"/{path}" if path else "")]
         for name, value in fields.items():
             command += ["-f", f"{name}={value}"]
+        if body_file:
+            command += ["-F", f"body=@{Path(body_file).resolve()}"]
         for attempt in range(READS if method == "GET" else 1):
             if attempt:
                 time.sleep(PAUSE)
@@ -341,8 +344,8 @@ def open_pull(repository, args):
             + (result.stdout + result.stderr).strip())
         return 1
     try:
-        pull = repository.api("pulls", "POST", title=title, body=body,
-                              base=base, head=branch)
+        pull = repository.api("pulls", "POST", title=title, base=base,
+                              head=branch, body_file=args.body_file)
     except ApiError as error:
         # The answer can be lost after GitHub has opened it.
         pull = open_already(repository, branch)
