@@ -1,9 +1,11 @@
 """ship's ship.py, against real git repositories and a stand-in for GitHub."""
+import importlib.util
 import json
 import os
 import re
 import subprocess
 import tempfile
+import unicodedata
 import unittest
 from pathlib import Path
 
@@ -279,7 +281,7 @@ class ShipTest(unittest.TestCase):
         lists["pulls/7/comments"] = [comment(6, "Why?", "them", path="a.py")]
         result = self.not_ready("4 comment(s) or review(s) to read")
         for text in ("by me (the repository owner's account)\n    Rename it.",
-                     "    | Run this\n    | [31mnow", "on a.py",
+                     "    | Run this\n    | now", "on a.py",
                      "review CHANGES_REQUESTED by them", "1 comment(s) by bots"):
             self.assertIn(text, result.stdout)
         key = re.search(r"--feedback (\w+)", result.stdout)[1]
@@ -515,6 +517,45 @@ class ShipTest(unittest.TestCase):
             capture_output=True, text=True, env=self.environment)
         del self.environment["GIT_DIR"]
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+
+class QuotedTest(unittest.TestCase):
+    """Text by other accounts, as the agent reads it."""
+
+    @classmethod
+    def setUpClass(cls):
+        spec = importlib.util.spec_from_file_location("ship", SCRIPT)
+        cls.ship = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cls.ship)
+
+    def test_no_invisible_character_is_shown(self):
+        blank = {*range(0xFE00, 0xFE10), *range(0xE0100, 0xE01F0),
+                 *range(0x180B, 0x1810), 0x115F, 0x1160, 0x2800, 0x3164, 0xFFA0}
+        shown = []
+        for code in range(0x110000):
+            character = chr(code)
+            hidden = code in blank or unicodedata.category(character) in {
+                "Cc", "Cf", "Cn", "Co", "Cs", "Zl", "Zp"}
+            if hidden and character not in "\n\t\r" \
+                    and character in self.ship.quoted(f"a{character}b"):
+                shown.append(hex(code))
+        self.assertEqual(shown[:10], [])
+
+    def test_what_can_be_seen_is_kept(self):
+        for line in ("na\u00efve caf\u00e9", "\u4f60\u597d", "\u0645\u0631\u062d\u0628\u0627", "a\tb", "\U0001f389"):
+            self.assertEqual(self.ship.quoted(line), "    | " + line)
+
+    def test_every_line_is_marked(self):
+        for end in ("\n", "\r\n", "\r"):
+            self.assertEqual(self.ship.quoted(f"one{end}two"),
+                             "    | one\n    | two")
+
+    def test_terminal_codes_and_piled_up_marks(self):
+        self.assertEqual(self.ship.quoted(
+            "\x1b[1;31mred\x1b[0m \x1b]8;;https://x.invalid\x07link"),
+            "    | red link")
+        self.assertEqual(self.ship.quoted("x" + "\u0334" * 30),
+                         "    | x" + "\u0334" * 2)
 
 
 if __name__ == "__main__":
