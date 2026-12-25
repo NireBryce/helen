@@ -30,6 +30,8 @@ helen is new. As of 2026-12-25 it has these skills:
 | `docs-hygiene` | `new-wiki-page` | creating a wiki page in the right form, and linking it |
 | `docs-hygiene` | `wiki-history-sweep` | moving the story of a solved problem off a wiki page |
 | `docs-hygiene` | `wiki-concepts` | keeping a page of new concepts and a glossary, and checking them |
+| `docs-hygiene` | `wiki-fact-check` | checking a chosen set of docs against the code, with agents that only read |
+| `docs-hygiene` | `docs-audit-all` | auditing every doc of a repo, with agents that each own some files |
 | `docs-hygiene` | `trim-docs` | tightening docs without losing a fact or breaking what links to them |
 
 Progress is tracked in
