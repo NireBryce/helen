@@ -92,6 +92,19 @@ class FindChangeTest(unittest.TestCase):
         self.assertEqual(self.rows()[0],
                          "2026-02-03 removed  conf (-2)  remove it")
 
+    def test_a_line_with_a_character_that_can_end_a_line_elsewhere(self):
+        # Python also ends a line at these. git does so only at a newline.
+        for number, character in enumerate("\f\v\r\x1c\x85\u2028"):
+            with self.subTest(character=repr(character)):
+                text = f"needle {number}"
+                (self.repo / "file").write_bytes(
+                    f"a{character}{text}\n".encode())
+                self.day += 1
+                self.git("add", "-A")
+                self.git("commit", "-qm", f"add {number}")
+                self.assertEqual(self.rows(text=text), [
+                    f"2026-02-{self.day + 1:02} added  file (+1)  add {number}"])
+
     def test_another_branch_is_searched(self):
         self.commit("start", conf="x\n")
         self.git("switch", "-qc", "topic")

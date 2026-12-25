@@ -36,9 +36,12 @@ MARK = "\x01commit\x02"
 
 
 def git(*args, repo):
-    return subprocess.run(["git", "-C", str(repo), "-c", "core.quotePath=off",
-                           *args], capture_output=True, text=True,
-                          errors="replace")
+    result = subprocess.run(["git", "-C", str(repo), "-c", "core.quotePath=off",
+                             *args], capture_output=True)
+    # Not text=True, which would also turn a carriage return into a newline.
+    result.stdout = result.stdout.decode(errors="replace")
+    result.stderr = result.stderr.decode(errors="replace")
+    return result
 
 
 def shallow_commits(repo):
@@ -58,7 +61,8 @@ def read_log(log, text):
         commit, date, parents, subject = head.split("\x02", 3)
         files, old, new = {}, None, None
         in_header = True
-        for line in diff.splitlines():
+        # Not splitlines(), which also ends a line at a form feed and others.
+        for line in diff.split("\n"):
             if line.startswith("diff --git "):
                 in_header, old, new = True, None, None
             elif in_header and line.startswith("--- "):
