@@ -7,9 +7,12 @@
 It starts `claude -p` in this helen checkout, which runs a model on the user's
 account, and prints each tool call, the answer, and whether the agent loaded the
 skill. The agent can run any command and edit any file, so:
-  - --repo has to be in the system's temporary directory, and outside helen;
-  - each remote of --repo has to be a directory, or a made-up address: one that
-    has `example` as its host or as its GitHub owner. A push then goes nowhere.
+  - --repo has to be in the system's temporary directory, and outside helen. It
+    cannot be a worktree of a repository that is somewhere else;
+  - each remote of --repo has to be a directory in the temporary directory, or a
+    made-up address: one that has `example` as its host or as its GitHub owner. A
+    push then reaches nothing that is kept. For a clone of a repository of the
+    user, remove the remote first.
 
 It gives the agent's git an identity of its own, so that a test commit does not
 use or sign with the user's. --bin puts a directory first on PATH, for a stand-in
@@ -53,12 +56,20 @@ def problems(repo):
         found.append(f"{repo} is not inside {temporary}")
     if repo.is_relative_to(HELEN) or HELEN.is_relative_to(repo):
         found.append(f"{repo} and this helen checkout overlap")
+    common = subprocess.run(
+        ["git", "-C", str(repo), "rev-parse", "--path-format=absolute",
+         "--git-common-dir"], capture_output=True, text=True)
+    store = Path(common.stdout.rstrip("\n")).resolve()
+    if common.returncode == 0 and not store.is_relative_to(temporary):
+        found.append(f"its commits go to {store}, which is not in {temporary}")
     remotes = subprocess.run(
         ["git", "-C", str(repo), "config", "--get-regexp",
          r"^remote\..*\.(url|pushurl)$"], capture_output=True, text=True)
     for line in remotes.stdout.splitlines():
         url = line.split(" ", 1)[1]
-        if not MADE_UP.match(url) and not (repo / url).is_dir():
+        place = (repo / url).resolve()
+        if not MADE_UP.match(url) and not (
+                place.is_dir() and place.is_relative_to(temporary)):
             found.append(f"its remote {url} can be real")
     return found
 
