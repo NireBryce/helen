@@ -2,7 +2,7 @@
 """Have an agent follow a skill on a throwaway repository, and show what it did.
 
   try_skill.py --skill NAME [--repo DIR] [--bin DIR] [--timeout SECONDS]
-               [--log FILE] [--resume SESSION] <prompt>
+               [--log FILE] [--resume SESSION] [--agents] <prompt>
 
 It starts `claude -p` in this helen checkout, which runs a model on the user's
 account, and prints each tool call, the answer, and whether the agent loaded the
@@ -15,6 +15,8 @@ It gives the agent's git an identity of its own, so that a test commit does not
 use or sign with the user's. --bin puts a directory first on PATH, for a stand-in
 such as a `gh` that answers from a file. --resume sends another message to an
 earlier trial, such as the answer to a question, by the session it printed.
+--agents lets the agent start subagents, for a skill that has them as a step. Each
+one uses the account too, and needs time, so raise --timeout (default: 300 seconds).
 --log keeps the whole transcript (default: a new file, which it names).
 
 Write the prompt as a user would, and do not name the skill: a skill that is not
@@ -34,6 +36,7 @@ from pathlib import Path
 
 HELEN = Path(__file__).resolve().parents[4]
 TOOLS = ["Bash", "Read", "Edit", "Write", "Skill"]
+AGENT_TOOL = "Agent"
 SHOWN = 400
 MADE_UP = re.compile(r"^(?:\w+://)?(?:[^@/]+@)?(?:"
                      r"(?:[\w-]+\.)*example(?:\.\w+)?(?::\d+)?[:/]"
@@ -98,6 +101,8 @@ def main(argv=None):
     parser.add_argument("--timeout", type=float, default=300)
     parser.add_argument("--log", help="where to keep the transcript")
     parser.add_argument("--resume", metavar="SESSION")
+    parser.add_argument("--agents", action="store_true",
+                        help="let the agent start subagents")
     parser.add_argument("prompt")
     args = parser.parse_args(argv)
     if not (HELEN / ".agents/skills" / args.skill / "SKILL.md").is_file():
@@ -111,8 +116,9 @@ def main(argv=None):
         environment["PATH"] = (f"{Path(args.bin).resolve()}{os.pathsep}"
                                + environment.get("PATH", ""))
     command = ["claude", "-p", args.prompt, "--add-dir", str(repo),
-               "--allowedTools", *TOOLS, "--output-format", "stream-json",
-               "--verbose"]
+               "--allowedTools", *TOOLS,
+               *([AGENT_TOOL] if args.agents else []),
+               "--output-format", "stream-json", "--verbose"]
     if args.resume:
         command += ["--resume", args.resume]
     with tempfile.TemporaryDirectory() as folder:

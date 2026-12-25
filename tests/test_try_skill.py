@@ -85,6 +85,26 @@ class TrySkillTest(unittest.TestCase):
         called = json.loads((self.bin / "called").read_text())
         self.assertEqual(called["argv"][-2:], ["--resume", "abc"])
 
+    def test_the_tool_that_starts_subagents(self):
+        for args, given in ((), False), (("--agents",), True):
+            with self.subTest(args=args):
+                self.assertEqual(self.attempt(*args).returncode, 0)
+                argv = json.loads((self.bin / "called").read_text())["argv"]
+                self.assertEqual("Agent" in argv, given)
+                self.assertIn("Skill", argv)
+
+    def test_the_last_answer_counts(self):
+        # A session that waits for its subagents answers more than once.
+        self.says(tool("Skill", skill="ship"), {**ANSWER, "result": "Waiting."},
+                  tool("Bash", command="true"), ANSWER)
+        result = self.attempt("--agents")
+        self.assertEqual(result.returncode, 0)
+        self.assertIn("ANSWER\nWaiting.", result.stdout)
+        self.assertIn("ANSWER\nDone.", result.stdout)
+        self.says(tool("Skill", skill="ship"), ANSWER,
+                  {**ANSWER, "is_error": True})
+        self.assertEqual(self.attempt("--agents").returncode, 1)
+
     def test_no_answer(self):
         self.says(tool("Skill", skill="ship"))
         self.assertEqual(self.attempt().returncode, 1)
