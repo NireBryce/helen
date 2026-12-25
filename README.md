@@ -29,6 +29,7 @@ helen is new. As of 2026-12-25 it has these skills:
 | `docs-hygiene` | `docs-sync` | correcting the docs that a change made false, in the same change |
 | `docs-hygiene` | `new-wiki-page` | creating a wiki page in the right form, and linking it |
 | `docs-hygiene` | `wiki-history-sweep` | moving the story of a solved problem off a wiki page |
+| `docs-hygiene` | `wiki-concepts` | keeping a page of new concepts and a glossary, and checking them |
 | `docs-hygiene` | `trim-docs` | tightening docs without losing a fact or breaking what links to them |
 
 Progress is tracked in
@@ -38,6 +39,7 @@ Progress is tracked in
 The scripts need Python 3.11 or newer and git. Those of `handoff`,
 `investigate-bug`, `propose-issue`, `ship` and `use-a-worktree` also use the
 GitHub CLI, `gh`, signed in to an account that can read the repo.
+`wiki-concepts` can call `claude`, only when the user chooses that, and never in CI.
 
 ## Three ways to use the skills
 
