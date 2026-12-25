@@ -12,6 +12,11 @@
       "name": "nix-flakes",
       "source": "./plugins/nix-flakes",
       "description": "Working on a Nix flake: inputs, packages, modules and the traps of flake evaluation"
+    },
+    {
+      "name": "docs-hygiene",
+      "source": "./plugins/docs-hygiene",
+      "description": "Keeping docs and comments clear and true: explaining hard code, and tightening prose"
     }
   ]
 }

@@ -1,0 +1,6 @@
+{
+  "name": "docs-hygiene",
+  "description": "Keeping docs and comments clear and true: explaining hard code, and tightening prose",
+  "author": { "name": "NireBryce" },
+  "license": "Apache-2.0"
+}
