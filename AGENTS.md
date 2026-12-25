@@ -112,6 +112,9 @@ back to that repo.
   folder, as Python 3.11+ using only the standard library, with a test in
   `tests/`. Say in `SKILL.md` what the script does and refuses. A judgment
   stays in the text. Do not split the text itself into several files.
+- A script cannot import from another skill's script, because a repo can have one
+  skill without the other. Copy the function, and list it in `SHARED` in
+  `tests/test_copies.py`, which fails when the copies differ.
 - Move an existing skill here with skill `move-skill-to-helen`, one skill per PR.
 - Link a new skill from `.agents/skills/<name>`; `tests/test_skills.py` fails
   until it is linked.
