@@ -453,6 +453,19 @@ class ShipTest(unittest.TestCase):
         self.state["lists"]["pulls/7/comments"][0]["updated_at"] = "then"
         self.landed("--feedback", key)
 
+    def test_a_review_that_was_edited_has_to_be_read_again(self):
+        # GitHub gives a review no `updated_at`, so only its text changes.
+        review = {"id": 5, "body": "Fine.", "state": "COMMENTED",
+                  "submitted_at": "then", "user": {"login": "me", "type": "User"}}
+        self.state["lists"]["pulls/7/reviews"] = [review]
+        key = re.search(r"--feedback (\w+)", self.not_ready("1 comment").stdout)[1]
+        self.state["lists"]["pulls/7/reviews"] = [
+            {**review, "body": "Do not merge."}]
+        self.refused("not the ones that were read", "--head", self.head,
+                     "--feedback", key)
+        self.state["lists"]["pulls/7/reviews"] = [review]
+        self.landed("--feedback", key)
+
     def test_comments_that_cannot_be_read(self):
         self.state["broken"] = ["pulls/7/reviews"]
         self.not_ready("refusing: GET pulls/7/reviews: gh: HTTP 502")
@@ -562,6 +575,20 @@ class ShipTest(unittest.TestCase):
         self.assertIn(f"{self.repo} has main and has changes", said)
         self.assertEqual(self.git("rev-parse", "main"), before)
 
+    def test_a_clone_of_one_branch_gets_the_new_base(self):
+        clone = self.base / "clone"
+        self.git("clone", "-q", "--single-branch", "-b", BRANCH,
+                 str(self.base / "hub.git"), str(clone))
+        # `open` leaves this ref, and a plain `git fetch` does not move it.
+        self.git("fetch", "-q", "origin", "main:refs/remotes/origin/main",
+                 cwd=clone)
+        self.git("switch", "-q", "--no-track", "-c", "main", "origin/main",
+                 cwd=clone)
+        (clone / ".helen/config.toml").write_text('[ship]\nrepo = "me/mine"\n')
+        self.assertIn("updated main", self.landed(repo=clone))
+        self.assertEqual(self.git("rev-parse", "main", cwd=clone),
+                         self.state["pull"]["merge_commit_sha"])
+
     def test_local_commits_that_did_not_land_are_kept(self):
         self.git("switch", "-q", BRANCH)
         kept = self.commit("third")
@@ -664,6 +691,16 @@ class ShipTest(unittest.TestCase):
         self.assertEqual([line.split()[1] for line in closed],
                          ["issues/1", "issues/5"])
         self.assertIn("Resolved by #7, merged into `main` as", self.log)
+
+    def test_a_lone_backtick_does_not_hide_a_keyword(self):
+        self.state["pull"]["body"] = (
+            "The ` key.\n\nCloses #1\n\nThe ` key.\n\n`Closes\n#4`.\n\n"
+            "- a ` b\n- Closes #2\n- a ` b\n")
+        self.state["issues"] = {number: {"state": "open"} for number in "124"}
+        self.landed()
+        self.assertEqual([line.split()[1] for line in self.log.splitlines()
+                          if line.startswith("PATCH")],
+                         ["issues/1", "issues/2"])
 
     # ---- settings
 

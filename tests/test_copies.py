@@ -15,7 +15,8 @@ READ_HANDOFF = SKILLS / "handoff/scripts/read_handoff.py"
 SHARED = {"visible": [SHIP, READ_HANDOFF,
                       SKILLS / "investigate-bug/scripts/find_records.py",
                       SKILLS / "propose-issue/scripts/find_issues.py"],
-          "quoted": [SHIP, READ_HANDOFF]}
+          "quoted": [SHIP, READ_HANDOFF],
+          "INLINE_CODE": [SHIP, SKILLS / "propose-issue/scripts/check_draft.py"]}
 
 
 def definitions(source):

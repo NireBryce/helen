@@ -113,9 +113,16 @@ STATE_HINTS = {
 # A keyword with a bare #12. `owner/name#12` is another project's issue.
 CLOSES = re.compile(r"(?<![\w/-])(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?"
                     r"\s+#(\d+)\b", re.I)
+# Inline code. It ends with its paragraph, so it does not run over a blank line
+# or into a list item, heading, quote, table row or fence. A backtick after a
+# backslash starts none. Another skill's script has a copy of this; helen's
+# tests/test_copies.py fails when they differ.
+INLINE_CODE = (r"(?<![`\\])(?P<ticks>`+)(?!`)"
+               r"(?:(?!\n[ \t]*(?:\n|#{1,6}[ \t]|[-*+][ \t]|\d+[.)][ \t]|[>|]"
+               r"|```|~~~)).)+?(?<!`)(?P=ticks)(?!`)")
 # GitHub acts on no keyword in a comment or in code.
-UNREAD = re.compile(r"<!--.*?-->|^ {0,3}(```+|~~~+).*?(?:^ {0,3}\1|\Z)"
-                    r"|(?<!`)(`+)(?!`).+?(?<!`)\2(?!`)", re.S | re.M)
+UNREAD = re.compile(r"<!--.*?-->|^ {0,3}(```+|~~~+).*?(?:^ {0,3}\1|\Z)|"
+                    + INLINE_CODE, re.S | re.M)
 # Other skills' scripts have a copy of `visible` and of what it uses. helen's
 # tests/test_copies.py fails when they differ.
 TERMINAL_CODE = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]"
@@ -478,12 +485,13 @@ def read_feedback(repository, number):
 
 
 def feedback_key(items):
-    """Names exactly this set of comments, an edited one included."""
+    """Names exactly this set of comments, an edited one included. The text is
+    in it, because GitHub gives no date for the last edit of a review."""
     if not items:
         return FEEDBACK_NONE
-    parts = sorted(f"{item['kind']}:{item['id']}:{item['state']}:"
-                   f"{item['changed']}" for item in items)
-    return hashlib.sha256("|".join(parts).encode()).hexdigest()[:10]
+    parts = sorted([item["kind"], item["id"], item["state"], item["changed"],
+                    item["body"]] for item in items)
+    return hashlib.sha256(json.dumps(parts).encode()).hexdigest()[:10]
 
 
 def visible(text):
@@ -761,7 +769,9 @@ class Cleanup:
                 self.leave(f"issue {number}: {error}", failed=True)
 
     def run(self, merged_as):
-        if self.step("fetched origin", "fetch", "-q", "origin"):
+        # Named in full, because a clone of one branch does not fetch the others.
+        if self.step(f"fetched {self.base}", "fetch", "-q", "origin",
+                     f"+refs/heads/{self.base}:refs/remotes/origin/{self.base}"):
             self.free_branch()
             self.update_base()
         self.delete_local()

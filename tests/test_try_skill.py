@@ -49,12 +49,12 @@ class TrySkillTest(unittest.TestCase):
         (self.bin / "transcript").write_text(
             "\n".join(json.dumps(event) for event in events))
 
-    def attempt(self, *args, repo=None, skill="ship"):
+    def attempt(self, *args, repo=None, skill="ship", temporary=None):
         return subprocess.run(
             ["python3", str(SCRIPT), "--skill", skill, "--repo",
              str(repo or self.repo), "--log", str(self.base / "log"), *args,
              "Land it."], capture_output=True, text=True,
-            env=dict(os.environ,
+            env=dict(os.environ, TMPDIR=str(temporary or tempfile.gettempdir()),
                      PATH=f"{self.bin}{os.pathsep}{os.environ['PATH']}"))
 
     def test_it_shows_the_calls_and_the_answer(self):
@@ -132,6 +132,38 @@ class TrySkillTest(unittest.TestCase):
                 subprocess.run([*remote, url], check=True)
                 result = self.attempt()
                 self.assertEqual(result.returncode, 0, result.stderr)
+
+    def outside(self):
+        """(a repository that is not in the temporary directory, that one)"""
+        real, temporary = self.base / "real", self.base / "tmp"
+        temporary.mkdir()
+        subprocess.run(["git", "init", "-q", str(real)], check=True)
+        subprocess.run(["git", "-C", str(real), "-c", "user.name=t", "-c",
+                        "user.email=t@example.invalid", "commit", "-qm", "x",
+                        "--allow-empty"], check=True)
+        return real, temporary
+
+    def test_a_clone_of_a_repository_of_the_user_is_refused(self):
+        real, temporary = self.outside()
+        clone = temporary / "clone"
+        subprocess.run(["git", "clone", "-q", str(real), str(clone)], check=True)
+        for url in (str(real), "../../real"):
+            with self.subTest(url=url):
+                subprocess.run(["git", "-C", str(clone), "config",
+                                "remote.origin.url", url], check=True)
+                result = self.attempt(repo=clone, temporary=temporary)
+                self.assertEqual(result.returncode, 2, result.stdout)
+                self.assertIn(f"its remote {url} can be real", result.stderr)
+        self.assertFalse((self.bin / "called").exists())
+
+    def test_a_worktree_of_a_repository_of_the_user_is_refused(self):
+        real, temporary = self.outside()
+        subprocess.run(["git", "-C", str(real), "worktree", "add", "-q",
+                        "--detach", str(temporary / "tree")], check=True)
+        result = self.attempt(repo=temporary / "tree", temporary=temporary)
+        self.assertEqual(result.returncode, 2, result.stdout)
+        self.assertIn(f"its commits go to {real}/.git", result.stderr)
+        self.assertFalse((self.bin / "called").exists())
 
     def test_a_push_address_counts_too(self):
         for key, url in (("url", "https://github.com/example/app"),

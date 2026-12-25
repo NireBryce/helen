@@ -6,6 +6,7 @@ checkout, the worktree it runs in."""
 
 import json
 import os
+import shutil
 import subprocess
 import tempfile
 import time
@@ -282,6 +283,30 @@ class PruneTest(Base):
         self.assertIn('gh could not say whether its PR merged', line)
         line = self.line(self.prune().stdout, self.pushed)
         self.assertNotIn('could not say', line)
+
+    def test_without_gh_the_lookup_has_failed(self):
+        self.age(self.pushed, 120)
+        only_git = self.t / 'only-git'
+        only_git.mkdir()
+        for name in ('git', 'python3'):
+            (only_git / name).symlink_to(shutil.which(name))
+        result = self.prune(env=dict(self.env, PATH=str(only_git)))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('gh could not say whether its PR merged',
+                      self.line(result.stdout, self.pushed))
+
+    def test_files_that_are_not_utf_8(self):
+        # Two files that differ only in a byte that is not UTF-8. One landed.
+        for name, content in (('one', b'caf\xe9\n'), ('two', b'caf\xe8\n')):
+            path = self.new(f'feat/{name}')
+            (path / 'latin').write_bytes(content)
+            git(path, 'add', 'latin')
+            git(path, 'commit', '-qm', name)
+        landed, kept = self.root / 'wt-one', self.root / 'wt-two'
+        git(landed, 'push', '-q', 'origin', 'HEAD:experimental')
+        result = self.prune()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('NOT landed', self.line(result.stdout, kept))
 
     def test_a_branch_name_is_quoted_in_the_lookup(self):
         path = self.root / 'wt-odd'

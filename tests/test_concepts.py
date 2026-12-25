@@ -261,6 +261,22 @@ class SuggestTest(Fixture):
         self.git("config", "diff.noprefix", "true")
         self.assertIn("== guide.md", self.ok("suggest", "--prompt"))
 
+    def test_the_whole_day_of_the_sweep_is_read(self):
+        # git takes the time of a date without one from the clock.
+        day = (TODAY - datetime.timedelta(days=3)).isoformat()
+        (self.repo / "early.md").write_text("Use a delta line.\n")
+        self.git("add", ".")
+        self.environment["GIT_COMMITTER_DATE"] = f"{day}T00:00:00"
+        self.git("commit", "-qm", "early")
+        self.assertIn("delta line", self.ok("suggest", "--prompt", "--since", day))
+        self.write([entry("Beta", NEW)], [], swept=day)
+        self.assertIn("delta line", self.ok("suggest", "--prompt"))
+        after = (TODAY - datetime.timedelta(days=2)).isoformat()
+        self.assertNotIn("delta line", self.ok("suggest", "--prompt", "--since",
+                                               after))
+        self.assertIn("delta line", self.ok("suggest", "--prompt", "--since",
+                                            "5 days ago"))
+
     def test_nothing_added_calls_nothing(self):
         self.config('added = ["absent"]\n')
         self.assertIn("no candidate concepts", self.ok("suggest", "--direct"))
