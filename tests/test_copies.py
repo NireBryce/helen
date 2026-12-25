@@ -13,7 +13,8 @@ SKILLS = ROOT / "plugins/agent-workflow/skills"
 SHIP = SKILLS / "ship/scripts/ship.py"
 READ_HANDOFF = SKILLS / "handoff/scripts/read_handoff.py"
 SHARED = {"visible": [SHIP, READ_HANDOFF,
-                      SKILLS / "investigate-bug/scripts/find_records.py"],
+                      SKILLS / "investigate-bug/scripts/find_records.py",
+                      SKILLS / "propose-issue/scripts/find_issues.py"],
           "quoted": [SHIP, READ_HANDOFF]}
 
 
