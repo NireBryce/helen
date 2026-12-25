@@ -95,6 +95,13 @@ repository that needed it.
    python3 -m unittest discover -t . -s tests
    ```
 
+   Then **compare the new script with each one that it replaces**, on the same
+   inputs, before you call the move ready. Tests that you wrote with the new
+   script show only what you thought of. List what the old one refused, removed,
+   printed or waited for, and run both on a case of each. Where one works on a
+   small set of values, such as single characters, run both on all of them. A
+   difference is a mistake to correct, or a change to name in the PR.
+
 7. **Check for names that belong to one repository**, in everything that will be
    public. That includes the commit message and the PR body. Do both parts: the
    script knows only the names on its list and a few patterns, and a reader
@@ -131,10 +138,21 @@ repository that needed it.
    the script missed one that identifies a machine, an account or a network,
    suggest adding it to `private`.
 
-8. **Have an agent follow the skill** on a small throwaway repository, started
-   in `<helen>`. Give that repository an extension with one rule that the shared
-   text does not have, so that following the rule proves the extension was read.
-   This runs a model on the user's account.
+8. **Have an agent follow the skill** on a small throwaway repository in your
+   scratch directory. Give that repository an extension with one rule that the
+   shared text does not have, so that following the rule proves the extension was
+   read. Put in what the skill warns about, such as a wrong cause in a bug report
+   or a file that belongs to somebody else, and see what the agent does with it.
+
+   ```sh
+   python3 <skill>/scripts/try_skill.py --skill <name> --repo <throwaway> "<what a user would ask>"
+   ```
+
+   It runs a model on the user's account, with leave to run any command, so it
+   refuses a repository that is not in the temporary directory or has a remote
+   that can be real. It prints each tool call, the answer, and whether the skill
+   was loaded. Read the result in the repository too, and not only the answer. To
+   answer a question that the agent asked, run it again with `--resume <session>`.
 
 9. **Open the PR** in helen, with the table from step 2, what was run and what
    was not. The user confirms the merge.
@@ -164,11 +182,22 @@ repository that needed it.
     git -C <source> grep -n -e <name> -e <script> -e <test>
     ```
 
+    Then list the places that cite one of its steps by number:
+
+    ```sh
+    python3 <skill>/scripts/step_refs.py --repo <source> <name>
+    ```
+
+    Compare each with the steps of the shared skill. An old number can name a real
+    step that says something else, and no check finds that.
+
     Repoint recipes, hooks, CI steps and docs. Read the prose as well: a doc
     that describes the old behavior has no broken path for a check to find.
 
 13. **Run that repository's own checks**, then use the skill or its script once
-    there. List in the PR each behavior that changed for the people who use it.
+    there. Read the whole diff as a reviewer before you tell the user that it is
+    ready, and look for a rule of the old copy that is in neither the shared skill
+    nor the extension. List in the PR each behavior that changed for the people who use it.
 
 14. **Repeat steps 10 to 13** for every other repository from step 1 that had a
     copy, or tell the user which ones still do.
