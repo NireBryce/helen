@@ -478,12 +478,13 @@ def read_feedback(repository, number):
 
 
 def feedback_key(items):
-    """Names exactly this set of comments, an edited one included."""
+    """Names exactly this set of comments, an edited one included. The text is
+    in it, because GitHub gives no date for the last edit of a review."""
     if not items:
         return FEEDBACK_NONE
-    parts = sorted(f"{item['kind']}:{item['id']}:{item['state']}:"
-                   f"{item['changed']}" for item in items)
-    return hashlib.sha256("|".join(parts).encode()).hexdigest()[:10]
+    parts = sorted([item["kind"], item["id"], item["state"], item["changed"],
+                    item["body"]] for item in items)
+    return hashlib.sha256(json.dumps(parts).encode()).hexdigest()[:10]
 
 
 def visible(text):
@@ -761,7 +762,9 @@ class Cleanup:
                 self.leave(f"issue {number}: {error}", failed=True)
 
     def run(self, merged_as):
-        if self.step("fetched origin", "fetch", "-q", "origin"):
+        # Named in full, because a clone of one branch does not fetch the others.
+        if self.step(f"fetched {self.base}", "fetch", "-q", "origin",
+                     f"+refs/heads/{self.base}:refs/remotes/origin/{self.base}"):
             self.free_branch()
             self.update_base()
         self.delete_local()
