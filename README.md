@@ -9,7 +9,7 @@ other repo needs.
 
 ## Status
 
-helen is new. As of 2026-12-24 it has these skills:
+helen is new. As of 2026-12-25 it has these skills:
 
 | Plugin | Skill | For |
 | --- | --- | --- |
@@ -22,6 +22,7 @@ helen is new. As of 2026-12-24 it has these skills:
 | `agent-workflow` | `ship` | landing work through a pull request, one question to the user, the merge and the cleanup |
 | `agent-workflow` | `handoff` | handing work to a fresh session through a pull request, and picking one up |
 | `nix-flakes` | `new-flake-input` | adding or bumping one flake input, and proving its check runs |
+| `docs-hygiene` | `explain-tricky-code` | writing comments that teach code whose design is hard to follow |
 
 Progress is tracked in
 [helen#1](https://github.com/NireBryce/helen/issues/1) and
