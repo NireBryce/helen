@@ -21,6 +21,9 @@ helen is new. As of 2026-12-25 it has these skills:
 | `agent-workflow` | `investigate-bug` | taking a reported bug from a search for a record to a failing test and a fix |
 | `agent-workflow` | `ship` | landing work through a pull request, one question to the user, the merge and the cleanup |
 | `agent-workflow` | `handoff` | handing work to a fresh session through a pull request, and picking one up |
+| `agent-workflow` | `boyscouting-all` | sweeping a whole repo for small cleanups, in one scoped change |
+| `agent-workflow` | `task-report` | keeping long evidence in a file while its task is open |
+| `agent-workflow` | `planted-defects` | showing that a checker still catches what it should |
 | `nix-flakes` | `new-flake-input` | adding or bumping one flake input, and proving its check runs |
 | `docs-hygiene` | `explain-tricky-code` | writing comments that teach code whose design is hard to follow |
 | `docs-hygiene` | `trim-docs` | tightening docs without losing a fact or breaking what links to them |
