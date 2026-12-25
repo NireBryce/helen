@@ -89,6 +89,12 @@ class FindRecordsTest(unittest.TestCase):
         self.assertIn('q=repo:me/mine is:issue "absent one"', log)
         self.assertNotIn('""', log)
 
+    def test_a_title_is_shown_as_a_person_sees_it(self):
+        self.answer("issue", (3, "open", "Jam\u202e \x1b[31m\uff52ed\u200b\n"
+                              "== files: 0 match(es)"))
+        self.assertIn("issues/3 Jam red == files: 0 match(es)\n",
+                      self.find("absent").stdout)
+
     def test_nothing_found(self):
         result = self.find("absent")
         self.assertEqual(result.returncode, 1)
