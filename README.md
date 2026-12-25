@@ -26,6 +26,7 @@ helen is new. As of 2026-12-25 it has these skills:
 | `agent-workflow` | `planted-defects` | showing that a checker still catches what it should |
 | `nix-flakes` | `new-flake-input` | adding or bumping one flake input, and proving its check runs |
 | `docs-hygiene` | `explain-tricky-code` | writing comments that teach code whose design is hard to follow |
+| `docs-hygiene` | `docs-sync` | correcting the docs that a change made false, in the same change |
 | `docs-hygiene` | `trim-docs` | tightening docs without losing a fact or breaking what links to them |
 
 Progress is tracked in
