@@ -153,6 +153,8 @@ repository that needed it.
    that can be real. It prints each tool call, the answer, and whether the skill
    was loaded. Read the result in the repository too, and not only the answer. To
    answer a question that the agent asked, run it again with `--resume <session>`.
+   A skill that starts subagents needs `--agents` and a longer `--timeout`. In its
+   extension, ask for few of them and a small model.
 
 9. **Open the PR** in helen, with the table from step 2, what was run and what
    was not. The user confirms the merge.
