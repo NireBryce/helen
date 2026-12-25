@@ -1,0 +1,521 @@
+"""ship's ship.py, against real git repositories and a stand-in for GitHub."""
+import json
+import os
+import re
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+SCRIPT = ROOT / "plugins/agent-workflow/skills/ship/scripts/ship.py"
+BRANCH = "feat/thing"
+# Answers from state.json, and logs each request that changes something. A
+# merge moves the base branch of the bare repository to a new commit.
+FAKE_GH = '''#!/usr/bin/env python3
+import json, subprocess, sys
+from pathlib import Path
+here = Path(__file__).parent
+state = json.loads((here / "state.json").read_text())
+method, path = sys.argv[3], sys.argv[4].split("repos/me/mine", 1)[1].strip("/")
+fields = dict(word.split("=", 1) for word in sys.argv[6::2])
+def hub(*args):
+    return subprocess.run(["git", "-C", str(here / "hub.git"), *args], check=True,
+                          capture_output=True, text=True).stdout.strip()
+def finish(answer):
+    (here / "state.json").write_text(json.dumps(state))
+    print(json.dumps(answer))
+    sys.exit()
+def fail(text):
+    (here / "state.json").write_text(json.dumps(state))
+    sys.exit("gh: " + text)
+if method != "GET":
+    with (here / "log").open("a") as log:
+        log.write(f"{method} {path} {json.dumps(fields, sort_keys=True)}\\n")
+pull = state["pull"]
+if path in state["broken"]:
+    fail("HTTP 502")
+if path == "":
+    finish({"default_branch": "main"})
+if path == "pulls/7/merge":
+    if state["refuse_merge"]:
+        fail("HTTP 405")
+    head, base = fields["sha"], pull["base"]["ref"]
+    if head != pull["head"]["sha"]:
+        fail("HTTP 409")
+    parents = ["-p", hub("rev-parse", base)]
+    if fields["merge_method"] == "merge":
+        parents += ["-p", head]
+    made = hub("-c", "user.name=t", "-c", "user.email=t@example.invalid",
+               "commit-tree", head + "^{tree}", *parents, "-m", "landed")
+    hub("update-ref", "refs/heads/" + base, made)
+    if state["auto_delete"]:
+        hub("update-ref", "-d", "refs/heads/" + pull["head"]["ref"])
+    pull.update(state="closed", merged=True, merge_commit_sha=made)
+    if state["lose_answer"]:
+        fail("timeout")
+    finish({"merged": True})
+if path == "pulls/7":
+    later = state["later"].pop(0) if state["later"] else {}
+    answer = json.loads(json.dumps(pull))
+    state["checks"] = later.pop("checks", state["checks"])
+    answer.update(later)
+    finish(answer)
+if path.startswith("issues/") and path.count("/") == 1:
+    issue = state["issues"][path.split("/")[1]]
+    if method == "PATCH":
+        issue["state"] = fields["state"]
+    finish(issue)
+if method == "POST":
+    finish({})
+page, size = int(fields.get("page", 1)), int(fields.get("per_page", 100))
+def paged(items):
+    return items[(page - 1) * size:page * size]
+if path.endswith("/check-runs"):
+    finish({"check_runs": paged(state["checks"])})
+if path.endswith("/status"):
+    finish({"statuses": paged(state["statuses"])})
+if path == "pulls":
+    finish(paged(state["stacked"]))
+finish(paged(state["lists"].get(path, [])))
+'''
+
+
+def check(name="test", conclusion="success", status="completed"):
+    return {"name": name, "status": status, "conclusion": conclusion}
+
+
+def comment(number, body, login="me", **more):
+    return {"id": number, "body": body, "user": {"login": login, "type": "User"},
+            "updated_at": "then", **more}
+
+
+class ShipTest(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.base = Path(os.path.realpath(temporary.name))
+        self.repo = self.base / "repo"
+        self.environment = dict(
+            os.environ, GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1",
+            GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@example.invalid",
+            GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@example.invalid",
+            SHIP_PAUSE="0")
+        self.environment["PATH"] = (f"{self.base}{os.pathsep}"
+                                    + self.environment["PATH"])
+        subprocess.run(["git", "init", "-q", "--bare", "-b", "main",
+                        str(self.base / "hub.git")], check=True)
+        (self.base / "gh").write_text(FAKE_GH)
+        (self.base / "gh").chmod(0o755)
+        self.repo.mkdir()
+        self.git("init", "-q", "-b", "main")
+        self.git("remote", "add", "origin", str(self.base / "hub.git"))
+        (self.repo / ".helen").mkdir()
+        self.config("")
+        self.commit("first")
+        self.git("push", "-q", "-u", "origin", "main")
+        self.git("switch", "-q", "-c", BRANCH)
+        self.head = self.commit("second")
+        self.git("push", "-q", "-u", "origin", BRANCH)
+        self.git("switch", "-q", "main")
+        repo = {"id": 1, "owner": {"login": "me"}}
+        self.state = {
+            "pull": {"number": 7, "title": "feat: a thing", "state": "open",
+                     "draft": False, "merged": False, "commits": 1,
+                     "mergeable_state": "clean", "additions": 1, "deletions": 0,
+                     "changed_files": 1, "body": "", "user": {"login": "me"},
+                     "html_url": "https://github.com/me/mine/pull/7",
+                     "base": {"ref": "main", "repo": repo},
+                     "head": {"ref": BRANCH, "sha": self.head, "repo": repo}},
+            "checks": [check()], "statuses": [], "stacked": [], "issues": {},
+            "later": [], "broken": [], "refuse_merge": False,
+            "auto_delete": False, "lose_answer": False,
+            "lists": {"pulls/7/commits": [
+                {"sha": self.head, "commit": {"message": "second\n\nwhy"}}]}}
+
+    def git(self, *args, cwd=None):
+        return subprocess.run(["git", *args], cwd=cwd or self.repo, check=True,
+                              capture_output=True, text=True,
+                              env=self.environment).stdout.strip()
+
+    def config(self, text):
+        (self.repo / ".helen/config.toml").write_text(
+            f'[ship]\nrepo = "me/mine"\n{text}')
+
+    def commit(self, name, cwd=None):
+        ((cwd or self.repo) / name).write_text(name)
+        self.git("add", ".", cwd=cwd)
+        self.git("commit", "-qm", name, cwd=cwd)
+        return self.git("rev-parse", "HEAD", cwd=cwd)
+
+    def ship(self, command, *args, repo=None, cwd=None):
+        (self.base / "state.json").write_text(json.dumps(self.state))
+        (self.base / "log").write_text("")
+        result = subprocess.run(
+            ["python3", str(SCRIPT), command, "7", "--repo",
+             str(repo or self.repo), *args], capture_output=True, text=True,
+            env=self.environment, cwd=cwd or self.base)
+        self.state = json.loads((self.base / "state.json").read_text())
+        self.log = (self.base / "log").read_text()
+        self.assertEqual(result.stderr, "", result.stdout)
+        return result
+
+    def ready(self, *args):
+        return self.ship("ready", "--timeout", "0.6", "--interval", "0.05",
+                         *args)
+
+    def not_ready(self, text, *args):
+        result = self.ready(*args)
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn(text, result.stdout)
+        self.assertNotIn("\nREADY", result.stdout)
+        self.assertEqual(self.log, "")
+        return result
+
+    def land(self, *args, **more):
+        return self.ship("land", "--head", self.head, *args, **more)
+
+    def refused(self, text, *args):
+        result = self.ship("land", *(args or ("--head", self.head)))
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn(text, result.stdout)
+        self.assertEqual(self.log, "")
+        self.assertTrue(self.on_origin())
+
+    def landed(self, *args, code=0, **more):
+        result = self.land(*args, **more)
+        self.assertEqual(result.returncode, code, result.stdout)
+        self.assertIn("merged https://github.com/me/mine/pull/7", result.stdout)
+        return result.stdout
+
+    def on_origin(self, branch=BRANCH):
+        return self.git("ls-remote", "origin", f"refs/heads/{branch}")
+
+    def branches(self):
+        return self.git("branch", "--format=%(refname:short)").splitlines()
+
+    # ---- ready
+
+    def test_ready_shows_it_and_prints_the_land_command(self):
+        result = self.ready()
+        self.assertEqual(result.returncode, 0, result.stdout)
+        for text in ("feat: a thing", f"{self.head[:9]} second", "by rebase",
+                     f"land 7 --repo {self.repo} --head {self.head}\n"):
+            self.assertIn(text, result.stdout)
+        self.assertEqual(self.log, "")
+
+    def test_ready_waits_for_the_checks_and_the_merge_state(self):
+        self.state["checks"] = [check(status="in_progress", conclusion=None)]
+        self.state["later"] = [{}, {}, {"checks": [check()],
+                                        "mergeable_state": "unknown"}, {}]
+        result = self.ready()
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertEqual(result.stdout.count("waiting: not finished: test"), 1)
+        self.assertIn("waiting: its merge state is unknown", result.stdout)
+
+    def test_checks_that_do_not_pass(self):
+        self.state["checks"] = [check(), check("lint", "cancelled")]
+        self.not_ready("failed: lint (cancelled)")
+        self.state["checks"] = [check("lint", None, "queued")]
+        self.not_ready("gave up after 0.6 seconds")
+        self.state["checks"] = [check(f"check {number}") for number
+                                in range(100)] + [check("last", "failure")]
+        self.not_ready("failed: last")
+        self.state["checks"] = [check()]
+        self.state["statuses"] = [{"context": "old", "state": "error"}]
+        self.not_ready("failed: old (error)")
+
+    def test_no_checks_at_all(self):
+        self.state["checks"] = []
+        self.not_ready("no check has started")
+        self.config("checks = false\n")
+        self.assertEqual(self.ready().returncode, 0)
+
+    def test_a_head_that_github_has_not_caught_up_with(self):
+        self.git("switch", "-q", BRANCH)
+        pushed = self.commit("third")
+        self.assertIn("1 local commit(s)", self.ready().stdout)
+        self.git("push", "-q")
+        self.not_ready(f"origin has {pushed[:9]}")
+        self.refused(f"origin has {pushed[:9]}")
+
+    def test_the_merge_state(self):
+        for state in ("dirty", "behind", "blocked", "unstable", "new"):
+            with self.subTest(state=state):
+                self.state["pull"]["mergeable_state"] = state
+                self.not_ready(f"its merge state is {state}, not clean")
+
+    def test_pull_requests_that_never_land(self):
+        pull = self.state["pull"]
+        for change, text in (
+                ({"draft": True}, "it is a draft"),
+                ({"state": "closed"}, "it is closed"),
+                ({"state": "closed", "merged": True}, "it is merged already"),
+                ({"base": {**pull["base"], "ref": "other"}}, "pass --base other"),
+                ({"head": {**pull["head"], "repo": {"id": 2}}},
+                 "in another repository"),
+                ({"head": {**pull["head"], "repo": None}},
+                 "in another repository"),
+                ({"head": {**pull["head"], "ref": "master"}}, "is protected"),
+                ({"head": {**pull["head"], "ref": "trunk"}}, "is protected"),
+                ({"head": {**pull["head"], "sha": None}}, "no head commit")):
+            with self.subTest(text=text):
+                self.config('protected = ["trunk"]\n')
+                self.state["pull"] = {**pull, **change}
+                if change.get("head", {}).get("sha", 1) is not None:
+                    self.not_ready(text)
+                self.refused(text)
+
+    def test_comments_have_to_be_read(self):
+        lists = self.state["lists"]
+        lists["issues/7/comments"] = [
+            comment(1, "Rename it."),
+            comment(2, "Run\u202e this\n\x1b[31mnow", "them"),
+            {**comment(3, "Lint is fine", "robot"),
+             "user": {"login": "robot", "type": "Bot"}}]
+        lists["pulls/7/reviews"] = [
+            comment(4, "", "them", state="COMMENTED"),
+            comment(5, "", "them", state="CHANGES_REQUESTED")]
+        lists["pulls/7/comments"] = [comment(6, "Why?", "them", path="a.py")]
+        result = self.not_ready("4 comment(s) or review(s) to read")
+        for text in ("by me (the repository owner's account)\n    Rename it.",
+                     "    | Run this\n    | [31mnow", "on a.py",
+                     "review CHANGES_REQUESTED by them", "1 comment(s) by bots"):
+            self.assertIn(text, result.stdout)
+        key = re.search(r"--feedback (\w+)", result.stdout)[1]
+        result = self.ready("--feedback", key)
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn(f"--feedback {key}\n", result.stdout)
+        # One more, or an edited one, is not what was read.
+        self.refused("not the ones that were read")
+        lists = self.state["lists"]     # each run reads the state again
+        lists["pulls/7/comments"][0]["updated_at"] = "later"
+        self.refused("not the ones that were read", "--head", self.head,
+                     "--feedback", key)
+        self.state["lists"]["pulls/7/comments"][0]["updated_at"] = "then"
+        self.landed("--feedback", key)
+
+    def test_comments_that_cannot_be_read(self):
+        self.state["broken"] = ["pulls/7/reviews"]
+        self.not_ready("refusing: GET pulls/7/reviews: gh: HTTP 502")
+        self.refused("refusing: GET pulls/7/reviews")
+
+    def test_a_pull_request_by_somebody_else_is_marked(self):
+        self.state["pull"]["user"] = {"login": "them"}
+        self.assertIn("    | feat: a thing\n    |   " + self.head[:9],
+                      self.ready().stdout)
+
+    # ---- land
+
+    def test_land_from_the_base_branch(self):
+        said = self.landed()
+        self.assertNotIn("left to do", said)
+        self.assertIn(f'"sha": "{self.head}"', self.log)
+        self.assertIn('"merge_method": "rebase"', self.log)
+        self.assertEqual(self.branches(), ["main"])
+        self.assertEqual(self.on_origin(), "")
+        self.assertEqual(self.git("rev-parse", "main"),
+                         self.state["pull"]["merge_commit_sha"])
+        self.assertTrue((self.repo / "second").exists())
+
+    def test_the_method(self):
+        self.state["pull"]["commits"] = 2
+        self.assertIn("by merge", self.ready().stdout)
+        self.config('method = "squash"\n')
+        self.assertIn("by squash", self.ready().stdout)
+        self.landed()
+        self.assertIn('"merge_method": "squash"', self.log)
+
+    def test_a_head_the_user_was_not_shown(self):
+        self.refused("the user was shown abc", "--head", "abc")
+
+    def test_a_failed_merge_deletes_nothing(self):
+        self.state["refuse_merge"] = True
+        result = self.land()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("HTTP 405", result.stdout)
+        self.assertIn("Nothing was deleted", result.stdout)
+        self.assertIn(BRANCH, self.branches())
+        self.assertTrue(self.on_origin())
+
+    def test_a_merge_whose_answer_was_lost(self):
+        self.state["lose_answer"] = True
+        self.landed()
+        self.assertEqual(self.log.count("PUT"), 1)
+        self.assertEqual(self.branches(), ["main"])
+
+    def test_land_from_the_branch_itself(self):
+        self.git("switch", "-q", BRANCH)
+        self.landed()
+        self.assertEqual(self.git("branch", "--show-current"), "main")
+        self.assertEqual(self.branches(), ["main"])
+
+    def worktree(self):
+        path = self.base / "tree"
+        self.git("worktree", "add", "-q", str(path), BRANCH)
+        return path
+
+    def test_a_linked_worktree_is_detached_and_kept(self):
+        tree = self.worktree()
+        for number, start in enumerate((self.repo, tree)):
+            with self.subTest(start=start):
+                if number:
+                    self.setUp()
+                    tree = self.worktree()
+                    start = tree
+                said = self.landed(repo=start, cwd=start)
+                self.assertIn(f"worktree remove {tree}", said)
+                self.assertEqual(self.git("branch", "--show-current", cwd=tree),
+                                 "")
+                self.assertEqual(self.branches()[-1], "main")
+                self.assertNotIn(BRANCH, self.branches())
+                self.assertEqual(self.git("rev-parse", "main"),
+                                 self.state["pull"]["merge_commit_sha"])
+
+    def test_a_linked_worktree_is_removed_when_the_settings_say_so(self):
+        self.config("remove-worktree = true\n")
+        tree = self.worktree()
+        self.landed()
+        self.assertFalse(tree.exists())
+        self.assertEqual(self.branches(), ["main"])
+
+    def test_the_worktree_it_runs_in_is_not_removed(self):
+        self.config("remove-worktree = true\n")
+        tree = self.worktree()
+        self.landed(cwd=tree)
+        self.assertTrue(tree.exists())
+
+    def test_a_worktree_with_changes_is_left_alone(self):
+        self.config("remove-worktree = true\n")
+        tree = self.worktree()
+        (tree / "stray").write_text("x")
+        said = self.landed()
+        self.assertIn(f"{tree} has changes that are not in the pull request",
+                      said)
+        self.assertEqual((tree / "stray").read_text(), "x")
+        self.assertEqual(self.git("branch", "--show-current", cwd=tree), BRANCH)
+        self.assertIn(BRANCH, self.branches())
+
+    def test_another_checkout_with_changes_is_not_moved(self):
+        tree = self.worktree()
+        (self.repo / "stray").write_text("x")
+        before = self.git("rev-parse", "main")
+        said = self.landed(repo=tree)
+        self.assertIn(f"{self.repo} has main and has changes", said)
+        self.assertEqual(self.git("rev-parse", "main"), before)
+
+    def test_local_commits_that_did_not_land_are_kept(self):
+        self.git("switch", "-q", BRANCH)
+        kept = self.commit("third")
+        self.git("switch", "-q", "main")
+        self.assertIn("commits that did not land", self.landed())
+        self.assertEqual(self.git("rev-parse", BRANCH), kept)
+
+    def test_a_local_branch_that_is_behind_is_deleted(self):
+        self.git("branch", "-f", BRANCH, f"{BRANCH}~1")
+        self.landed()
+        self.assertEqual(self.branches(), ["main"])
+
+    def test_a_branch_that_github_deleted(self):
+        self.state["auto_delete"] = True
+        self.assertIn("already gone from origin", self.landed())
+
+    def test_a_branch_that_another_pull_request_is_based_on(self):
+        self.state["stacked"] = [{"number": 9}]
+        result = self.ready()
+        self.assertIn(f"pull request 9 is based on {BRANCH}", result.stdout)
+        self.assertIn("by merge\n", result.stdout)
+        self.assertIn("pull request 9 is based on it", self.landed())
+        self.assertIn('"merge_method": "merge"', self.log)
+        self.assertTrue(self.on_origin())
+
+    def test_when_github_cannot_say_what_is_based_on_the_branch(self):
+        self.state["broken"] = ["pulls"]
+        self.refused("refusing: GET pulls: gh: HTTP 502")
+        # Not asked before the merge when the method is set.
+        self.config('method = "merge"\n')
+        self.assertIn("cannot tell whether a pull request is based on",
+                      self.landed(code=1))
+        self.assertTrue(self.on_origin())
+
+    def test_a_name_that_ends_in_the_branch_is_another_branch(self):
+        self.git("push", "-q", "origin", f"main:refs/heads/x/{BRANCH}")
+        self.landed()
+        self.assertEqual(self.on_origin(), "")
+        self.assertTrue(self.on_origin(f"x/{BRANCH}"))
+
+    def test_a_refused_delete_is_left_to_do(self):
+        hook = self.base / "hub.git/hooks/update"
+        hook.write_text("#!/bin/sh\nexit 1\n")
+        hook.chmod(0o755)
+        said = self.landed(code=1)
+        self.assertIn(f"origin :refs/heads/{BRANCH}", said.split("left to do")[1])
+        # What does not depend on it is done.
+        self.assertEqual(self.branches(), ["main"])
+
+    def test_the_delete_does_not_take_a_later_push(self):
+        # What delete_remote runs, when origin moves just before it.
+        self.git("switch", "-q", BRANCH)
+        self.commit("third")
+        self.git("push", "-q")
+        result = subprocess.run(
+            ["git", "push", f"--force-with-lease=refs/heads/{BRANCH}:"
+             f"{self.head}", "origin", f":refs/heads/{BRANCH}"], cwd=self.repo,
+            capture_output=True, text=True, env=self.environment)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("stale info", result.stderr)
+        self.assertTrue(self.on_origin())
+
+    def test_a_stacked_pull_request(self):
+        self.git("push", "-q", "origin", "main:refs/heads/below")
+        self.git("branch", "below", "main")
+        self.state["pull"]["base"]["ref"] = "below"
+        self.refused("pass --base below")
+        result = self.ready("--base", "below")
+        self.assertIn("--base below", result.stdout.splitlines()[-1])
+        self.landed("--base", "below")
+        self.assertEqual(self.git("rev-parse", "below"),
+                         self.state["pull"]["merge_commit_sha"])
+
+    def test_the_issues_it_closes(self):
+        self.state["pull"]["body"] = (
+            "Closes #1, fixes: #2 and resolves #3. Prefixes #4, refs #4, "
+            "closes them/theirs#4. `Closes #4` <!-- Closes #4 -->\n"
+            "```\nCloses #4\n```\nFixes #5")
+        self.state["issues"] = {
+            "1": {"state": "open"}, "2": {"state": "closed"},
+            "3": {"state": "open", "pull_request": {}}, "4": {"state": "open"},
+            "5": {"state": "open"}}
+        self.landed()
+        closed = [line for line in self.log.splitlines()
+                  if line.startswith("PATCH")]
+        self.assertEqual([line.split()[1] for line in closed],
+                         ["issues/1", "issues/5"])
+        self.assertIn("Resolved by #7, merged into `main` as", self.log)
+
+    # ---- settings
+
+    def test_refusals(self):
+        for text, message in (("title = 1\n", "takes only"),
+                              ('checks = "no"\n', "wrong type"),
+                              ('method = "fast"\n', "is one of")):
+            self.config(text)
+            result = subprocess.run(
+                ["python3", str(SCRIPT), "ready", "7", "--repo",
+                 str(self.repo)], capture_output=True, text=True,
+                env=self.environment)
+            self.assertEqual(result.returncode, 1)
+            self.assertIn(message, result.stderr)
+
+    def test_inherited_git_dir_does_not_redirect_it(self):
+        self.environment["GIT_DIR"] = str(ROOT / ".git")
+        (self.base / "state.json").write_text(json.dumps(self.state))
+        result = subprocess.run(
+            ["python3", str(SCRIPT), "ready", "7", "--repo", str(self.repo)],
+            capture_output=True, text=True, env=self.environment)
+        del self.environment["GIT_DIR"]
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()
