@@ -27,7 +27,8 @@ whether it is worth the length.
 Do not use it for:
 
 - ordinary code. It keeps short comments, in the repository's own style;
-- tightening prose that is clear already, or a page of documentation;
+- tightening prose that is clear already (skill `trim-docs`), or a page of
+  documentation;
 - a comment that your own change made out of date. Fix it in that change.
 
 ## Before you start
