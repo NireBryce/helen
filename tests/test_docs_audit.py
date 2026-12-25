@@ -99,6 +99,16 @@ class Drift(Fixture):
         self.assertEqual(rows[".agents/rules/r.md"]["date"], "2026-01-01")
         self.assertEqual(rows[".agents/rules/r.md"]["commits"], 1)  # link target resolved
 
+    def test_a_path_that_starts_like_the_mark_of_a_commit(self):
+        write(self.r, "@types/app/one.d.ts", "1\n")
+        write(self.r, "wiki/types.md",
+              "_Last modified: 2026-01-10_\n\nSee `@types/app/one.d.ts`.\n")
+        git(self.r, "add", "-A")
+        git(self.r, "commit", "-qm", "types", date="2026-02-02")
+        rows = {row["doc"]: row for row in doc_drift.rank(self.r)}
+        self.assertEqual(rows["wiki/types.md"]["top"],
+                         [("@types/app/one.d.ts", 1)])
+
     def test_cli_exits_zero(self):
         said = self.run_("doc_drift.py", "--top", "2")
         self.assertIn("wiki/hot.md  [src/a/one.nix (1)]", said)
