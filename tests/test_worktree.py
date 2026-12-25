@@ -16,15 +16,21 @@ ROOT = Path(__file__).resolve().parent.parent
 WT = (ROOT / 'plugins/agent-workflow/skills/use-a-worktree'
       / 'scripts/worktree.py')
 
-# Answers `gh pr list --head <b>` from $FAKE_PRS ({branch: [pr, ...]}).
+# Answers the REST path for a branch's pull requests from $FAKE_PRS
+# ({branch: [pr, ...]}), and refuses `gh pr`, as a cloud session does.
 FAKE_GH = r'''#!/usr/bin/env python3
 import json, os, sys
+from urllib.parse import parse_qs
 args = sys.argv[1:]
 prs = json.loads(os.environ.get("FAKE_PRS", "{}"))
-if args[:2] == ["pr", "list"] and "--head" in args:
-    print(json.dumps(prs.get(args[args.index("--head") + 1], [])))
-    sys.exit(0)
-sys.exit("fake gh: unhandled " + " ".join(args))
+path, _, query = args[-1].partition("?")
+if args[0] == "api" and path == "repos/{owner}/{repo}/pulls" and prs != "refuse":
+    asked = parse_qs(query)
+    owner, _, branch = asked["head"][0].partition(":")
+    if owner == "{owner}" and asked["state"] != ["open"]:
+        print(json.dumps(prs.get(branch, [])))
+        sys.exit(0)
+sys.exit("HTTP 403: GraphQL is not available")
 '''
 
 
@@ -246,7 +252,8 @@ class PruneTest(Base):
 
     def merged(self, branch, oid):
         return dict(self.env, FAKE_PRS=json.dumps(
-            {branch: [{'number': 3, 'state': 'MERGED', 'headRefOid': oid}]}))
+            {branch: [{'number': 3, 'state': 'closed', 'merged_at': 'then',
+                       'head': {'sha': oid}}]}))
 
     def test_merged_pr_counts_as_landed(self):
         # pushed, nothing ahead, and gh records a merged PR whose head is
@@ -257,6 +264,34 @@ class PruneTest(Base):
         line = self.line(result.stdout, self.pushed)
         self.assertIn('landed (PR merged)', line)
         self.assertTrue(line.startswith('remove'), line)
+
+    def test_a_pr_closed_without_a_merge_is_not_landed(self):
+        self.age(self.pushed, 120)
+        tip = git(self.pushed, 'rev-parse', 'HEAD')
+        env = dict(self.env, FAKE_PRS=json.dumps({'feat/pushed': [
+            {'number': 3, 'state': 'closed', 'merged_at': None,
+             'head': {'sha': tip}}]}))
+        line = self.line(self.prune(env=env).stdout, self.pushed)
+        self.assertTrue(line.startswith('keep'), line)
+
+    def test_a_failed_lookup_keeps_the_worktree_and_says_so(self):
+        self.age(self.pushed, 120)
+        env = dict(self.env, FAKE_PRS='"refuse"')
+        line = self.line(self.prune(env=env).stdout, self.pushed)
+        self.assertTrue(line.startswith('keep'), line)
+        self.assertIn('gh could not say whether its PR merged', line)
+        line = self.line(self.prune().stdout, self.pushed)
+        self.assertNotIn('could not say', line)
+
+    def test_a_branch_name_is_quoted_in_the_lookup(self):
+        path = self.root / 'wt-odd'
+        git(self.repo, 'worktree', 'add', '-q', str(path), '-b', 'feat/a&b#c',
+            'origin/experimental')
+        git(path, 'push', '-q', 'origin', 'feat/a&b#c')
+        self.age(path, 120)
+        env = self.merged('feat/a&b#c', git(path, 'rev-parse', 'HEAD'))
+        line = self.line(self.prune(env=env).stdout, path)
+        self.assertIn('landed (PR merged)', line)
 
     def test_merged_pr_of_an_old_same_named_branch_is_not_landed(self):
         # pushed, nothing ahead; the only merged PR from that name had
