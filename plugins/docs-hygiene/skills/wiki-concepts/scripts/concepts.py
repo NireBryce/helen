@@ -113,6 +113,7 @@ ADDED_MAX_WORDS = 8000
 
 SWEPT_LINE = re.compile(
     r'^(_Last swept for new concepts: )(\d{4}-\d{2}-\d{2})_$', re.MULTILINE)
+DAY = re.compile(r'\d{4}-\d{2}-\d{2}')
 VERDICT = re.compile(r'^(KEEP|REWORD|STALE) (.+?)(?:: (.*))?$')
 CANDIDATE = re.compile(r'^CANDIDATE (.+?): (.+)$')
 
@@ -492,6 +493,10 @@ def added_lines(root, since, settings=DEFAULTS, run=subprocess.run):
     """Doc lines added since `since`, newest commit first, grouped under
     `== <file>` headers, deduplicated, capped at ADDED_MAX_WORDS.
     Returns (text, truncated)."""
+    if DAY.fullmatch(since):
+        # git takes the time of a date without one from the clock, and would leave
+        # out what was added that day before it.
+        since += 'T00:00:00'
     result = run(['git', '-C', str(root), 'log', f'--since={since}', '-p',
                   '--format=', '--no-color', '--no-ext-diff', '--src-prefix=a/',
                   '--dst-prefix=b/', '--', *settings['added'],
