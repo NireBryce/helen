@@ -149,8 +149,7 @@ synced again.
 ## GitHub Actions in a repo
 
 helen can write a repo's shared workflows, and keep every action in the repo at an
-exact version. As of 2026-12-26 it has one workflow, `update-flake-lock`, and no repo
-uses it.
+exact version. As of 2026-12-26 it has one workflow, `update-flake-lock`.
 
 **1. Say what you want**, in the repo's `config.toml`:
 
@@ -201,7 +200,7 @@ Other choices, all in `[actions]`:
 | --- | --- |
 | `source = "owner/name"` | takes the workflows from another repo. One of another owner has to be in `trusted` too, because a workflow can read the repo's secrets |
 | `source = "file.toml"` | takes them from a file in this repo. `helen.py --help` has its format |
-| `pins = false` | leaves the versions of actions to the repo, for example when Dependabot updates them |
+| `pins = false` | leaves the versions in the repo's own workflows to the repo, for example when Dependabot updates them. Then add the workflow that helen writes to `exclude-paths` in `dependabot.yml`, because `check` fails on an edit to it |
 
 `auto-merge = true` in `[actions.update-flake-lock]` lets each update merge once its
 required checks pass, with nobody reading it first. It is off by default.
@@ -209,7 +208,7 @@ required checks pass, with nobody reading it first. It is off by default.
 ## Templates for pull requests and issues
 
 `helen.py templates` does the same for the text of a new pull request and the forms for
-issues. As of 2026-12-26 no repo uses it. `compare`, `--seen` and `check` work as above.
+issues. `compare`, `--seen` and `check` work as above.
 
 ```toml
 [templates]
@@ -241,8 +240,7 @@ python3 scripts/helen.py templates compare --repo ../one --repo ../two
 ## Hooks and rules of Claude Code
 
 A hook is a script that Claude Code runs at some moment, for example before each command.
-A rule is a page that it reads when it opens a file of some kind. As of 2026-12-26 no repo
-takes either from helen.
+A rule is a page that it reads when it opens a file of some kind.
 
 ```toml
 [hooks]
