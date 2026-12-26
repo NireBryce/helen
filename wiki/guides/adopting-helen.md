@@ -63,12 +63,12 @@ setup soon.
 2. Compare your old version with the shared skill. For each line that only your version
    has, use this table:
 
-   | The line | What to do with it | | --- | --- | | has a value that a script reads,
-   such as the name of a branch | set it in the skill's table in `config.toml`; see the
-   [settings](../../book/src/skills.md#settings) | | is true only for this repository |
-   write it in the [extension](writing-an-extension.md) | | is true for every repository
-   | [add it to helen](changing-a-shared-file.md), and keep it in the extension until
-   then | | repeats the shared skill in different words | drop it |
+   | The line | What to do with it |
+   | --- | --- |
+   | has a value that a script reads, such as the name of a branch | set it in the skill's table in `config.toml`; see the [settings](../../book/src/skills.md#settings) |
+   | is true only for this repository | write it in the [extension](writing-an-extension.md) |
+   | is true for every repository | [add it to helen](changing-a-shared-file.md), and keep it in the extension until then |
+   | repeats the shared skill in different words | drop it |
 
 3. Search for references to the old files with the `git grep` command that `add`
    printed. Update the recipes, hooks, CI steps and docs that it finds.

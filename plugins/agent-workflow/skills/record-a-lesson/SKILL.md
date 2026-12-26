@@ -66,10 +66,12 @@ while it does that kind of work.
 3. **Put the rule in its Home.** The Home is the file that an agent reads while it does
    this kind of work:
 
-   | The rule applies to | Home | | --- | --- | | one kind of task | the skill for that
-   task | | one script or module | the comment at its top | | one area of the repository
-   | the doc or the rule file about that area | | every task | `AGENTS.md`. Propose the
-   text to the user, because every session reads that file |
+   | The rule applies to | Home |
+   | --- | --- |
+   | one kind of task | the skill for that task |
+   | one script or module | the comment at its top |
+   | one area of the repository | the doc or the rule file about that area |
+   | every task | `AGENTS.md`. Propose the text to the user, because every session reads that file |
 
    If a test, a check or a hook can prevent the mistake, add that, or suggest it to the
    user. It works even if nobody reads the rule.

@@ -234,6 +234,36 @@ class WikiTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
 
+def squashed_tables(text):
+    """The lines, outside code blocks, that hold a table's separator and other cells.
+    That happens when a table is wrapped like text, and GitHub then shows no table."""
+    found, fenced = [], False
+    for number, line in enumerate(text.split("\n"), 1):
+        if line.lstrip().startswith("```"):
+            fenced = not fenced
+        elif not fenced and re.search(r"\|\s*:?-{3,}:?\s*\|", line) \
+                and not re.fullmatch(r"[\s|:-]+", line):
+            found.append(number)
+    return found
+
+
+class TableTest(unittest.TestCase):
+    def test_no_table_is_wrapped_like_text(self):
+        paths = [path for pattern in ("*.md", "book/src/*.md", "wiki/**/*.md",
+                                      ".agents/skills/*/SKILL.md",
+                                      "plugins/*/skills/*/SKILL.md")
+                 for path in ROOT.glob(pattern) if not path.is_symlink()]
+        self.assertGreater(len(paths), 30)
+        for path in paths:
+            with self.subTest(path=path):
+                self.assertEqual(squashed_tables(path.read_text()), [])
+
+    def test_a_wrapped_table_is_found(self):
+        table = "   | One | Two |\n   | --- | --- |\n   | a | b |\n"
+        self.assertEqual(squashed_tables(table), [])
+        self.assertEqual(squashed_tables(" ".join(table.split())), [1])
+
+
 class ReadmeTest(unittest.TestCase):
     def test_it_names_every_plugin(self):
         text = (ROOT / "README.md").read_text()
