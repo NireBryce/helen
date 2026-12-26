@@ -35,6 +35,7 @@ Keeping docs and comments clear and true.
 | [`docs-sync`](../../plugins/docs-hygiene/skills/docs-sync/SKILL.md) | correcting the docs that a change made false, in the same change | |
 | [`explain-tricky-code`](../../plugins/docs-hygiene/skills/explain-tricky-code/SKILL.md) | writing comments that teach code whose design is hard to follow | |
 | [`new-wiki-page`](../../plugins/docs-hygiene/skills/new-wiki-page/SKILL.md) | creating a wiki page in the right form, and linking it | |
+| [`plain-prose`](../../plugins/docs-hygiene/skills/plain-prose/SKILL.md) | writing or rewriting text so that a reader understands each sentence on the first read | `comments.py` |
 | [`trim-docs`](../../plugins/docs-hygiene/skills/trim-docs/SKILL.md) | tightening docs without losing a fact or breaking what links to them | |
 | [`wiki-concepts`](../../plugins/docs-hygiene/skills/wiki-concepts/SKILL.md) | keeping a page of new concepts and a glossary, and checking them | `concepts.py` |
 | [`wiki-fact-check`](../../plugins/docs-hygiene/skills/wiki-fact-check/SKILL.md) | checking a chosen set of docs against the code, with agents that only read | |

@@ -38,6 +38,7 @@ who change helen. Two other places hold the rest of the documentation:
 | Avoid mistakes that were made before | [internals/lessons-learned.md](internals/lessons-learned.md) |
 | Check whether a problem is already known | [internals/known-limits.md](internals/known-limits.md) |
 | Add or change a page in the wiki or the book | [meta/styleguide.md](meta/styleguide.md) |
+| Make a text easier to read | the skill [`plain-prose`](../plugins/docs-hygiene/skills/plain-prose/SKILL.md), then [meta/language-examples.md](meta/language-examples.md) |
 | Look up a term | [concepts/recent.md](concepts/recent.md), then [concepts/glossary.md](concepts/glossary.md) |
 
 ## Folders
