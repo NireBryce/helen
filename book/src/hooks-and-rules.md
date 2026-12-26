@@ -33,6 +33,8 @@ has stopped running.
 
 A hook runs only in Claude Code, and only for the tools that its entry names. If an
 agent uses another program or another tool to run a command, the hook does not run.
+The skill [`guards-without-hooks`](skills.md#agent-workflow) tells an agent how to ask the
+hooks by hand.
 
 ## `git-guard`
 
