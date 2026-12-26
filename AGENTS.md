@@ -28,7 +28,8 @@ below are for changes to helen.
 | --- | --- |
 | `plugins/<plugin>/skills/<name>/` | one shared skill: `SKILL.md`, and `scripts/` when it needs them |
 | `.agents/skills/<name>/` | a link to each shared skill, and as real directories the skills for work on helen itself, which are not synced or published |
-| `scripts/helen.py` | `list`, `add`, `sync` and `check`; its docstring defines a repo's config folder |
+| `scripts/helen.py` | `list`, `add`, `sync`, `check` and `actions`; its docstring defines a repo's config folder |
+| `actions/` | the GitHub Actions workflows that `helen.py actions sync` writes, as templates, and `pins.toml`, the version of each action |
 | `tests/` | the tests, and the checks on each skill's shape |
 
 The first move of skills from `nixos-configs` finished on 2026-12-25. What was
@@ -120,6 +121,23 @@ back to that repo.
 - Move an existing skill here with skill `move-skill-to-helen`, one skill per PR.
 - Link a new skill from `.agents/skills/<name>`; `tests/test_skills.py` fails
   until it is linked.
+
+## Workflows in `actions/`
+
+- A workflow here can read the secrets of each repo that uses it. Give each job only
+  the permissions that it needs, and give a token only to the step that uses it.
+- Pin each action by its entry in `actions/pins.toml`, and write `@helen` as its version
+  in the template. Before you change a pin, check that the commit is a release or is on
+  the action's main branch, and read what changed.
+- Lines that start with `#: ` are for `helen.py` and are not written: a setting with its
+  default (`#: base = ""`; an empty one has to be set), `#: if <setting>` up to `#: end`,
+  and `#: needs: ` for what a person has to do on GitHub. `#: text name = ""` is a
+  setting that takes any text; use it only inside a block such as `pr-body: |`.
+- Before a repo switches to a workflow, read what `actions compare` prints for it. Add a
+  setting for a behavior that the repo relies on and the workflow does not have.
+- A value from a setting is written as `@name@`. Do not put one where a shell expands it
+  outside quotes.
+- Run `actionlint` on the workflow that sync writes. No test here does that.
 
 ## Writing plainly
 
