@@ -1,0 +1,75 @@
+# Adding a workflow, template, hook or rule
+
+_Last modified: 2026-12-26_
+
+This page gives the steps for adding a file that `helen.py` writes into other
+repositories, and for adding a setting to one. [`AGENTS.md`](../../AGENTS.md) has more
+rules, in its sections about `actions/`, `hooks/`, `rules/` and `templates/`.
+
+## Contents
+
+- [Where the file goes](#where-the-file-goes)
+- [Add the file](#add-the-file)
+- [Add a setting](#add-a-setting)
+- [Check it](#check-it)
+
+## Where the file goes
+
+| File | Path in helen | Path in the other repository |
+| --- | --- | --- |
+| workflow | `actions/workflows/<name>.yml` | `.github/workflows/<name>.yml` |
+| template | `templates/<name>.md` or `.yml` | the path in its `#: path:` line |
+| hook | `hooks/<name>/`, with all the scripts that it needs | the path in the `#: path:` line of each script |
+| rule | `rules/<name>.md` | `.claude/rules/helen/<name>.md` |
+
+People write `<name>` in their `config.toml`. Use only lower-case letters, digits and
+hyphens.
+
+## Add the file
+
+1. Compare the versions that other repositories have now, and combine their corrections.
+   If only one repository needs a behavior, make it a setting.
+2. Add an `#: about:` line with a short description, which `list` prints. [Setting
+   lines](setting-lines.md) explains all the lines that start with `#:`.
+3. Add what this type of file needs:
+   - In a workflow, write `@helen` as the version of each action, and add the action to
+     `actions/pins.toml`.
+   - In a hook, add an `#: on:` line to the script that Claude Code should run. Leave
+     the line out of scripts that only help that one.
+   - In a rule, start with `paths:`, and keep the text short. Claude Code reads the
+     whole rule for every file that matches.
+4. If a person has to do something on GitHub, such as adding a secret, describe it in a
+   `#: needs:` line.
+5. Write tests. Test a hook in the form that `sync` writes, with its settings filled in.
+   `tests/test_git_guard.py` is an example.
+6. Describe the file and its settings in the book, in
+   [Workflows](../../book/src/workflows.md), [Templates](../../book/src/templates.md) or
+   [Hooks and rules](../../book/src/hooks-and-rules.md).
+7. Run `compare --from <your helen checkout>` in a clone of a repository that already
+   has its own version.
+
+## Add a setting
+
+- Choose a default that keeps the current behavior. Otherwise the next update changes
+  every repository that uses the file.
+- Use an ordinary setting if the value can reach a shell. helen then refuses characters
+  that have a special meaning there. Use a `text` setting only for comments and other
+  text that no shell reads.
+- In YAML, write the placeholder `@name@` as the whole value and without quotes, as in
+  `description: @description@`. helen then adds the quotes, and a colon in the value is
+  safe.
+
+## Check it
+
+Write the file into a temporary repository, and read it there. For a workflow, also run
+`actionlint`, because helen's tests do not:
+
+```sh
+python3 scripts/helen.py actions sync --repo <temporary repository> --from .
+actionlint <temporary repository>/.github/workflows/<name>.yml
+```
+
+In the pull request, say what you tested. "The tests pass" does not mean that a workflow
+ran on GitHub, or that Claude Code ran a hook.
+
+See also: [setting lines](setting-lines.md) · [changing helen](00-INDEX.md)

@@ -1,0 +1,23 @@
+# Guides
+
+_Last modified: 2026-12-26_
+
+These guides are for people and agents who use helen in a repository. Each one gives the
+steps for a task, and says how to make the decisions in it. For a list of all commands
+and settings, see the book's chapters on [commands](../../book/src/commands.md) and [the
+config folder](../../book/src/config.md).
+
+## Contents
+
+- [Pages](#pages)
+
+## Pages
+
+- [adopting-helen.md](adopting-helen.md) gives an order of steps for adding helen to a
+  repository that already has skills, hooks or workflows.
+- [writing-an-extension.md](writing-an-extension.md) explains how to write what your
+  repository adds to a shared skill.
+- [changing-a-shared-file.md](changing-a-shared-file.md) explains how to correct a
+  mistake in a file that helen wrote.
+
+See also: [the wiki's index](../00-INDEX.md)

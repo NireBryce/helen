@@ -1,7 +1,8 @@
 # AGENTS.md
 
 > Working notes for agents, not documentation. Written for a reader with no
-> memory between sessions. `README.md` is the human entry point. This file is
+> memory between sessions. `README.md` is the human entry point, `book/` is the
+> manual for using helen, and `wiki/00-INDEX.md` lists pages by task. This file is
 > canonical; `CLAUDE.md` is a symlink to it.
 
 ## What this repo is
@@ -34,7 +35,9 @@ below are for changes to helen.
 | `templates/` | the templates for pull requests and issues that `helen.py templates sync` writes |
 | `actions/` | the GitHub Actions workflows that `helen.py actions sync` writes, as templates, and `pins.toml`, the version of each action |
 | `scripts/update_pins.py` | finds newer versions of the actions in `pins.toml`, and checks them against security advisories; `.github/workflows/update-pins.yml` runs it each day |
-| `tests/` | the tests, and the checks on each skill's shape |
+| `tests/` | the tests, and the checks on each skill's shape and on the docs |
+| `book/src/` | the manual for somebody who uses helen. `tests/test_book.py` runs its first chapters |
+| `wiki/` | guides for repos that use helen, pages about helen's code, and definitions of helen's terms |
 
 The first move of skills from `nixos-configs` finished on 2026-12-25. What was
 decided for each skill is in that repo's
@@ -223,6 +226,17 @@ bodies, where a face carries no meaning. A subagent skips the turn prefix.
 
 ## Docs
 
-`README.md` says what the repo is for and its status. When a change makes it
-stale, fix it in the same change. A claim about the state of the repo carries
-its date.
+`README.md` says what the repo is for and its status. `book/src/` is the manual for people
+who use helen. `wiki/` has guides, and pages for changing helen.
+
+- Read `wiki/meta/styleguide.md` before you write a page or a chapter. Before you commit
+  it, do the read-through under "Read it through" there. No test checks the wording.
+- When a change makes a doc stale, fix the doc in the same change (skill `docs-sync`).
+- Add each new skill, setting, option and message to the book. `tests/test_docs.py` fails
+  when a skill, a setting or an option is missing.
+- Read `wiki/internals/writing-a-script.md` before you change a script.
+- When somebody committed a mistake that a rule would have prevented, add it to
+  `wiki/internals/lessons-learned.md`.
+- Give the date with each claim about the state of the repo. The book has no dates.
+- Run `factcheck check`, as CI does. If factcheck is not installed, say in your report that
+  you did not run it.

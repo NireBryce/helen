@@ -1,0 +1,31 @@
+# Changing helen
+
+_Last modified: 2026-12-26_
+
+These pages are for people and agents who change helen. Read
+[`AGENTS.md`](../../AGENTS.md) first: it has the rules that apply to every change.
+
+## Contents
+
+- [Pages](#pages)
+
+## Pages
+
+- [developing.md](developing.md) explains how to run the tests and how to get a change
+  merged.
+- [adding-a-skill.md](adding-a-skill.md) lists the files to create or change for a new
+  skill.
+- [writing-a-script.md](writing-a-script.md) has the rules for the scripts of skills.
+- [adding-a-shared-file.md](adding-a-shared-file.md) gives the steps for adding a
+  workflow, a template, a hook or a rule.
+- [setting-lines.md](setting-lines.md) explains the lines that start with `#:` in those
+  files.
+- [how-helen-py-works.md](how-helen-py-works.md) says which functions of
+  `scripts/helen.py` do what.
+- [design-notes.md](design-notes.md) gives the reasons for design decisions.
+- [lessons-learned.md](lessons-learned.md) lists past mistakes and the rules that
+  prevent them.
+- [known-limits.md](known-limits.md) lists known problems in helen, with a workaround
+  for each.
+
+See also: [the wiki's index](../00-INDEX.md)

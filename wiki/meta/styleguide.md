@@ -1,0 +1,117 @@
+# Style guide for the docs
+
+_Last modified: 2026-12-26_
+
+This page says where to put a page of the wiki or the book, what it has to contain, and
+how to check its wording. The rules for wording are in [`AGENTS.md`](../../AGENTS.md),
+under "Writing plainly".
+
+## Contents
+
+- [Where a page goes](#where-a-page-goes)
+- [Parts of a wiki page](#parts-of-a-wiki-page)
+- [Parts of a chapter](#parts-of-a-chapter)
+- [Read it through](#read-it-through)
+- [Link, and do not repeat](#link-and-do-not-repeat)
+- [Facts](#facts)
+- [What to leave out](#what-to-leave-out)
+
+## Where a page goes
+
+| The reader wants to | Where to write it |
+| --- | --- |
+| decide whether to use helen | `README.md` |
+| learn helen, or look up a command, a setting or a message | a chapter in `book/src/` |
+| follow steps for a larger task in their own repository | `wiki/guides/` |
+| understand or change helen's code | `wiki/internals/` |
+| know the rules for every change to helen | `AGENTS.md` |
+| know every detail of one script | the text at the top of the script |
+| look up a term | `wiki/concepts/` |
+
+Create a new folder only for two or more pages with the same readers. Give it an index
+named `00-INDEX.md`, and a link `README.md` that points to the index, because GitHub
+shows a `README.md` when somebody opens a folder. In links, use `00-INDEX.md`.
+
+## Parts of a wiki page
+
+1. The title.
+2. `_Last modified: YYYY-MM-DD_`, with the date of the last change to the content. Do
+   not change it for a corrected typo.
+3. An introduction that says what the page is for.
+4. `## Contents`, written by `factcheck fix-contents <page>`. The two pages in
+   `concepts/` do not have it.
+5. The sections.
+6. A line `See also:` that links back to the index.
+
+Use lower case and hyphens in file names. Add the page to the index of its folder.
+
+If a page has 1,000 words or more, split it, or start it with a section `## Quick facts`
+for readers who are in the middle of a task.
+
+## Parts of a chapter
+
+Add a new chapter to `SUMMARY.md`. A chapter has no date line and no table of contents,
+because mdBook builds the contents of the book from `SUMMARY.md`.
+
+Do not write dates in a chapter. They tell a reader about the past, and a manual
+describes how helen works.
+
+The first chapters teach by example. The chapters under "Reference" list everything.
+Link from the first kind to the second, and do not copy tables between them.
+
+## Read it through
+
+Before you commit a page, read it once as somebody who found it with a search and has
+not seen any other page. Rewrite each sentence that this reader would have to read
+twice. These are the most common problems, with examples from the first version of this
+wiki, which was rewritten on 2026-12-26:
+
+| Problem | Before | After |
+| --- | --- | --- |
+| The reader has to work out what the sentence means | A hook that nothing runs looks the same as one that has nothing to say. | `check` also reports a hook that has no entry in the settings, because Claude Code gives no error for it. |
+| "It", "both" or "the others" refers to something further up | helen touches neither. | helen does not change skills in either place. |
+| A saying stands in place of an instruction | The name of a branch proves nothing. | Do not decide from its name whether a branch was merged. |
+| A term is used before it is explained | Then the other kinds | Add rules, templates, hooks and workflows |
+| "X, and not Y" says something that X says alone | Give the command, and not a description of it. | Write the exact command. |
+| The heading is needed to understand the text | under "Network": `check` and `list` use none. | `list` and `check` do not use the network. |
+
+When you rewrite a sentence, compare the new meaning with the code. A clear sentence
+that is wrong does more harm than an unclear one.
+
+## Link, and do not repeat
+
+Link to the file that states a fact. These facts are repeated in the docs, because
+readers need them there. Each has a check that finds a difference:
+
+| Repeated fact | Check |
+| --- | --- |
+| the settings of scripts, workflows, templates and hooks, in the book | `tests/test_docs.py` compares the names and the defaults, but not the descriptions |
+| the messages of `helen.py`, in the book | `tests/test_docs.py` compares the text |
+| the output of commands, in the book | `tests/test_book.py` compares the output |
+| the definitions in `concepts/` | `tests/test_docs.py` looks for the term in the code |
+
+Before you repeat another fact, add a check for it.
+
+## Facts
+
+- Run a command before you write what it does. This includes `--help`.
+- Write dates in full, such as 2026-12-26.
+- Do not write how many skills, tests or files there are. The number is wrong after the
+  next change.
+- If you did not see something yourself, name your source, as in "GitHub's documentation
+  says".
+- The skill `fact-hygiene` has more rules for facts.
+
+## What to leave out
+
+- **Real names.** helen is public, so use invented names in examples, such as `my-repo`,
+  `acme/other` and `user@example.com`.
+- **Ways around a guard.** Describe what a guard enforces. Do not describe commands that
+  it missed.
+- **Who uses helen.** Such a list becomes wrong without any change in helen.
+- **History.** Describe how something works today. Put the reason for a decision in
+  [design-notes.md](../internals/design-notes.md), and a mistake with its rule in
+  [lessons-learned.md](../internals/lessons-learned.md).
+
+See also: [maintaining the docs](00-INDEX.md) · skills `new-wiki-page`, `docs-sync` and
+`trim-docs`

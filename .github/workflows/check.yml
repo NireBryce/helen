@@ -19,3 +19,16 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - run: python3 -m unittest discover -t . -s tests
+
+  # Checks the links, headings, dates and tables of contents in the docs. The settings are
+  # in .agents/factcheck. The commit is fixed because a new version of factcheck can report
+  # different problems.
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14'
+      - run: pip install git+https://github.com/NireBryce/factcheck@2c0e4000c5f6030cb36be288267a69f64b69b22b
+      - run: factcheck check

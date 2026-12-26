@@ -1,0 +1,18 @@
+# Summary
+
+[Introduction](introduction.md)
+
+- [A walk-through](walkthrough.md)
+- [Sharing hooks, rules and templates](shared-files.md)
+- [How it works](how-it-works.md)
+
+# Reference
+
+- [Setting up helen](setting-up.md)
+- [The config folder](config.md)
+- [Commands](commands.md)
+- [The skills](skills.md)
+- [Workflows](workflows.md)
+- [Templates](templates.md)
+- [Hooks and rules](hooks-and-rules.md)
+- [When helen refuses](troubleshooting.md)

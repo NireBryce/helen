@@ -82,7 +82,7 @@ repository that needed it.
    `AGENTS.md` says: first step reads the extension, no repository's names, no
    incident history. Link it from `.agents/skills/<name>`. A new plugin needs a
    `plugin.json` and an entry in `.claude-plugin/marketplace.json`. Add the
-   skill to the table in `README.md`.
+   skill to `book/src/skills.md`, in the table of its plugin, and its settings below.
 
    Correct what step 4 showed to be wrong, and otherwise keep the skill's scope.
    A new case or section hides in a diff that a reviewer reads as a move, so
