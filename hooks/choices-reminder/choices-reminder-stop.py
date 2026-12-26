@@ -1,0 +1,100 @@
+#!/usr/bin/env python3
+#: about: asks once for the list of choices that the user did not ask for
+#: path: .agents/hooks/choices-reminder-stop.py
+#: on: Stop 30
+#: text changing-commands = []
+"""Stop hook. A report on a change should end with the choices that the agent made and the
+user did not ask for, because the user cannot object to a choice that they never saw. A
+report without the list looks the same whether there were no choices or the agent forgot.
+
+When a turn edited a file or ran a command that changes something, and no text in it
+contains "Choices I made", the hook stops the agent once and asks for the list. The agent
+adds it, or ends the turn again as it is. The second time `stop_hook_active` is set, and
+the hook does nothing, so it cannot loop.
+
+A turn is everything after the last message of the user. `git commit`, `push`, `merge`,
+`rebase` and `cherry-pick`, the `gh` commands that write to an issue or a pull request,
+`sed -i` and `tee` count as a change, and so do the `changing-commands` of the repository.
+
+It is a reminder and not a gate: when it cannot read the transcript, it does nothing.
+"""
+import json
+import re
+import sys
+
+CHANGING_COMMANDS = @changing-commands@
+PHRASE = "choices i made"
+EDIT_TOOLS = {"Edit", "Write", "MultiEdit", "NotebookEdit"}
+# `name=value` can come between the words, as in `just host=laptop switch`.
+CHANGES = re.compile("|".join([
+    r"(?:^|[^\w-])(?:git\s+(?:-C\s+\S+\s+)?(?:commit|push|merge|rebase|cherry-pick)\b"
+    r"|gh\s+(?:pr|issue)\s+(?:create|merge|close|comment|edit)\b"
+    r"|sed\s+-[a-zA-Z]*i\b|tee\s)",
+    *(r"(?:^|[^\w-])" + r"\s+(?:\w+=\S+\s+)*".join(map(re.escape, command.split()))
+      + r"(?![\w-])" for command in CHANGING_COMMANDS if command.split())]))
+REMINDER = (
+    "This turn changed something, and the report has no section 'Choices I made that you "
+    "didn't ask for'. If you chose a default, added or dropped scope, or did something "
+    "differently from the obvious way, end the report with that list, one line each with "
+    "how to reverse it. If there were no such choices, finish again unchanged and leave "
+    "the section out.")
+
+
+def load_entries(path):
+    entries = []
+    with open(path, encoding="utf-8") as transcript:
+        for line in transcript:
+            try:
+                entries.append(json.loads(line))
+            except ValueError:
+                continue
+    return [entry for entry in entries if isinstance(entry, dict)]
+
+
+def blocks_of(entry):
+    message = entry.get("message")
+    content = message.get("content") if isinstance(message, dict) else None
+    if isinstance(content, str):
+        return [{"type": "text", "text": content}]
+    return [block for block in content or [] if isinstance(block, dict)]
+
+
+def last_turn(entries):
+    """What came after the last message of the user. The results of tools are entries of
+    the user too, and have no text."""
+    start = 0
+    for index, entry in enumerate(entries):
+        if entry.get("type") == "user" \
+                and any(block.get("type") == "text" for block in blocks_of(entry)):
+            start = index + 1
+    return [block for entry in entries[start:] if entry.get("type") == "assistant"
+            for block in blocks_of(entry)]
+
+
+def changes_something(block):
+    if block.get("type") != "tool_use":
+        return False
+    command = (block.get("input") or {}).get("command")
+    return block.get("name") in EDIT_TOOLS or (
+        block.get("name") == "Bash" and isinstance(command, str)
+        and bool(CHANGES.search(command)))
+
+
+def main():
+    try:
+        payload = json.load(sys.stdin)
+        if payload.get("stop_hook_active") or not payload.get("transcript_path"):
+            return 0
+        turn = last_turn(load_entries(payload["transcript_path"]))
+        listed = any(block.get("type") == "text"
+                     and PHRASE in str(block.get("text", "")).lower() for block in turn)
+        if listed or not any(map(changes_something, turn)):
+            return 0
+    except Exception:  # A reminder must never keep the agent from stopping.
+        return 0
+    print(json.dumps({"decision": "block", "reason": REMINDER}))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

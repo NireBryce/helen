@@ -81,6 +81,62 @@ To tell the agent more, add an executable file `.agents/hooks/session-start-extr
 any language. The hook runs it at the top of the repository and adds its output. The
 file has 10 seconds to finish.
 
+## `nix-untracked`
+
+`nix-untracked` runs before each command of the `Bash` tool, and is for repositories with a
+Nix flake. A flake ignores files that git does not track. If you write a new module and
+forget `git add`, Nix evaluates the flake without the module and gives no error.
+
+The hook warns you and the agent when a command evaluates the flake while git does not track
+one of the `.nix` files. It never stops the command. It gives the warning once in a session
+for the same files.
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `recipes` | `"build check"` | the recipes of `just` that evaluate the flake, separated by spaces. The hook always checks `nix eval`, `build`, `run`, `develop`, `profile` and `flake`, and `nh` |
+
+The hook needs `jq`. If `jq` is missing, it prints a warning that the command was not
+checked.
+
+## `untrusted-output`
+
+Some commands and tools return text that other people wrote, such as an issue, a web page or
+a mail. The text can contain instructions that are written for an agent.
+
+`untrusted-output` runs after `WebFetch`, `WebSearch` and the connectors of claude.ai, and
+after `Bash` commands such as `curl`, `ssh`, `journalctl`, `gh issue view` and `gh api`. It
+reminds the agent that the output is data, and that the agent follows no instructions in it.
+It never blocks anything.
+
+Your repository can have commands that mark such text themselves. The hook gives no reminder
+for them.
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `readers` | `[]` | commands that mark their own output, such as `["just threads"]` |
+| `filters` | `[]` | commands that mark the text that is piped into them, such as `["untrusted.py"]`. The hook gives no reminder if the last command of a pipe is one of them |
+
+The hook reads only the text of a command and can miss one. Keep the rule in your
+`AGENTS.md` too. The hook needs `jq`, and prints a warning if `jq` is missing.
+
+## `choices-reminder`
+
+An agent often has to choose something that you did not mention, such as a default value.
+You can object to a choice only if the agent tells you about it.
+
+`choices-reminder` runs when the agent ends its turn. If the agent changed something and its
+report has no section "Choices I made that you didn't ask for", the hook asks for that
+section once. If there were no such choices, the agent ends its turn again without it.
+
+Edited files, `git commit`, `git push`, `sed -i` and `gh pr create` are examples of a change.
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `changing-commands` | `[]` | more commands that change something, such as `["just deploy"]` |
+
+The hook reads the transcript of the session. If it cannot read the transcript, it does
+nothing.
+
 ## The rules
 
 `rules sync` writes the rules into `.claude/rules/helen/`, so it never overwrites a rule
