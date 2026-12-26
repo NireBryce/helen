@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """List helen's skills, copy chosen ones into a repository, and check the
-copies. Do the same for GitHub Actions workflows.
+copies. Do the same for GitHub Actions workflows, and for the templates of pull
+requests and issues.
 
   helen.py list
   helen.py add <skill> [--repo DIR] [--update] [--from DIR]
@@ -11,6 +12,9 @@ copies. Do the same for GitHub Actions workflows.
   helen.py actions sync    [--repo DIR] [--update] [--from DIR] [--force]
                            [--seen KEY]
   helen.py actions check   [--repo DIR]
+  helen.py templates list | compare | sync | check     with the same options
+
+`compare` and `check` take --repo more than once, for several repositories.
 
 `list` prints each skill of the helen checkout this file is in: its name,
 the path of its SKILL.md, and its description.
@@ -53,8 +57,8 @@ changes. Scripts and tests that the old skill kept elsewhere stay.
 `check` changes nothing and uses no network. It fails when a file differs
 from the lock, a listed skill is missing, a link is missing or wrong, an
 extension names a skill that is not listed, or `.claude/skills` exists and a
-skill cannot be reached through it. With an [actions] table in config.toml it
-checks that too.
+skill cannot be reached through it. With an [actions] or a [templates]
+table in config.toml it checks those too.
 
 `actions` keeps workflows in `.github/workflows/`, by a table in config.toml:
 
@@ -94,6 +98,20 @@ change. It reads the text of a workflow and does not run it, so read the old one
 too. Then it prints a key. sync changes a file that it did not write only with
 that key, --seen KEY, and only when git holds the workflow that it replaces.
 
+`templates` works in the same way, with these differences:
+
+  [templates]
+  files = ["pull-request", "bug-report", "issue-config"]
+
+  [templates.bug-report]        # `templates list` has the settings
+  description = "It is broken."
+
+It has no `pins`, and a written file has a [files] table. A file says where it goes
+with a line `#: path: `. From another repository, the names are those of the files in
+`.github/ISSUE_TEMPLATE/`, with `issue-config` for config.yml, and `pull-request`.
+`compare` prints the sections, notes and fields that differ, and the whole change.
+The forms that are not listed stay as they are.
+
 `actions check` changes nothing and uses no network. It fails when a file differs
 from the lock, [actions] changed since the last sync, or a workflow uses an action
 that is not pinned to a commit. With `pins` it also fails when the version of an
@@ -103,6 +121,7 @@ Exit status: 0; 1 on a refusal or a failed check; 2 on usage.
 Python 3.11+, standard library only.
 """
 import argparse
+import difflib
 import hashlib
 import json
 import os
@@ -545,9 +564,10 @@ def cmd_check(args):
             problems.append(f"not linked: {link.relative_to(target.top)}")
     if target.unseen():
         problems.append(target.unseen())
-    actions = Actions(target)
-    if actions.table is not None:
-        problems += actions.problems()
+    for kind in KINDS.values():
+        managed = Managed(target, kind)
+        if managed.table is not None:
+            problems += managed.problems()
     for problem in problems:
         print(problem)
     if not problems:
@@ -559,8 +579,54 @@ def cmd_check(args):
 # ---- actions: where they come from -------------------------------------
 
 WORKFLOWS = ".github/workflows"
-ACTIONS_DEFAULTS = {"source": "helen", "ref": "main", "trusted": [],
-                    "pins": True, "workflows": []}
+
+
+class Kind:
+    """One kind of file that helen writes into a repository. `name` is its table
+    in config.toml and its command, `listing` the key that lists what to write,
+    and `word` what one is called. `find` gives the ones that another repository
+    has: {name: path from its top}."""
+
+    def __init__(self, name, listing, word, folder, place, find, **defaults):
+        self.name, self.listing, self.word = name, listing, word
+        self.folder, self.place, self.find = folder, place, find
+        self.defaults = {"source": "helen", "ref": "main", "trusted": [],
+                         listing: [], **defaults}
+
+
+def names_of(paths, top):
+    """{name: path}. A name has small letters and hyphens, as in config.toml."""
+    return {re.sub(r"[_.]", "-", path.stem).lower(): str(path.relative_to(top))
+            for path in paths}
+
+
+def find_workflows(top):
+    return {path.stem: str(path.relative_to(top)) for path in workflow_files(top)}
+
+
+def find_templates(top):
+    folder = top / ".github"
+    found = names_of([path for path in sorted((folder / "ISSUE_TEMPLATE").glob("*"))
+                      if path.is_file()], top)
+    if "config" in found:
+        found["issue-config"] = found.pop("config")
+    for path in pull_request_templates(top)[:1]:
+        found["pull-request"] = str(path.relative_to(top))
+    return found
+
+
+def pull_request_templates(top):
+    """Every file that GitHub could take as the template for a pull request, the
+    one that it takes first. It ignores the case of the letters."""
+    return [path for folder in (top / ".github", top, top / "docs")
+            if folder.is_dir() for path in sorted(folder.iterdir())
+            if path.name.lower() == "pull_request_template.md" and path.is_file()]
+
+
+KINDS = {kind.name: kind for kind in (
+    Kind("actions", "workflows", "workflow", "actions/workflows",
+         WORKFLOWS + "/{name}.yml", find_workflows, pins=True),
+    Kind("templates", "files", "template", "templates", None, find_templates))}
 REPOSITORY = re.compile(r"[A-Za-z0-9][\w.-]*/[\w.-]+")
 COMMIT = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
 # `uses:` with an action on GitHub. One that starts with `./` or `docker://` is
@@ -571,16 +637,19 @@ USES = re.compile(r"^(?P<start>[ \t]*(?:-[ \t]+)?uses:[ \t]*)(?P<quote>[\"']?)"
                   re.M)
 OWN_FILE = re.compile(r"^[ \t]*(?:-[ \t]+)?uses:[ \t]*[\"']?\./", re.M)
 PLACEHOLDER = re.compile(r"@([a-z][a-z-]*)@")
+# A line of YAML whose whole value is one setting, which is then written as JSON.
+WHOLE_VALUE = re.compile(r"([ \t]*(?:- )?[\w-]+: )@([a-z][a-z-]*)@")
 # A value goes into YAML and into shell text, so it has none of their signs.
 USABLE = re.compile(r"[A-Za-z0-9 .:/,*_+-]*")
 
 
 class Setup:
-    """What a source holds: the versions, and the text of each workflow."""
+    """What a source holds: the text of each file, where each one goes, and the
+    versions of actions. `filled` is whether the files take settings."""
 
-    def __init__(self, origin, pins, workflows, templates):
-        self.origin, self.pins = origin, pins
-        self.workflows, self.templates = workflows, templates
+    def __init__(self, origin, pins, texts, places, filled):
+        self.origin, self.pins, self.texts = origin, pins, texts
+        self.places, self.filled = places, filled
 
 
 def read_pins(table, where):
@@ -605,49 +674,72 @@ def read_toml(path, shown):
         sys.exit(f"cannot read {shown}: {error}")
 
 
-def helen_setup(checkout):
-    folder = checkout / "actions"
-    if not (folder / "pins.toml").is_file():
-        sys.exit("this helen has no actions/; take a newer commit with --update")
-    return Setup("helen", read_pins(read_toml(folder / "pins.toml", "pins.toml"),
-                                    "pins.toml"),
-                 {path.stem: path.read_text()
-                  for path in sorted((folder / "workflows").glob("*.yml"))}, True)
+def place_of(kind, name, text, origin):
+    """Where a file goes: what its `#: path: ` line says, or the kind's place."""
+    match = re.search(r"^#: path: (.+)$", text, re.M)
+    place = match[1].strip() if match else (kind.place or "").format(name=name)
+    if not place or Path(place).is_absolute() or ".." in Path(place).parts:
+        sys.exit(f"{origin}: {name} does not say where it goes, with `#: path: ` "
+                 "and a path in the repository")
+    return place
 
 
-def repository_setup(checkout, origin):
-    """The workflows of another repository, and the versions that they use."""
-    pins, texts = {}, {}
-    for path in workflow_files(checkout):
-        texts[path.stem] = path.read_text()
-        for use in USES.finditer(texts[path.stem]):
+def helen_setup(kind, checkout):
+    folder = checkout / kind.folder
+    if not folder.is_dir():
+        sys.exit(f"this helen has no {kind.folder}/; take a newer commit with "
+                 "--update")
+    texts = {path.stem: path.read_text() for path in sorted(folder.iterdir())
+             if path.is_file()}
+    pins = {}
+    if "pins" in kind.defaults:
+        pins = read_pins(read_toml(checkout / "actions/pins.toml", "pins.toml"),
+                         "pins.toml")
+    return Setup("helen", pins, texts, {
+        name: place_of(kind, name, text, "helen") for name, text in texts.items()},
+        True)
+
+
+def repository_setup(kind, checkout, origin):
+    """The files of another repository, and the versions that its workflows use."""
+    places = kind.find(checkout)
+    pins, texts = {}, {name: (checkout / place).read_text()
+                       for name, place in places.items()}
+    for name in texts if "pins" in kind.defaults else ():
+        for use in USES.finditer(texts[name]):
             if not COMMIT.fullmatch(use["ref"]):
                 continue
             pin = (use["ref"], (use["note"] or "").strip())
             if pins.setdefault(use["name"], pin)[0] != pin[0]:
                 sys.exit(f"{origin} uses two versions of {use['name']}, so there "
                          "is not one to take")
-    return Setup(origin, pins, texts, False)
+    return Setup(origin, pins, texts, places, False)
 
 
-def written_setup(target, name):
-    """A file in the repository that lists the workflows and versions."""
+def written_setup(kind, target, name):
+    """A file in the repository that lists the files and versions."""
     path = target.top / name
-    table = read_toml(path, name)
-    listed = table.get("workflows", {})
-    if set(table) - {"workflows", "pins"} or not isinstance(listed, dict) \
+    table = {key: value for key, value in read_toml(path, name).items()
+             # One file can hold the setup of several kinds.
+             if key not in {other.listing for other in KINDS.values()}
+             - {kind.listing}}
+    listed = table.get(kind.listing, {})
+    if set(table) - {kind.listing, "pins"} or not isinstance(listed, dict) \
             or not isinstance(table.get("pins", {}), dict):
-        sys.exit(f"{name} takes only [workflows] and [pins]")
+        sys.exit(f"{name} takes only [pins] and "
+                 + ", ".join(f"[{other.listing}]" for other in KINDS.values()))
     texts = {}
-    for workflow, place in listed.items():
+    for entry, place in listed.items():
         file = Path(os.path.realpath(path.parent / str(place)))
         if not file.is_relative_to(os.path.realpath(target.top)):
             sys.exit(f"{name}: {place} is outside the repository")
         try:
-            texts[workflow] = file.read_text()
+            texts[entry] = file.read_text()
         except (OSError, UnicodeDecodeError) as error:
             sys.exit(f"{name}: cannot read {place}: {error}")
-    return Setup(name, read_pins(table.get("pins", {}), name), texts, True)
+    return Setup(name, read_pins(table.get("pins", {}), name), texts, {
+        entry: place_of(kind, entry, text, name) for entry, text in texts.items()},
+        True)
 
 
 # ---- actions: the text of a workflow -----------------------------------
@@ -664,6 +756,8 @@ def split_template(text):
         word = line[3:]
         if word.startswith("about: "):
             about = word[7:]
+        elif word.startswith("path: "):
+            continue
         elif word.startswith("needs: "):
             parts.append(("needs", word[7:]))
         elif word.startswith("if "):
@@ -678,34 +772,34 @@ def split_template(text):
     return settings, about, parts, free
 
 
-def chosen_settings(name, defaults, given, free):
+def chosen_settings(table, defaults, given, free):
     if set(given) - set(defaults):
-        sys.exit(f"[actions.{name}] takes only " + ", ".join(defaults))
+        sys.exit(f"[{table}] takes only " + ", ".join(defaults))
     for key, value in given.items():
         items = value if isinstance(value, list) else [value]
         if type(value) is not type(defaults[key]) or (
                 isinstance(value, list)
                 and not all(isinstance(item, str) for item in items)):
-            sys.exit(f"[actions.{name}] {key} has the wrong type")
+            sys.exit(f"[{table}] {key} has the wrong type")
         for item in items:
-            # Free text goes only where neither YAML nor a shell reads it.
-            usable = ("${{" not in item and (item.replace("\n", "").isprintable())
+            # Free text goes only where no shell reads it, or into a comment.
+            usable = ("${{" not in item and "-->" not in item
+                      and item.replace("\n", "").isprintable()
                       if key in free else
                       not isinstance(item, str) or USABLE.fullmatch(item))
             if not usable:
-                sys.exit(f"[actions.{name}] {key}: {item!r} cannot be used in a "
-                         "workflow")
+                sys.exit(f"[{table}] {key}: {item!r} cannot be used here")
     chosen = {**defaults, **given}
     for key, value in chosen.items():
-        if value in ("", []) and key not in free:
-            sys.exit(f"[actions.{name}] has to set `{key}`")
+        if value == [] or value == "" and key not in free:
+            sys.exit(f"[{table}] has to set `{key}`")
     return chosen
 
 
-def render(name, text, given):
-    """(the workflow, what is left to do on GitHub)"""
+def render(table, text, given):
+    """(the file, what is left to do on GitHub)"""
     defaults, _, parts, free = split_template(text)
-    settings = chosen_settings(name, defaults, given, free)
+    settings = chosen_settings(table, defaults, given, free)
 
     def filled(line):
         indent = line[:len(line) - len(line.lstrip())]
@@ -714,11 +808,14 @@ def render(name, text, given):
             if match[1] not in settings:
                 return match[0]
             value = settings[match[1]]
-            if match[1] in free:
+            if match[1] in free and isinstance(value, str):
                 first, *others = value.strip().split("\n")
                 return "\n".join([first, *(f"{indent}{other}" if other.strip()
                                            else "" for other in others)])
             return value if isinstance(value, str) else json.dumps(value)
+        whole = WHOLE_VALUE.fullmatch(line)
+        if whole and whole[2] in settings:
+            return whole[1] + json.dumps(settings[whole[2]], ensure_ascii=False)
         return PLACEHOLDER.sub(value_of, line)
 
     lines, needs, shown = [], [], True
@@ -763,7 +860,8 @@ def workflow_files(top):
 
 # ---- actions: what a workflow does -------------------------------------
 
-KEY = re.compile(r"[\"']?([\w.-]+)[\"']?:(?:[ \t]+(.*))?$")
+KEY = re.compile(r"(?P<quote>[\"']?)(?P<key>[\w.-]+)(?P=quote):"
+                 r"(?:[ \t]+(?P<value>.*))?$")
 SECRET = re.compile(r"\bsecrets\.(\w+)")
 MESSAGE = re.compile(r"::(error|warning|notice)(?: title=(.*?))?::")
 COMMAND = re.compile(r"(?:^|[\s(|;&])((?:gh|nix|git|just|curl|npm|cargo|python3?)"
@@ -771,6 +869,15 @@ COMMAND = re.compile(r"(?:^|[\s(|;&])((?:gh|nix|git|just|curl|npm|cargo|python3?
 ISSUE_TITLE = re.compile(r"\btitle=\"([^\"$]+)\"")
 SHOWN_VALUE = 400
 SHOWN_PLACE = 160
+
+
+def unquoted(value):
+    """A text in double quotes, without them. JSON writes nearly the same."""
+    quoted = re.match(r'"(?:[^"\\]|\\.)*"', value)[0]
+    try:
+        return json.loads(quoted)
+    except ValueError:
+        return quoted[1:-1]
 
 
 def leaves(text):
@@ -794,9 +901,9 @@ def leaves(text):
             stack.pop()
         keys = [key for _, key in stack]
         if not match:
-            found.append((keys, content, item))
+            found.append((keys, content.strip("\"'"), item))
             continue
-        value = (match[2] or "").strip()
+        value = (match["value"] or "").strip()
         if value[:1] in ("|", ">"):
             block = []
             while position < len(lines) and (
@@ -805,12 +912,19 @@ def leaves(text):
                 block.append(lines[position])
                 position += 1
             value = "\n".join(block)
-        elif value[:1] in ("'", '"') and value.find(value[0], 1) > 0:
-            value = value[1:value.find(value[0], 1)]
+        elif value[:1] == '"' and re.match(r'"(?:[^"\\]|\\.)*"', value):
+            value = unquoted(value)
+        elif value[:1] == "'" and value.find("'", 1) > 0:
+            value = re.match(r"'((?:[^']|'')*)'", value)[1].replace("''", "'")
         else:
             value = re.split(r"(?:^|\s)#", value)[0].strip()
-        found.append(([*keys, match[1]], value, item))
-        stack.append((indent, match[1]))
+        try:
+            # A list on one line is the same as one with a line for each item.
+            listed = json.loads(value) if value[:1] == "[" else [value]
+        except ValueError:
+            listed = [value]
+        found += [([*keys, match["key"]], str(entry), item) for entry in listed]
+        stack.append((indent, match["key"]))
     return found
 
 
@@ -861,6 +975,29 @@ def behaviors(text):
     return list(dict.fromkeys(found))
 
 
+def outline(text):
+    """The parts of a template: its headings and notes, or the fields of a form."""
+    if "\nbody:" not in text and re.search(r"^## ", text, re.M):
+        return ([f"section: {name}" for name in re.findall(r"^## (.+)$", text, re.M)]
+                + [f"note: {' '.join(note.split())}" for note
+                   in re.findall(r"<!--(.*?)-->", text, re.S)
+                   if "Written by `helen.py" not in note])
+    found, fields = [], []
+    for keys, value, _ in leaves(text):
+        short = " ".join(value.split())
+        if keys[:1] != ["body"]:
+            if value:
+                found.append(f"{' '.join(keys)}: {short}")
+        elif keys[1:] == ["type"]:
+            fields.append([value, []])
+        elif fields and keys[1:] == ["id"]:
+            fields[-1][0] += f" {value}"
+        elif fields and value:
+            fields[-1][1].append(f"{keys[-1]}: {short}")
+    return found + [f"field {name}, {part}" for name, parts in fields
+                    for part in parts or ["with nothing set"]]
+
+
 def major(version):
     match = re.match(r"v?(\d+)(?:\.|$)", version)
     return match[1] if match and len(match[1]) < 4 else None
@@ -868,14 +1005,14 @@ def major(version):
 
 # ---- actions: one repository -------------------------------------------
 
-class Actions:
-    """The [actions] table of a repository, and what sync recorded."""
+class Managed:
+    """One kind's table in a repository's config.toml, and what sync recorded."""
 
-    def __init__(self, target):
-        self.target = target
-        self.lock_file = target.folder / "actions-lock.json"
+    def __init__(self, target, kind):
+        self.target, self.kind = target, kind
+        self.lock_file = target.folder / f"{kind.name}-lock.json"
         config = read_toml(target.folder / "config.toml", "config.toml")
-        self.table = config.get("actions")
+        self.table = config.get(kind.name)
         self.lock = {}
         if self.lock_file.is_file():
             try:
@@ -884,44 +1021,40 @@ class Actions:
                 sys.exit(f"cannot read {self.lock_file}: {error}")
 
     def read(self):
-        table = self.table
+        table, kind, shown = self.table, self.kind, f"[{self.kind.name}]"
         if not isinstance(table, dict):
-            sys.exit("config.toml has no [actions] table")
+            sys.exit(f"config.toml has no {shown} table")
         self.settings = {key: value for key, value in table.items()
                          if isinstance(value, dict)}
         plain = {key: value for key, value in table.items()
                  if key not in self.settings}
-        if set(plain) - set(ACTIONS_DEFAULTS):
-            sys.exit("[actions] takes only " + ", ".join(ACTIONS_DEFAULTS)
-                     + ", and a table for each workflow")
-        names = plain.get("workflows", [])
+        if set(plain) - set(kind.defaults):
+            sys.exit(f"{shown} takes only " + ", ".join(kind.defaults)
+                     + f", and a table for each {kind.word}")
+        names = plain.get(kind.listing, [])
         if not isinstance(names, list) or not all(
                 isinstance(name, str) and SKILL_NAME.fullmatch(name)
                 for name in names):
-            sys.exit("[actions] `workflows` must be a list of workflow names")
+            sys.exit(f"{shown} `{kind.listing}` must be a list of {kind.word} names")
         for key, value in plain.items():
-            if type(value) is not type(ACTIONS_DEFAULTS[key]) or (
+            if type(value) is not type(kind.defaults[key]) or (
                     isinstance(value, list)
                     and not all(isinstance(item, str) for item in value)):
-                sys.exit(f"[actions] {key} has the wrong type")
+                sys.exit(f"{shown} {key} has the wrong type")
         for name in set(self.settings) - set(names):
-            sys.exit(f"[actions.{name}] is for a workflow that is not listed")
-        for key, value in {**ACTIONS_DEFAULTS, **plain}.items():
-            setattr(self, key, value)
+            sys.exit(f"[{kind.name}.{name}] is for a {kind.word} that is not listed")
+        chosen = {**kind.defaults, **plain}
+        self.names = chosen[kind.listing]
+        self.source, self.ref = chosen["source"], chosen["ref"]
+        self.trusted, self.pins = chosen["trusted"], chosen.get("pins", False)
         if self.source.startswith("-") or self.ref.startswith("-"):
-            sys.exit("[actions] source and ref cannot start with -")
+            sys.exit(f"{shown} source and ref cannot start with -")
 
     def owner(self):
         url = subprocess.run(["git", "remote", "get-url", "origin"],
                              cwd=self.target.top, capture_output=True, text=True)
         match = re.search(r"github\.com[:/]([\w.-]+)/", url.stdout)
         return match[1].lower() if match else None
-
-    def path(self, name):
-        return self.target.top / WORKFLOWS / f"{name}.yml"
-
-    def shown(self, name):
-        return f"{WORKFLOWS}/{name}.yml"
 
     def edited(self):
         rows = []
@@ -935,15 +1068,16 @@ class Actions:
 
     def problems(self):
         """What `check` finds."""
+        shown, command = f"[{self.kind.name}]", f"run {self.kind.name} sync"
         if not self.lock:
-            return ["[actions] was never synced; run actions sync"]
+            return [f"{shown} was never synced; {command}"]
         self.read()
         found = self.edited()
         if self.lock.get("config") != self.table:
-            found.append("[actions] changed since the last sync; run actions sync")
+            found.append(f"{shown} changed since the last sync; {command}")
         if not self.lock.get("commit") and not self.source.endswith(".toml"):
-            found.append("[actions] was synced from uncommitted edits; land them "
-                         "and run actions sync --update")
+            found.append(f"{shown} was synced from uncommitted edits; land them "
+                         f"and {command} --update")
         if self.pins:
             for path in workflow_files(self.target.top):
                 found += self.pin_problems(path)
@@ -962,64 +1096,72 @@ class Actions:
         return found
 
 
-def load_setup(actions, args, scratch):
+def load_setup(managed, args, scratch):
     """(what the source holds, its commit or None)"""
-    target, source = actions.target, actions.source
+    target, source, kind = managed.target, managed.source, managed.kind
     if source.endswith(".toml"):
         if args.source_dir:
             sys.exit("--from is for a source that is a repository")
-        return written_setup(target, source), None
+        return written_setup(kind, target, source), None
     if source != "helen":
         if not REPOSITORY.fullmatch(source):
-            sys.exit(f"[actions] source is \"helen\", \"owner/name\" or a .toml "
+            sys.exit(f"[{kind.name}] source is \"helen\", \"owner/name\" or a .toml "
                      f"file, and not {source!r}")
-        if source.split("/")[0].lower() != actions.owner() \
-                and source not in actions.trusted:
-            sys.exit(f"{source} belongs to another owner, and a workflow can read "
-                     "this repository's secrets. Read its workflows, and then "
-                     "add it to `trusted` in [actions]")
+        if source.split("/")[0].lower() != managed.owner() \
+                and source not in managed.trusted:
+            sys.exit(f"{source} belongs to another owner, who could change what "
+                     "runs here. Read what you would take from it, and then add "
+                     f"it to `trusted` in [{kind.name}]")
     if args.source_dir:
         checkout, commit = local_source(args.source_dir)
     else:
-        same = actions.lock.get("source") == source
+        same = managed.lock.get("source") == source
         update = args.update or not same
         checkout, commit = clone(
             target.source if source == "helen" else f"https://github.com/{source}",
-            actions.ref if source != "helen" else target.ref,
-            None if update else actions.lock.get("commit"), scratch)
-    return (helen_setup(checkout) if source == "helen"
-            else repository_setup(checkout, source)), commit
+            managed.ref if source != "helen" else target.ref,
+            None if update else managed.lock.get("commit"), scratch)
+    return (helen_setup(kind, checkout) if source == "helen"
+            else repository_setup(kind, checkout, source)), commit
 
 
 class Plan:
     """What sync would write, and what the repository has that would change."""
 
-    def __init__(self, actions, args):
-        self.actions = actions
+    def __init__(self, managed, args):
+        self.managed = managed
         with tempfile.TemporaryDirectory() as scratch:
-            self.setup, self.commit = load_setup(actions, args, scratch)
+            self.setup, self.commit = load_setup(managed, args, scratch)
         self.texts, self.needs = {}, []
-        for name in actions.workflows:
-            if name not in self.setup.workflows:
-                sys.exit(f"{self.setup.origin} has no workflow named {name}"
-                         + ("" if args.update or args.source_dir
-                            or not actions.lock
+        for name in managed.names:
+            if name not in self.setup.texts:
+                sys.exit(f"{self.setup.origin} has no {managed.kind.word} named "
+                         f"{name}" + ("" if args.update or args.source_dir
+                            or not managed.lock
                             else ". --update takes its newest commit"))
-            self.texts[name], left = workflow_text(name, self.setup, actions)
+            self.texts[name], left = file_text(name, self.setup, managed)
             self.needs += left
-        owned = actions.lock.get("files", {})
+        owned = managed.lock.get("files", {})
         self.replaced = [
-            name for name in self.texts if actions.shown(name) not in owned
-            and (actions.path(name).exists() or actions.path(name).is_symlink())]
-        self.versions = self.version_changes() if actions.pins else []
+            name for name in self.texts if self.shown(name) not in owned
+            and (self.path(name).exists() or self.path(name).is_symlink())]
+        self.notes = self.version_notes() if managed.kind.name == "actions" \
+            else self.template_notes()
+        self.versions = self.version_changes() if managed.pins else []
+
+    def shown(self, name):
+        return self.setup.places[name]
+
+    def path(self, name):
+        return self.managed.target.top / self.shown(name)
 
     def version_changes(self):
         """[(file, action, old version, new version, uses)] in the workflows that
         sync does not write, without the versions that sync set there before."""
-        written, known = set(map(self.actions.path, self.texts)), \
-            self.actions.lock.get("pins", {})
+        written, known = set(map(self.path, self.texts)), \
+            self.managed.lock.get("pins", {})
         counted = {}
-        for path in workflow_files(self.actions.target.top):
+        for path in workflow_files(self.managed.target.top):
             if path in written:
                 continue
             for use in USES.finditer(path.read_text()):
@@ -1038,28 +1180,38 @@ class Plan:
         changes only what it wrote itself."""
         if not self.replaced and not self.versions:
             return ""
-        parts = [[name, digest(self.actions.path(name)), self.texts[name]]
+        parts = [[name, digest(self.path(name)), self.texts[name]]
                  for name in self.replaced]
         parts += [[str(path), digest(path), name, new]
                   for path, name, _, new, _ in self.versions]
         return hashlib.sha256(json.dumps(parts).encode()).hexdigest()[:10]
 
-    def dependabot(self):
+    def template_notes(self):
+        """The other templates for a pull request that GitHub can take instead."""
+        if "pull-request" not in self.texts:
+            return []
+        return [f"{path.relative_to(self.managed.target.top)} is a template for "
+                "pull requests too, and GitHub uses one of them: delete it"
+                for path in pull_request_templates(self.managed.target.top)
+                if path != self.path("pull-request")]
+
+    def version_notes(self):
         """What to say when Dependabot changes the same versions."""
         for name in ("dependabot.yml", "dependabot.yaml"):
-            path = self.actions.target.top / ".github" / name
-            if self.actions.pins and path.is_file() \
+            path = self.managed.target.top / ".github" / name
+            if self.managed.pins and path.is_file() \
                     and "github-actions" in path.read_text():
-                return (f"Dependabot changes the versions of actions too (.github/"
+                return ["Dependabot changes the versions of actions too (.github/"
                         f"{name}), and `check` fails on its pull requests. Take "
-                        "github-actions out of it, or set `pins = false`")
-        return ""
+                        "github-actions out of it, or set `pins = false`"]
+        return []
 
 
 def show_comparison(plan, name):
-    actions, shown = plan.actions, plan.actions.shown(name)
-    old = behaviors(actions.path(name).read_text())
-    new = behaviors(plan.texts[name])
+    managed, shown = plan.managed, plan.shown(name)
+    texts = plan.path(name).read_text(errors="replace"), plan.texts[name]
+    describe = behaviors if managed.kind.name == "actions" else outline
+    old, new = map(describe, texts)
     gone = [line for line in old if line not in new]
     print(f"{shown} would be replaced by the one from {plan.setup.origin}")
     print("  only in this repository's:")
@@ -1068,15 +1220,21 @@ def show_comparison(plan, name):
     print("  only in the new one:")
     for line in [line for line in new if line not in old] or ["(nothing)"]:
         print(f"  + {line}")
-    terms = [path_name for path_name in (f"{name}.yml",)]
+    if describe is outline:
+        print("  the whole change:")
+        for line in difflib.unified_diff(*(text.splitlines() for text in texts),
+                                         "old", "new", lineterm="", n=1):
+            print(f"    {line}")
+        name_sections(managed.target, gone)
+    terms = [Path(shown).name]
     terms += [value for line in gone for kind, _, value in [line.partition(": ")]
               if (kind == "issue title" or kind.endswith(" branch"))
               and "$" not in value]
     listed = subprocess.run(
         ["git", "grep", "-nIF", *(word for term in terms for word in ("-e", term)),
          "--", ".", f":(exclude){shown}",
-         f":(exclude){actions.target.folder.relative_to(actions.target.top)}"],
-        cwd=actions.target.top, capture_output=True, text=True, errors="replace")
+         f":(exclude){managed.target.folder.relative_to(managed.target.top)}"],
+        cwd=managed.target.top, capture_output=True, text=True, errors="replace")
     places = listed.stdout.splitlines()
     if places:
         print("  named in, so read whether it stays true:")
@@ -1084,99 +1242,137 @@ def show_comparison(plan, name):
             print(f"    {place[:SHOWN_PLACE]}")
 
 
-def cmd_actions_compare(args):
-    actions = Actions(Target(args.repo))
-    actions.read()
-    plan = Plan(actions, args)
+def name_sections(target, gone):
+    """Say which skill settings name a section that goes."""
+    config = read_toml(target.folder / "config.toml", "config.toml")
+    for table, key in (("handoff", "sections"), ("propose-issue", "headings")):
+        for section in config.get(table, {}).get(key, []):
+            if f"section: {section}" in gone:
+                print(f"  [{table}] in config.toml names the section {section}")
+
+
+def each_repository(function):
+    """The command, for every --repo that was given."""
+    def command(args):
+        places, worst = args.repo or ["."], 0
+        for place in places:
+            if len(places) > 1:
+                print(f"== {place}", flush=True)
+            try:
+                status = function(argparse.Namespace(**{**vars(args),
+                                                        "repo": place}))
+            except SystemExit as stop:
+                if len(places) == 1:
+                    raise
+                print(stop.code)
+                status = 1
+            worst = max(worst, status)
+        return worst
+    return command
+
+
+def cmd_compare(args):
+    managed = Managed(Target(args.repo), args.kind)
+    managed.read()
+    plan = Plan(managed, args)
     for name in plan.replaced:
         show_comparison(plan, name)
     for path, name, old, new, count in plan.versions:
         jump = ", another major version" if None not in (major(old), major(new)) \
             and major(old) != major(new) else ""
-        print(f"{path.relative_to(actions.target.top)}: {name} {old} -> {new}{jump}"
+        print(f"{path.relative_to(managed.target.top)}: {name} {old} -> {new}{jump}"
               + (f" ({count} uses)" if count > 1 else ""))
-    if plan.dependabot():
-        print(plan.dependabot())
+    for note in plan.notes:
+        print(note)
     if plan.key():
-        print("\nRead the old workflow too: this reads its text and does not know "
-              "all of it.\nA setting can keep a behavior (`actions list` has them). "
-              "To go on, run actions sync\nwith the same options and --seen "
+        command = managed.kind.name
+        print("\nRead the old file too: this reads its text and does not know all "
+              f"of it.\nA setting can keep what it has (`{command} list` has them). "
+              f"To go on, run {command} sync\nwith the same options and --seen "
               + plan.key())
     else:
         print("nothing that this repository has changes")
     return 0
 
 
-def cmd_actions_sync(args):
-    target = Target(args.repo)
-    actions = Actions(target)
-    actions.read()
-    edits = actions.edited()
+def cmd_write(args):
+    target, command = Target(args.repo), args.kind.name
+    managed = Managed(target, args.kind)
+    managed.read()
+    edits = managed.edited()
     if edits and not args.force:
         sys.exit("refusing to overwrite:\n  " + "\n  ".join(edits)
-                 + "\nPut the change in the source or in [actions], then run "
-                 "actions sync with --force")
-    plan = Plan(actions, args)
+                 + f"\nPut the change in the source or in [{command}], then run "
+                 f"{command} sync with --force")
+    plan = Plan(managed, args)
     setup, commit, texts, needs = plan.setup, plan.commit, plan.texts, plan.needs
     if plan.key() and args.seen != plan.key():
         sys.exit("this changes what this repository has: "
                  + ", ".join(dict.fromkeys(
-                     [*map(actions.shown, plan.replaced),
+                     [*map(plan.shown, plan.replaced),
                       *(str(path.relative_to(target.top))
                         for path, *_ in plan.versions)]))
-                 + "\nRun actions compare with the same options, read it, and pass "
-                 "the key that it prints with --seen")
+                 + f"\nRun {command} compare with the same options, read it, and "
+                 "pass the key that it prints with --seen")
     for name in plan.replaced:
-        if not_in_git(actions.path(name)):
-            sys.exit(f"refusing to replace {actions.shown(name)}: the last commit "
+        if not_in_git(plan.path(name)):
+            sys.exit(f"refusing to replace {plan.shown(name)}: the last commit "
                      "does not hold it as it is")
     # Nothing is refused from here on.
-    owned = set(actions.lock.get("files", {}))
-    for shown in sorted(owned - {actions.shown(name) for name in texts}):
+    owned = set(managed.lock.get("files", {}))
+    for shown in sorted(owned - {plan.shown(name) for name in texts}):
         (target.top / shown).unlink(missing_ok=True)
         print(f"removed {shown}, which is not listed any more")
     for name, text in texts.items():
-        path = actions.path(name)
+        path = plan.path(name)
         path.parent.mkdir(parents=True, exist_ok=True)
         if not path.is_file() or path.read_text() != text:
             path.write_text(text)
-            print(f"wrote {actions.shown(name)}")
+            print(f"wrote {plan.shown(name)}")
         if name in plan.replaced:
-            print(f"  to read the old one, run git show HEAD:{actions.shown(name)}")
-    if actions.pins:
-        pin_own_workflows(target, set(map(actions.path, texts)), setup.pins)
-    actions.lock_file.write_text(json.dumps({
-        "source": actions.source, "commit": commit, "config": actions.table,
+            print(f"  to read the old one, run git show HEAD:{plan.shown(name)}")
+    if managed.pins:
+        pin_own_workflows(target, set(map(plan.path, texts)), setup.pins)
+    managed.lock_file.write_text(json.dumps({
+        "source": managed.source, "commit": commit, "config": managed.table,
         "pins": setup.pins,
-        "files": {actions.shown(name): digest(actions.path(name))
+        "files": {plan.shown(name): digest(plan.path(name))
                   for name in sorted(texts)}}, indent=2) + "\n")
-    print(f"synced {len(texts)} workflow(s) from {setup.origin}"
+    print(f"synced {len(texts)} {managed.kind.word}(s) from {setup.origin}"
           + (f" {commit[:12]}" if commit else ""))
-    for need in [*needs, *filter(None, [plan.dependabot()])]:
+    for need in [*needs, *plan.notes]:
         print(f"left to do: {need}")
     return 0
 
 
-def workflow_text(name, setup, actions):
+def file_text(name, setup, managed):
     """(what to write, what is left to do on GitHub)"""
-    given = actions.settings.get(name, {})
-    if setup.templates:
-        text, needs = render(name, setup.workflows[name], given)
+    given, table = managed.settings.get(name, {}), f"{managed.kind.name}.{name}"
+    text, needs = setup.texts[name], []
+    if setup.filled:
+        text, needs = render(table, text, given)
     elif given:
         sys.exit(f"{name} is a copy from {setup.origin}, which takes no settings")
-    else:
-        text, needs = setup.workflows[name], []
-        if OWN_FILE.search(text):
+    if managed.kind.name == "actions":
+        if not setup.filled and OWN_FILE.search(text):
             sys.exit(f"{setup.origin}'s {name} uses a file of its own repository, "
                      "which is not copied")
-    text, _ = pinned(text, setup.pins)
-    loose = loose_uses(text)
-    if loose:
-        sys.exit(f"{name}: {loose[0][1]} is not pinned to a commit in "
-                 f"{setup.origin}")
-    return (f"# Written by `helen.py actions sync` from {setup.origin}, by [actions] "
-            "in helen's\n# config.toml. Change it there: `helen.py check` fails on "
-            "an edit here.\n" + text), needs
+        text, _ = pinned(text, setup.pins)
+        loose = loose_uses(text)
+        if loose:
+            sys.exit(f"{name}: {loose[0][1]} is not pinned to a commit in "
+                     f"{setup.origin}")
+    return with_note(text, setup, name, managed.kind), needs
+
+
+def with_note(text, setup, name, kind):
+    """The text, with a comment on top that says where to change it."""
+    lines = (f"Written by `helen.py {kind.name} sync` from {setup.origin}, by "
+             f"[{kind.name}] in helen's",
+             "config.toml. Change it there: `helen.py check` fails on an edit here.")
+    if setup.places[name].endswith(".md"):
+        return f"<!-- {lines[0]}\n{lines[1]} -->\n" + text
+    return "".join(f"# {line}\n" for line in lines) + text
 
 
 def pin_own_workflows(target, written, pins):
@@ -1193,30 +1389,63 @@ def pin_own_workflows(target, written, pins):
                   "and the source has no version of it")
 
 
-def cmd_actions_check(args):
-    actions = Actions(Target(args.repo))
-    actions.read()
-    problems = actions.problems()
+def cmd_verify(args):
+    managed = Managed(Target(args.repo), args.kind)
+    managed.read()
+    problems = managed.problems()
     for problem in problems:
         print(problem)
     if not problems:
-        print(f"ok: {len(actions.workflows)} workflow(s) from {actions.source}")
+        print(f"ok: {len(managed.names)} {managed.kind.word}(s) from "
+              f"{managed.source}")
     return 1 if problems else 0
 
 
-def cmd_actions_list(_args):
-    setup = helen_setup(Path(__file__).resolve().parent.parent)
-    for name, text in setup.workflows.items():
+def cmd_offer(args):
+    setup = helen_setup(args.kind, Path(__file__).resolve().parent.parent)
+    for name, text in setup.texts.items():
         settings, about, _, free = split_template(text)
         print(f"{name}\n  {about}")
         for key, value in settings.items():
             print(f"    {key} = {json.dumps(value)}"
                   + ("  (has to be set)" if value in ("", [])
                      and key not in free else ""))
-    print("versions")
+    if setup.pins:
+        print("versions")
     for name, (_, version) in setup.pins.items():
         print(f"  {name} {version}")
     return 0
+
+
+def add_kind(commands, kind):
+    """The command line of one kind of file."""
+    parts = commands.add_parser(
+        kind.name, help=f"compare, write and check {kind.word}s"
+        ).add_subparsers(dest="part", required=True)
+    made = {}
+    for name, function, text in (
+            ("list", cmd_offer, f"list this checkout's {kind.word}s"),
+            ("compare", cmd_compare, "say what sync would change in what is there"),
+            ("sync", cmd_write, f"write the configured {kind.word}s"),
+            ("check", cmd_verify, f"check the {kind.word}s")):
+        made[name] = parts.add_parser(name, help=text)
+        several = name in ("compare", "check")
+        made[name].set_defaults(
+            run=each_repository(function) if several else function, kind=kind)
+        if several:
+            made[name].add_argument("--repo", action="append",
+                                    help="the repository; repeat it for more")
+        elif name == "sync":
+            made[name].add_argument("--repo", default=".", help="the repository")
+    for command in (made["compare"], made["sync"]):
+        command.add_argument("--update", action="store_true",
+                             help="move to the newest commit of the source")
+        command.add_argument("--from", dest="source_dir", metavar="DIR",
+                             help="take them from this checkout of the source")
+    made["sync"].add_argument("--force", action="store_true",
+                              help="overwrite edited files that sync wrote")
+    made["sync"].add_argument("--seen", metavar="KEY",
+                              help="the key that compare printed")
 
 
 def main(argv=None):
@@ -1243,29 +1472,8 @@ def main(argv=None):
     check = commands.add_parser("check", help="check the copies and links")
     check.add_argument("--repo", default=".", help="the repository to check")
     check.set_defaults(run=cmd_check)
-    acting = commands.add_parser(
-        "actions", help="the same for GitHub Actions workflows")
-    parts = acting.add_subparsers(dest="part", required=True)
-    parts.add_parser("list", help="list this checkout's workflows and versions"
-                     ).set_defaults(run=cmd_actions_list)
-    comparing = parts.add_parser(
-        "compare", help="say what sync would change in what is there")
-    comparing.set_defaults(run=cmd_actions_compare)
-    writing = parts.add_parser("sync", help="write the configured workflows")
-    for command in (comparing, writing):
-        command.add_argument("--repo", default=".", help="the repository")
-        command.add_argument("--update", action="store_true",
-                             help="move to the newest commit of the source")
-        command.add_argument("--from", dest="source_dir", metavar="DIR",
-                             help="take them from this checkout of the source")
-    writing.add_argument("--force", action="store_true",
-                         help="overwrite edited workflows that sync wrote")
-    writing.add_argument("--seen", metavar="KEY",
-                         help="the key that compare printed")
-    writing.set_defaults(run=cmd_actions_sync)
-    checking = parts.add_parser("check", help="check the workflows")
-    checking.add_argument("--repo", default=".", help="the repository to check")
-    checking.set_defaults(run=cmd_actions_check)
+    for kind in KINDS.values():
+        add_kind(commands, kind)
     args = parser.parse_args(argv)
     for name in list(os.environ):
         # A git hook exports these, and they would redirect every git call.

@@ -95,6 +95,7 @@ repo that has both gets an error.
 | `skills/remote/<name>/` | sync | an exact copy of a shared skill |
 | `lock.json` | sync | the helen commit the copies came from, and their hashes |
 | `actions-lock.json` | actions sync | the same for the workflows, with the versions |
+| `templates-lock.json` | templates sync | the same for the templates of pull requests and issues |
 | `helen.py` | sync | a copy of the tool, so the repo can check itself |
 
 `sync` links the remote and local skills into `.agents/skills/`. Extensions and
@@ -203,6 +204,38 @@ Other choices, all in `[actions]`:
 
 `auto-merge = true` in `[actions.update-flake-lock]` lets each update merge once its
 required checks pass, with nobody reading it first. It is off by default.
+
+## Templates for pull requests and issues
+
+`helen.py templates` does the same for the text of a new pull request and the forms for
+issues. As of 2026-12-26 no repo uses it. `compare`, `--seen` and `check` work as above.
+
+```toml
+[templates]
+files = ["pull-request", "bug-report", "issue-config"]
+
+[templates.pull-request]
+risk = "docs/risk.md"          # adds the section "Risk and impact"
+
+[templates.bug-report]
+stages = ["it does not build", "it runs, and does the wrong thing"]
+fields = """
+- type: input
+  id: version
+  attributes:
+    label: Version"""
+```
+
+- What a repo has to ask for itself goes into settings such as `fields`, so a correction
+  to the shared part reaches every repo and its own questions stay.
+- A form that is not listed is not touched.
+- GitHub reads templates only from the default branch.
+
+To see what differs in several repos at once, repeat `--repo`:
+
+```sh
+python3 scripts/helen.py templates compare --repo ../one --repo ../two
+```
 
 ## What goes in a shared skill
 

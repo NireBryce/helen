@@ -1,0 +1,64 @@
+#: about: the form for a bug report
+#: path: .github/ISSUE_TEMPLATE/bug_report.yml
+#: needs: the default branch to have it, because GitHub reads templates only from there
+#: text description = "Something is broken, or does something other than what the docs say."
+#: text notice = ""
+#: text fields = ""
+#: text stages = ["it does not start or build", "it runs, and does the wrong thing", "the docs are wrong (nothing was run)"]
+#: text stages-note = "Say what you saw. These are different claims."
+#: text what = "What it did, what it should do, and the exact command that shows it."
+#: text output = "The whole output of the command that shows it, to its end. Take out anything secret or private."
+#: text more-fields = ""
+#: text search = "What you searched for in the issues, or \"nothing found\"."
+#: text risk = ""
+name: Bug report
+description: @description@
+labels: [bug]
+body:
+#: if notice
+  - type: markdown
+    attributes:
+      value: @notice@
+#: end
+#: if fields
+  @fields@
+#: end
+  - type: dropdown
+    id: rung
+    attributes:
+      label: How far did it get?
+      description: @stages-note@
+      options: @stages@
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened vs what was expected
+      description: @what@
+    validations:
+      required: true
+#: if more-fields
+  @more-fields@
+#: end
+  - type: textarea
+    id: output
+    attributes:
+      label: Output
+      description: @output@
+      render: shell
+  - type: input
+    id: searched
+    attributes:
+      label: Already reported?
+      description: @search@
+#: if risk
+  - type: textarea
+    id: risk-impact
+    attributes:
+      label: Risk and impact (optional)
+      description: "How risky the fix looks and how much it matters, each out of 10 with one line of reason, on the scale in @risk@. Leave it empty if unsure: a maintainer fills it in."
+      value: |
+        - **Risk: N/10** --
+        - **Impact: N/10** --
+#: end

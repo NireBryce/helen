@@ -1,0 +1,10 @@
+#: about: what a person sees before they choose a form for an issue
+#: path: .github/ISSUE_TEMPLATE/config.yml
+#: needs: the default branch to have it, because GitHub reads templates only from there
+#: blank-issues = false
+#: text links = ""
+blank_issues_enabled: @blank-issues@
+#: if links
+contact_links:
+  @links@
+#: end

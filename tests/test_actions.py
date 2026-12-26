@@ -240,7 +240,7 @@ jobs:
                          "command: gh issue create"):
             self.assertIn(f"  - {behavior}\n", only_mine)
         self.assertIn("  + job: one\n", both)
-        self.assertIn('  + matrix flake: ["."]\n', both)
+        self.assertIn("  + matrix flake: .\n", both)
         # What both do is not a difference, and neither is a comment or a version.
         for same in ("actions/checkout ref: main", "IGNORED", "v7.0.1",
                      "uses: actions/checkout"):
