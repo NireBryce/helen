@@ -17,12 +17,15 @@ Working in a repository as an agent.
 | [`boyscouting-all`](../../plugins/agent-workflow/skills/boyscouting-all/SKILL.md) | sweeping a whole repository for small cleanups, in one scoped change | |
 | [`fact-hygiene`](../../plugins/agent-workflow/skills/fact-hygiene/SKILL.md) | writing facts, dates and cross-references that do not go stale | |
 | [`git-archaeology`](../../plugins/agent-workflow/skills/git-archaeology/SKILL.md) | finding the commit that changed something, through renames | `find_change.py` |
+| [`guards-without-hooks`](../../plugins/agent-workflow/skills/guards-without-hooks/SKILL.md) | asking the guard hooks about a command, in a program that does not run them | `guard_check.py` |
 | [`handoff`](../../plugins/agent-workflow/skills/handoff/SKILL.md) | handing work to a fresh session through a pull request, and picking one up | `check_handoff.py`, `read_handoff.py` |
 | [`investigate-bug`](../../plugins/agent-workflow/skills/investigate-bug/SKILL.md) | taking a reported bug from a search for a record to a failing test and a fix | `find_records.py` |
+| [`maintenance-schedule`](../../plugins/agent-workflow/skills/maintenance-schedule/SKILL.md) | keeping the dates on which tokens, keys and certificates expire | |
 | [`planted-defects`](../../plugins/agent-workflow/skills/planted-defects/SKILL.md) | showing that a checker still catches what it should | |
 | [`propose-issue`](../../plugins/agent-workflow/skills/propose-issue/SKILL.md) | drafting an issue for a bug found along the way, and asking before filing it | `check_draft.py`, `find_issues.py` |
 | [`record-a-lesson`](../../plugins/agent-workflow/skills/record-a-lesson/SKILL.md) | writing down a mistake or a surprise, with a rule that prevents it, for the next session | |
 | [`ship`](../../plugins/agent-workflow/skills/ship/SKILL.md) | landing work through a pull request, one question to the user, the merge and the cleanup | `ship.py` |
+| [`suggest-features`](../../plugins/agent-workflow/skills/suggest-features/SKILL.md) | suggesting a feature whose absence cost steps, and filing it when asked | |
 | [`task-report`](../../plugins/agent-workflow/skills/task-report/SKILL.md) | keeping long evidence in a file while its task is open | |
 | [`use-a-worktree`](../../plugins/agent-workflow/skills/use-a-worktree/SKILL.md) | doing work that branches or commits in its own git worktree | `worktree.py` |
 
@@ -56,6 +59,7 @@ Some skills tell the agent to use another skill. If you copy only one of the two
 in its extension what the agent should do instead.
 
 - `ship`, `handoff` and most other skills that change files use `use-a-worktree`.
+- `suggest-features` uses `propose-issue` to file an issue.
 - `boyscouting`, `investigate-bug` and `docs-sync` use `propose-issue` for a bug that is
   not part of the task.
 - `boyscouting-all` applies the limits on a cleanup that `boyscouting` defines.

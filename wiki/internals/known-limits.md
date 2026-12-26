@@ -56,8 +56,8 @@ prints the words between them as separate events.
 ## The `list` commands need a helen checkout
 
 A repository has only a copy of `helen.py`. The commands `list`, `actions list`,
-`templates list`, `hooks list` and `rules list` read helen's other files, so they fail
-there.
+`templates list`, `hooks list`, `rules list` and `checks list` read helen's other files, so
+they fail there.
 
 **Workaround:** use a helen checkout, or look in the
 [book](../../book/src/introduction.md).

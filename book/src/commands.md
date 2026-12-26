@@ -11,16 +11,16 @@ All commands belong to one script, `helen.py`. In your repository, run the copy 
 | `list` | prints the name, the path and the description of each skill. It works only in a helen checkout | none |
 | `sync` | copies the skills listed in `config.toml`, and links them into `.agents/skills/`. It also links `.claude/skills` to that folder, if nothing is at that path | `skills/remote/`, `helen.py`, `lock.json` and the links |
 | `add <skill>` | adds a skill to the list in `config.toml`, removes your repository's skill of the same name, and runs `sync` | `config.toml`, and the files that `sync` writes |
-| `check` | reports each problem with the copies, the links, the extensions, and your workflows, templates, hooks and rules from helen | none |
+| `check` | reports each problem with the copies, the links, the extensions, and your workflows, templates, hooks, rules and checks from helen | none |
 
 `add` keeps the rest of `config.toml` as it is, comments included. It refuses to remove
 a skill that has files with uncommitted changes. When it refuses, it has not changed
 anything.
 
-## For workflows, templates, hooks and rules
+## For workflows, templates, hooks, rules and checks
 
 Each of these has four commands. In this table, `<kind>` is `actions`, `templates`,
-`hooks` or `rules`:
+`hooks`, `rules` or `checks`:
 
 | Command | What it does | Files it writes |
 | --- | --- | --- |
@@ -41,6 +41,8 @@ Each of these has four commands. In this table, `<kind>` is `actions`, `template
   Claude Code.
 - For a rule, it prints a diff. It also names each rule of yours that has the same name
   as a shared one.
+- For a check, it prints a diff. It also names each file elsewhere in your repository that
+  has the same name as a shared one.
 
 `compare` can miss behavior of a workflow, because it reads only the text and knows only
 common YAML. Read the old workflow yourself before you replace it.

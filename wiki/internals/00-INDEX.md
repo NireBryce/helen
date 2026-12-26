@@ -17,7 +17,7 @@ These pages are for people and agents who change helen. Read
   skill.
 - [writing-a-script.md](writing-a-script.md) has the rules for the scripts of skills.
 - [adding-a-shared-file.md](adding-a-shared-file.md) gives the steps for adding a
-  workflow, a template, a hook or a rule.
+  workflow, a template, a hook, a rule or a check.
 - [setting-lines.md](setting-lines.md) explains the lines that start with `#:` in those
   files.
 - [how-helen-py-works.md](how-helen-py-works.md) says which functions of

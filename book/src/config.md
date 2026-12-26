@@ -17,6 +17,7 @@ helen's files in your repository are in one folder, `.helen/`. You can use
 | `templates-lock.json` | `templates sync` | the commit and the hashes for the templates |
 | `hooks-lock.json` | `hooks sync` | the commit and the hashes for the hooks, and the events that run them |
 | `rules-lock.json` | `rules sync` | the commit and the hashes for the rules |
+| `checks-lock.json` | `checks sync` | the commit and the hashes for the checks |
 
 Commit all of these files. Edit only the ones that you write: `helen.py check` fails
 when somebody changed a file that `sync` wrote.
@@ -37,7 +38,7 @@ These keys go at the top of the file, before any table:
 | `source` | `"https://github.com/NireBryce/helen"` | the address of helen's repository. Change it to use a fork |
 | `ref` | `"main"` | the branch or tag of helen that the first `sync` and `sync --update` copy from |
 
-These tables list the workflows, templates, hooks and rules that you want:
+These tables list the workflows, templates, hooks, rules and checks that you want:
 
 | Table | Key with the list | Chapter |
 | --- | --- | --- |
@@ -45,6 +46,7 @@ These tables list the workflows, templates, hooks and rules that you want:
 | `[templates]` | `files` | [Templates](templates.md) |
 | `[hooks]` | `scripts` | [Hooks and rules](hooks-and-rules.md) |
 | `[rules]` | `topics` | [Hooks and rules](hooks-and-rules.md) |
+| `[checks]` | `names` | [Checks](checks.md) |
 
 The settings of one file go in a table below that, such as `[hooks.git-guard]`. helen
 stops with an error if the file is not in the list.
@@ -56,9 +58,9 @@ effect.
 
 ## Sources
 
-Workflows, templates, hooks and rules can come from helen, from another repository on
-GitHub, or from files in your own repository. Choose with these keys in `[actions]`,
-`[templates]`, `[hooks]` or `[rules]`:
+Workflows, templates, hooks, rules and checks can come from helen, from another repository
+on GitHub, or from files in your own repository. Choose with these keys in `[actions]`,
+`[templates]`, `[hooks]`, `[rules]` or `[checks]`:
 
 | Key | Default | Meaning |
 | --- | --- | --- |
@@ -86,8 +88,9 @@ helen looks for the files in these folders of the other repository:
 | `[templates]` | `.github/ISSUE_TEMPLATE/`, and the places where GitHub looks for a pull request template | the same path |
 | `[hooks]` | `.agents/hooks/` and `.claude/hooks/`, with their entries in `.claude/settings.json` | the same path |
 | `[rules]` | `.agents/rules/` and `.claude/rules/` | `.claude/rules/<repository>/` |
+| `[checks]` | `.agents/checks/`, only the `.py` files | the same path |
 
-In your list, write the file name without its ending. For templates, hooks and rules,
+In your list, write the file name without its ending. For all but workflows,
 also write it in lower case, with `-` in place of `_` and `.`: `My_Guard.sh` becomes
 `my-guard`. Two templates have fixed names: `issue-config` for `config.yml`, and
 `pull-request` for the pull request template.
