@@ -280,6 +280,12 @@ jobs:
         self.assertIn("Dependabot", self.ok("actions", "compare"))
         self.actions('workflows = ["weekly"]\npins = false\n[actions.weekly]\n'
                      'base = "main"\n')
+        # Dependabot reads the workflow that sync writes too.
+        self.assertIn('add ".github/workflows/weekly.yml" to `exclude-paths`',
+                      self.ok("actions", "compare"))
+        write(self.repo / ".github/dependabot.yml",
+              "updates:\n  - package-ecosystem: github-actions\n"
+              "    exclude-paths:\n      - .github/workflows/weekly.yml\n")
         self.assertNotIn("Dependabot", self.ok("actions", "compare"))
 
 
