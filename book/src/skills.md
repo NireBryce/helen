@@ -17,6 +17,7 @@ Working in a repository as an agent.
 | [`boyscouting-all`](../../plugins/agent-workflow/skills/boyscouting-all/SKILL.md) | sweeping a whole repository for small cleanups, in one scoped change | |
 | [`fact-hygiene`](../../plugins/agent-workflow/skills/fact-hygiene/SKILL.md) | writing facts, dates and cross-references that do not go stale | |
 | [`git-archaeology`](../../plugins/agent-workflow/skills/git-archaeology/SKILL.md) | finding the commit that changed something, through renames | `find_change.py` |
+| [`guards-without-hooks`](../../plugins/agent-workflow/skills/guards-without-hooks/SKILL.md) | asking the guard hooks about a command, in a program that does not run them | `guard_check.py` |
 | [`handoff`](../../plugins/agent-workflow/skills/handoff/SKILL.md) | handing work to a fresh session through a pull request, and picking one up | `check_handoff.py`, `read_handoff.py` |
 | [`investigate-bug`](../../plugins/agent-workflow/skills/investigate-bug/SKILL.md) | taking a reported bug from a search for a record to a failing test and a fix | `find_records.py` |
 | [`planted-defects`](../../plugins/agent-workflow/skills/planted-defects/SKILL.md) | showing that a checker still catches what it should | |
