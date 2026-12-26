@@ -1,11 +1,14 @@
 """`helen.py actions`, against a throwaway helen and throwaway repositories."""
 import json
+import os
 import re
+import subprocess
+import textwrap
 import tomllib
 import unittest
 from pathlib import Path
 
-from tests.test_helen import Base, git, write
+from tests.test_helen import ENV, Base, git, write
 
 ROOT = Path(__file__).resolve().parent.parent
 ONE, TWO, THREE = "1" * 40, "2" * 40, "3" * 40
@@ -447,6 +450,56 @@ class ShippedTest(ActionsBase):
                       '            Then "merge" it: $5.\n', text)
         for message in ("::error title=", "::warning title=", "::notice title="):
             self.assertIn(message, text)
+
+    def test_a_command_after_the_update(self):
+        plain, _ = self.shipped('base = "dev"\n')
+        self.assertNotIn("Finish the update", plain)
+        text, _ = self.shipped('base = "dev"\nafter-update = """\npython3 make.py\n'
+                               'python3 other.py"""\n')
+        self.assertIn("\n          python3 make.py\n          python3 other.py\n", text)
+        command, push = (text.split(f"- name: {name}")[1].split("      - ")[0]
+                         for name in ("Finish the update", "Push what that changed"))
+        # The command never has the token.
+        self.assertNotIn("secrets.", command)
+        self.assertIn("secrets.FLAKE_LOCK_TOKEN", push)
+
+    def test_what_the_command_changed_is_pushed(self):
+        text, _ = self.shipped('base = "dev"\nafter-update = "true"\n')
+        script = textwrap.dedent(text.split("- name: Push what that changed")[1]
+                                 .split("        run: |\n")[1].split("\n\n  #")[0])
+        origin, work, tools = (self.tmp / name for name in ("origin", "work", "tools"))
+        git(self.tmp, "init", "-q", "--bare", "-b", "main", str(origin))
+        git(self.tmp, "clone", "-q", str(origin), str(work))
+        write(work / "file", "old\n")
+        git(work, "add", "-A")
+        git(work, "commit", "-qm", "one")
+        git(work, "push", "-q", "origin", "HEAD:refs/heads/lock")
+        # The real `gh` would ask GitHub for the commit of the pull request.
+        write(tools / "gh", '#!/bin/sh\ncase "$1" in pr) git -C "$ORIGIN" rev-parse lock'
+              ';; *) exit 0;; esac\n')
+        (tools / "gh").chmod(0o755)
+        env = {**ENV, "PATH": f"{tools}:{os.environ['PATH']}", "ORIGIN": str(origin),
+               "REPO": "me/mine", "BRANCH": "lock", "PR": "1", "GH_TOKEN": "x",
+               "GIT_CONFIG_COUNT": "1",
+               "GIT_CONFIG_KEY_0": f"url.{origin}.insteadOf",
+               "GIT_CONFIG_VALUE_0": "https://github.com/me/mine"}
+
+        def push():
+            result = subprocess.run(["bash", "-e", "-c", script], cwd=work, env=env,
+                                    capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            return git(origin, "log", "--format=%an %s", "lock").splitlines()
+
+        self.assertEqual(len(push()), 1)
+        write(work / "file", "new\n")
+        write(work / "added", "x\n")
+        # A hook that the command left behind does not run.
+        write(work / ".git/hooks/pre-commit", "#!/bin/sh\nexit 1\n")
+        (work / ".git/hooks/pre-commit").chmod(0o755)
+        self.assertEqual(push()[0], "github-actions[bot] chore: finish the update of "
+                         "the flake inputs")
+        self.assertEqual(git(origin, "show", "--name-only", "--format=", "lock"),
+                         "added\nfile")
 
     def test_a_text_that_would_be_an_expression(self):
         self.actions('workflows = ["update-flake-lock"]\n[actions.update-flake-lock]\n'
