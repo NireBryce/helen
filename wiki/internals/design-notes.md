@@ -16,15 +16,6 @@ mechanism before you change it. The commit in parentheses introduced the decisio
 - [Rules go into a separate folder](#rules-go-into-a-separate-folder)
 - [Functions are copied between scripts](#functions-are-copied-between-scripts)
 - [`ship` asks one question](#ship-asks-one-question)
-- [Extensions are read from the repository that is being
-  changed](#extensions-are-read-from-the-repository-that-is-being-changed)
-- [The commit is in a separate lock file](#the-commit-is-in-a-separate-lock-file)
-- [`helen.py` is copied with the skills](#helenpy-is-copied-with-the-skills)
-- [`sync` requires a key from `compare`](#sync-requires-a-key-from-compare)
-- [Each table has its own lock file](#each-table-has-its-own-lock-file)
-- [Rules go into a separate folder](#rules-go-into-a-separate-folder)
-- [Functions are copied between scripts](#functions-are-copied-between-scripts)
-- [`ship` asks one question](#ship-asks-one-question)
 
 ## Skills are copied into each repository
 

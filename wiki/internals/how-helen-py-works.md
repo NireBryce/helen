@@ -16,12 +16,6 @@ The script is a single file because `sync` copies it into other repositories.
 - [Comparing](#comparing)
 - [The settings of Claude Code](#the-settings-of-claude-code)
 - [Checking](#checking)
-- [Copying workflows, templates, hooks and
-  rules](#copying-workflows-templates-hooks-and-rules)
-- [Filling in the settings](#filling-in-the-settings)
-- [Comparing](#comparing)
-- [The settings of Claude Code](#the-settings-of-claude-code)
-- [Checking](#checking)
 
 ## Commands
 

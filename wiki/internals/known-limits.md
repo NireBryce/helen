@@ -14,15 +14,6 @@ delete its section in the same pull request.
 - [`check` does not report old copies](#check-does-not-report-old-copies)
 - [The `list` commands need a helen checkout](#the-list-commands-need-a-helen-checkout)
 - [The tests do not run the workflows](#the-tests-do-not-run-the-workflows)
-- [`compare` does not show changes to files that helen
-  wrote](#compare-does-not-show-changes-to-files-that-helen-wrote)
-- [The lock file can name a commit that was never
-  pushed](#the-lock-file-can-name-a-commit-that-was-never-pushed)
-- [helen does not report a misspelled table](#helen-does-not-report-a-misspelled-table)
-- [`compare` does not understand all YAML](#compare-does-not-understand-all-yaml)
-- [`check` does not report old copies](#check-does-not-report-old-copies)
-- [The `list` commands need a helen checkout](#the-list-commands-need-a-helen-checkout)
-- [The tests do not run the workflows](#the-tests-do-not-run-the-workflows)
 
 ## `compare` does not show changes to files that helen wrote
 
