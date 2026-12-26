@@ -1,0 +1,177 @@
+# Keeps the versions in actions/pins.toml current, and checks them against GitHub's
+# security advisories. scripts/update_pins.py decides what changes. There is one pull
+# request for each lane:
+#
+#   routine   a release with the same major version, published at least 10 days ago.
+#             It merges by itself once the required checks pass
+#   review    another major version, or an action that is pinned to a day of its main
+#             branch. It is 10 days old too, and a person merges it
+#   security  the first release that fixes an advisory. It does not wait, and a person
+#             merges it
+#
+# A repository that uses helen gets the new versions with its next sync.
+#
+# It needs the Actions secret PINS_TOKEN: a fine-grained token for this repository only,
+# with "Contents" and "Pull requests" read and write, and an expiry date. A pull request
+# that GITHUB_TOKEN opens starts no workflow, so its required checks never report.
+name: update-pins
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '41 6 * * *' # UTC
+  # What the script would do, on a change to it. No token, and nothing is written.
+  pull_request:
+    paths: [scripts/update_pins.py, .github/workflows/update-pins.yml]
+
+permissions: {}
+
+jobs:
+  look:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for lane in routine review security; do
+            echo "== ${lane}"
+            python3 scripts/update_pins.py "${lane}" || echo "exit $?"
+          done
+
+  propose:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: [routine, review, security]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Look for versions
+        id: look
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LANE: ${{ matrix.lane }}
+        run: |
+          set -uo pipefail
+          also=()
+          if [[ "${LANE}" == security ]]; then
+            # Their own workflows, which helen does not write.
+            for name in nixos-configs dirs-as-categories polymorph helen; do
+              also+=(--also "${GITHUB_REPOSITORY_OWNER}/${name}")
+            done
+          fi
+          python3 scripts/update_pins.py "${LANE}" --days 10 --write "${also[@]}" | tee found.txt
+          status=${PIPESTATUS[0]}
+          {
+            echo "status=${status}"
+            if git diff --quiet -- actions/pins.toml; then echo "changed=no"; else echo "changed=yes"; fi
+          } >> "${GITHUB_OUTPUT}"
+          cat found.txt >> "${GITHUB_STEP_SUMMARY}"
+      - name: Open the pull request, or bring it up to date
+        if: steps.look.outputs.changed == 'yes'
+        env:
+          GH_TOKEN: ${{ secrets.PINS_TOKEN }}
+          REPO: ${{ github.repository }}
+          LANE: ${{ matrix.lane }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${GH_TOKEN}" ]]; then
+            echo "::error title=PINS_TOKEN is missing::Add it as an Actions secret. The top of this workflow says what it needs."
+            exit 1
+          fi
+          branch="update-pins-${LANE}"
+          case "${LANE}" in
+            routine)  title="chore: update the versions of actions"
+                      note="Each release has the same major version, and GitHub published it at least 10 days ago. This merges by itself once the required checks pass." ;;
+            review)   title="chore: update actions to another major version"
+                      note="Read what changed before you merge this. No check here runs these actions. Each version is at least 10 days old." ;;
+            security) title="fix: update actions that a security advisory names"
+                      note="Read the advisory and the release before you merge this. The release is new, and did not wait." ;;
+          esac
+          {
+            echo "🤖 Opened by the workflow \`update-pins\`."
+            echo
+            echo "${note}"
+            echo
+            echo '```'
+            grep -v '^for a person' found.txt
+            echo '```'
+            echo
+            echo "A repository that uses helen gets this with its next \`helen.py actions sync --update\`."
+          } > body.md
+          push() {
+            git -c core.hooksPath=/dev/null -c credential.helper= \
+              -c credential.helper='!gh auth git-credential' "$@"
+          }
+          remote="https://github.com/${REPO}"
+          number="$(gh pr list --repo "${REPO}" --head "${branch}" --state open --json number --jq '.[0].number // empty')"
+          # The same versions as yesterday: leave the pull request and its checks alone.
+          if [[ -n "${number}" ]] && push fetch -q "${remote}" "${branch}" \
+              && git diff --quiet FETCH_HEAD -- actions/pins.toml; then
+            echo "Pull request ${number} has these versions already."
+            exit 0
+          fi
+          export GIT_AUTHOR_NAME="github-actions[bot]" GIT_COMMITTER_NAME="github-actions[bot]"
+          export GIT_AUTHOR_EMAIL="41898282+github-actions[bot]@users.noreply.github.com"
+          export GIT_COMMITTER_EMAIL="${GIT_AUTHOR_EMAIL}"
+          git switch -q -c "${branch}"
+          git add actions/pins.toml
+          git -c core.hooksPath=/dev/null commit -q -m "${title}"
+          push push -q --force "${remote}" "HEAD:refs/heads/${branch}"
+          if [[ -n "${number}" ]]; then
+            gh api -X PATCH "repos/${REPO}/pulls/${number}" -f title="${title}" -F body=@body.md --silent
+          else
+            gh pr create --repo "${REPO}" --base main --head "${branch}" --title "${title}" --body-file body.md
+            number="$(gh pr list --repo "${REPO}" --head "${branch}" --state open --json number --jq '.[0].number')"
+          fi
+          if [[ "${LANE}" == routine ]]; then
+            # With no required check, GitHub would merge it at once.
+            required="$(gh api "repos/${REPO}/branches/main" --jq '.protection.required_status_checks.contexts | length')"
+            if [[ "${required}" == 0 ]]; then
+              echo "::warning title=It does not merge by itself::The branch main requires no check, so a person has to merge pull request ${number}."
+              exit 0
+            fi
+            gh pr merge "${number}" --repo "${REPO}" --auto --rebase --match-head-commit "$(git rev-parse HEAD)"
+          fi
+      - name: Fail when something needs a person
+        if: steps.look.outputs.status != '0'
+        run: |
+          grep '^for a person' found.txt || true
+          exit 1
+
+  # A failed scheduled run only sends an email, so say it in an issue too. It uses one
+  # issue, and changes its text, so that it does not send a message every day.
+  notice:
+    needs: propose
+    if: ${{ always() && needs.propose.result == 'failure' }}
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          TITLE: 'update-pins needs attention'
+        run: |
+          set -euo pipefail
+          body="An action has a problem that the workflow cannot change by itself, or the workflow failed. The summary of the newest run says which: ${RUN_URL}"
+          existing="$(gh issue list --repo "${REPO}" --state open --search "\"${TITLE}\" in:title" \
+            --limit 1 --json number --jq '.[0].number // empty')"
+          if [[ -n "${existing}" ]]; then
+            gh issue edit "${existing}" --repo "${REPO}" --body "${body}"
+          else
+            gh issue create --repo "${REPO}" --title "${TITLE}" --body "${body}"
+          fi
