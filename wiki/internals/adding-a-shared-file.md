@@ -1,10 +1,10 @@
-# Adding a workflow, template, hook or rule
+# Adding a workflow, template, hook, rule or check
 
 _Last modified: 2026-12-26_
 
 This page gives the steps for adding a file that `helen.py` writes into other
 repositories, and for adding a setting to one. [`AGENTS.md`](../../AGENTS.md) has more
-rules, in its sections about `actions/`, `hooks/`, `rules/` and `templates/`.
+rules, in its sections about `actions/`, `hooks/`, `rules/`, `checks/` and `templates/`.
 
 ## Contents
 
@@ -21,6 +21,7 @@ rules, in its sections about `actions/`, `hooks/`, `rules/` and `templates/`.
 | template | `templates/<name>.md` or `.yml` | the path in its `#: path:` line |
 | hook | `hooks/<name>/`, with all the scripts that it needs | the path in the `#: path:` line of each script |
 | rule | `rules/<name>.md` | `.claude/rules/helen/<name>.md` |
+| check | `checks/<name>.py` | the path in its `#: path:` line, in `.agents/checks/` |
 
 People write `<name>` in their `config.toml`. Use only lower-case letters, digits and
 hyphens.
@@ -43,8 +44,9 @@ hyphens.
 5. Write tests. Test a hook in the form that `sync` writes, with its settings filled in.
    `tests/test_git_guard.py` is an example.
 6. Describe the file and its settings in the book, in
-   [Workflows](../../book/src/workflows.md), [Templates](../../book/src/templates.md) or
-   [Hooks and rules](../../book/src/hooks-and-rules.md).
+   [Workflows](../../book/src/workflows.md), [Templates](../../book/src/templates.md),
+   [Hooks and rules](../../book/src/hooks-and-rules.md) or
+   [Checks](../../book/src/checks.md).
 7. Run `compare --from <your helen checkout>` in a clone of a repository that already
    has its own version.
 

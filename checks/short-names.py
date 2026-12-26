@@ -1,0 +1,161 @@
+#!/usr/bin/env python3
+#: about: fails when a Python file gets a new variable name of one letter
+#: path: .agents/checks/short_names.py
+#: baseline = ".agents/short-names-baseline.json"
+#: text exclude = []
+"""Fail when a Python file gets a new name of one letter.
+
+  short_names.py check            fail when a file has more or fewer than its baseline
+  short_names.py list [<path>...] print each one, with its file and line
+  short_names.py update           write the counts of now into the baseline
+
+A name such as `r` says nothing at the place where it is used, and can mean something else
+in the next function. Use a name that says what the value is, such as `result` or `repo`.
+`_`, for a value that is not used, is allowed.
+
+Variables, parameters, `except ... as` names, functions, classes and `import ... as` names
+count. The script reads the syntax tree, so comments and strings do not.
+
+The baseline is for files from before the check. It has a count for each of them, which can
+only become smaller: `check` also fails when a file has fewer names than its count, and
+`update` then writes the new one. A file that is not in the baseline has to have none.
+
+It reads the `*.py` files that git tracks, without those whose path starts with an entry of
+`exclude`, such as copies of other people's code. To allow a name, write `# short-name: ok`
+at the end of its line.
+
+Exit status: 0, 1 when `check` fails, 2 on wrong use.
+"""
+import ast
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[2]
+BASELINE = REPO / "@baseline@"
+EXCLUDED = tuple(@exclude@)
+ALLOWED = {"_"}
+PRAGMA = "# short-name: ok"
+
+
+def tracked_python_files():
+    result = subprocess.run(["git", "-C", str(REPO), "ls-files", "-z", "*.py"],
+                            capture_output=True, text=True, check=True)
+    return [name for name in result.stdout.split("\0")
+            if name and not name.startswith(EXCLUDED)]
+
+
+def is_short(name):
+    return name is not None and len(name) == 1 and name not in ALLOWED
+
+
+def find_sites(source):
+    """-> sorted list of (line, name) for each one-character name in `source`.
+
+    Raises SyntaxError when the source does not parse."""
+    lines = re.split(r"\r\n|\r|\n", source)   # as the syntax tree counts them
+    sites = set()
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Name):
+            candidates = [(node.id, node.lineno)]
+        elif isinstance(node, ast.arg):
+            candidates = [(node.arg, node.lineno)]
+        elif isinstance(node, ast.ExceptHandler):
+            candidates = [(node.name, node.lineno)]
+        elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            candidates = [(node.name, node.lineno)]
+        elif isinstance(node, ast.alias):
+            candidates = [(node.asname, getattr(node, "lineno", 0))]
+        else:
+            continue
+        for name, line in candidates:
+            line_text = lines[line - 1] if 0 < line <= len(lines) else ""
+            if is_short(name) and PRAGMA not in line_text:
+                sites.add((line, name))
+    return sorted(sites)
+
+
+def count_by_file(files):
+    counts = {}
+    for name in files:
+        try:
+            sites = find_sites((REPO / name).read_text())
+        except (SyntaxError, UnicodeDecodeError, OSError) as error:
+            print(f"short_names: skipped {name}: {error}", file=sys.stderr)
+            continue
+        if sites:
+            counts[name] = len(sites)
+    return counts
+
+
+def load_baseline():
+    if not BASELINE.exists():
+        return {}
+    return json.loads(BASELINE.read_text())
+
+
+def write_baseline(counts):
+    BASELINE.write_text(json.dumps(dict(sorted(counts.items())), indent=2) + "\n")
+
+
+def cmd_check():
+    counts = count_by_file(tracked_python_files())
+    baseline = load_baseline()
+    problems = []
+    for name, count in sorted(counts.items()):
+        allowed = baseline.get(name, 0)
+        if count > allowed:
+            problems.append(
+                f"{name}: {count} one-character name(s), baseline allows {allowed}. "
+                f"Rename them (`short_names.py list {name}` shows where).")
+        elif count < allowed:
+            problems.append(
+                f"{name}: down to {count} from a baseline of {allowed}. "
+                f"Run `short_names.py update` and commit the smaller baseline.")
+    for name in sorted(set(baseline) - set(counts)):
+        problems.append(
+            f"{name}: now clean (or removed) but still in the baseline. "
+            f"Run `short_names.py update` and commit the smaller baseline.")
+    for problem in problems:
+        print(problem, file=sys.stderr)
+    if problems:
+        return 1
+    print(f"short_names ok: {len(counts)} file(s) still baselined, "
+          f"{sum(counts.values())} name(s) left to rename")
+    return 0
+
+
+def cmd_list(paths):
+    files = paths or tracked_python_files()
+    shown = 0
+    for name in files:
+        for line, variable in find_sites((REPO / name).read_text()):
+            print(f"{name}:{line}: {variable}")
+            shown += 1
+    print(f"{shown} site(s)", file=sys.stderr)
+    return 0
+
+
+def cmd_update():
+    counts = count_by_file(tracked_python_files())
+    write_baseline(counts)
+    print(f"wrote {BASELINE.name}: {len(counts)} file(s)")
+    return 0
+
+
+def main(argv):
+    command = argv[0] if argv else "check"
+    if command == "check":
+        return cmd_check()
+    if command == "list":
+        return cmd_list(argv[1:])
+    if command == "update":
+        return cmd_update()
+    print(__doc__, file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

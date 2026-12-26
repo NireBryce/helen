@@ -21,7 +21,7 @@ that varies, such as a file name.
 | `refusing to remove …` | `add` would delete a file with uncommitted changes | commit the file. If the changes are not yours, ask their author first |
 | `cannot edit \`skills\` in …` | `add` cannot change the list `skills` without changing other parts of `config.toml` | add the name yourself, then run `sync` |
 
-## About workflows, templates, hooks and rules
+## About workflows, templates, hooks, rules and checks
 
 | Message | Cause | What to do |
 | --- | --- | --- |

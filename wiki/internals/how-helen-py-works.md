@@ -11,7 +11,7 @@ The script is a single file because `sync` copies it into other repositories.
 - [Commands](#commands)
 - [Reading a repository](#reading-a-repository)
 - [Copying skills](#copying-skills)
-- [Copying workflows, templates, hooks and rules](#copying-workflows-templates-hooks-and-rules)
+- [Copying the other files](#copying-the-other-files)
 - [Filling in the settings](#filling-in-the-settings)
 - [Comparing](#comparing)
 - [The settings of Claude Code](#the-settings-of-claude-code)
@@ -22,9 +22,9 @@ The script is a single file because `sync` copies it into other repositories.
 `main` reads the command line. It also removes the environment variables that git sets
 for a hook, because they would make each `git` command act on the wrong repository.
 
-`list`, `add`, `sync` and `check` handle the skills. `actions`, `templates`, `hooks` and
-`rules` share one set of functions. The table `KINDS` has a `Kind` object for each of
-the four, with its table name, its folder in helen, the path of its copies, and a
+`list`, `add`, `sync` and `check` handle the skills. `actions`, `templates`, `hooks`,
+`rules` and `checks` share one set of functions. The table `KINDS` has a `Kind` object for
+each of them, with its table name, its folder in helen, the path of its copies, and a
 function that finds such files in another repository. To support a new type of file, add
 a `Kind`.
 
@@ -38,8 +38,8 @@ and `lock.json`.
 - `links` returns the links that should exist in `.agents/skills/`.
 - `unseen` returns a message if Claude Code would not find some of the skills.
 
-A `Managed` object represents one of the four tables for workflows, templates, hooks and
-rules, and its lock file.
+A `Managed` object represents one of the tables for workflows, templates, hooks, rules and
+checks, and its lock file.
 
 ## Copying skills
 
@@ -59,7 +59,7 @@ edit to make sure that only the list changed. `cmd_add` passes its own changes t
 as the function `prepare`. `sync` calls that function after step 4, when it can no
 longer refuse.
 
-## Copying workflows, templates, hooks and rules
+## Copying the other files
 
 `cmd_compare` and `cmd_write` both create a `Plan` object, so that `compare` and `sync`
 always agree. The `Plan` contains the new text of each file, and the changes to files
@@ -95,7 +95,7 @@ comment that names the source of the file.
   job, action and command. It uses `leaves`, a small parser for common YAML, because
   Python's standard library has none.
 - For a template, `outline` returns the sections or the form fields.
-- For templates, hooks and rules, `show_comparison` also prints a diff.
+- For all but workflows, `show_comparison` also prints a diff.
 
 It then runs `git grep` to find lines in the repository that mention the replaced file.
 
@@ -111,6 +111,6 @@ of the file, and does not write the file if nothing changed.
 ## Checking
 
 `cmd_check` collects a list of problems and prints them. It gets the problems with
-workflows, templates, hooks and rules from `Managed.problems`.
+the other files from `Managed.problems`.
 
 See also: [developing helen](developing.md) · [changing helen](00-INDEX.md)

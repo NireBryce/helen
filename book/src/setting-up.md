@@ -20,8 +20,8 @@
 | [Start the agent in helen](#start-the-agent-in-helen) | you want every skill for a while, without adding files | nothing |
 | [Install the plugin](#install-the-claude-code-plugin) | you use Claude Code, and want the skills in every repository on your computer | nothing |
 
-You can write extensions and settings with all three. To get workflows, templates, hooks
-and rules, you have to use the first way.
+You can write extensions and settings with all three. To get workflows, templates, hooks,
+rules and checks, you have to use the first way.
 
 ### Copy the skills into a repository
 
@@ -88,7 +88,7 @@ changes no files. If your repository has a command that runs all of its checks, 
 
 ## Take newer versions
 
-Skills, workflows, templates, hooks and rules are updated separately. Run the commands
+Skills, workflows, templates, hooks, rules and checks are updated separately. Run the commands
 for the ones that you use, and start with the skills, because the first command also
 updates `helen.py`:
 
@@ -98,6 +98,7 @@ python3 .helen/helen.py actions sync --update    # the workflows, and the versio
 python3 .helen/helen.py templates sync --update
 python3 .helen/helen.py hooks sync --update
 python3 .helen/helen.py rules sync --update
+python3 .helen/helen.py checks sync --update
 ```
 
 `--update` takes the newest commit of helen's branch `main`. helen has no releases. Read
@@ -105,8 +106,8 @@ python3 .helen/helen.py rules sync --update
 
 ## Stop using helen
 
-1. Set `workflows`, `files`, `scripts` and `topics` in `config.toml` to `[]`.
-2. Run `sync` for workflows, templates, hooks and rules. It deletes the files, and
+1. Set `workflows`, `files`, `scripts`, `topics` and `names` in `config.toml` to `[]`.
+2. Run `sync` for workflows, templates, hooks, rules and checks. It deletes the files, and
    removes the entries of the hooks from the settings of Claude Code.
 3. Set `skills = []`, and run `helen.py sync`. It deletes the copies of the skills and
    the links to them.
