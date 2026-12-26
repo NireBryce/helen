@@ -12,6 +12,7 @@ rules, in its sections about `actions/`, `hooks/`, `rules/`, `checks/` and `temp
 - [Add the file](#add-the-file)
 - [Add a setting](#add-a-setting)
 - [Check it](#check-it)
+- [Replace the copies in other repositories](#replace-the-copies-in-other-repositories)
 
 ## Where the file goes
 
@@ -29,7 +30,9 @@ hyphens.
 ## Add the file
 
 1. Compare the versions that other repositories have now, and combine their corrections.
-   If only one repository needs a behavior, make it a setting.
+   If only one repository needs a behavior, make it a setting. Look for other work on the
+   same file too, as in step 1 of
+   [`move-skill-to-helen`](../../.agents/skills/move-skill-to-helen/SKILL.md).
 2. Add an `#: about:` line with a short description, which `list` prints. [Setting
    lines](setting-lines.md) explains all the lines that start with `#:`.
 3. Add what this type of file needs:
@@ -71,7 +74,30 @@ python3 scripts/helen.py actions sync --repo <temporary repository> --from .
 actionlint <temporary repository>/.github/workflows/<name>.yml
 ```
 
+If the file replaces one that a repository has, run that repository's own tests on the new
+one, in a copy of the repository. For a script, also do the comparison in step 6 of
+`move-skill-to-helen`.
+
+Check for private names as in its step 7.
+
 In the pull request, say what you tested. "The tests pass" does not mean that a workflow
 ran on GitHub, or that Claude Code ran a hook.
+
+## Replace the copies in other repositories
+
+Do this after the merge, in each repository that has its own version:
+
+1. Add the file to `config.toml`, with a setting for each behavior that was special there.
+   To find the values of a setting that lists commands, such as the recipes that a hook
+   looks for, try each command of the repository. A search of its text can miss one.
+2. Run `compare --update`, read all of it, and then `sync --update` with the key that it
+   prints.
+3. Delete the old file if it was in another place, and its tests. Read those tests first:
+   keep the ones that test something else, such as a git hook of the repository that calls
+   the file.
+4. Search for the name of the old file in every file that git tracks. Correct the recipes,
+   the CI steps, the git hooks and the docs. A doc that says what helen writes can be out of
+   date too.
+5. Run the checks of the repository. Then make the file fail, or warn, once on purpose.
 
 See also: [setting lines](setting-lines.md) · [changing helen](00-INDEX.md)
