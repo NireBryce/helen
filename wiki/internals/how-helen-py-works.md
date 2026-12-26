@@ -53,6 +53,9 @@ checks, and its lock file.
 5. It deletes `skills/remote/`, and copies the skills and `helen.py`.
 6. It writes the lock file, and `write_links` updates the links.
 
+For `--all`, `cmd_sync` then calls `sync_kinds`. It runs the `helen.py` that `sync` has just
+written, because an older copy may not know every table.
+
 `cmd_add` adds a name to `config.toml` and then calls `sync`. `with_skill` edits the
 text of the file with a regular expression, so it parses the text before and after the
 edit to make sure that only the list changed. `cmd_add` passes its own changes to `sync`
