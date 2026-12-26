@@ -58,9 +58,11 @@ if path == "pulls/7/merge":
     if state["auto_delete"]:
         hub("update-ref", "-d", "refs/heads/" + pull["head"]["ref"])
     pull.update(state="closed", merged=True, merge_commit_sha=made)
+    if state.get("break_after_merge"):
+        state["broken"].append("pulls/7")
     if state["lose_answer"]:
         fail("timeout")
-    finish({"merged": True})
+    finish({"merged": True, "sha": made})
 if path == "pulls/7":
     later = state["later"].pop(0) if state["later"] else {}
     answer = json.loads(json.dumps(pull))
@@ -527,6 +529,32 @@ class ShipTest(unittest.TestCase):
         self.assertEqual(self.log.count("PUT"), 1)
         self.assertEqual(self.branches(), ["main"])
 
+    def test_github_cannot_be_read_after_the_merge(self):
+        """It is merged, so this is no refusal, and nothing is deleted."""
+        self.state["break_after_merge"] = True
+        result = self.land()
+        self.assertEqual(result.returncode, 3, result.stdout)
+        self.assertIn("merged 7 into main", result.stdout)
+        self.assertNotIn("refusing", result.stdout)
+        self.assertIn(BRANCH, self.branches())
+        self.assertTrue(self.on_origin())
+
+    def test_nobody_can_tell_whether_it_was_merged(self):
+        self.state["break_after_merge"] = self.state["lose_answer"] = True
+        result = self.land()
+        self.assertEqual(result.returncode, 3, result.stdout)
+        self.assertIn("cannot tell whether 7 was merged", result.stdout)
+        self.assertNotIn("refusing", result.stdout)
+        self.assertIn(BRANCH, self.branches())
+
+    def test_what_a_refusal_and_a_failed_step_return(self):
+        self.refused("run ready and ask again", "--head", "abc")   # 1
+        self.state["issues"] = {}
+        self.state["pull"]["body"] = "Closes #12"
+        self.state["broken"] = ["issues/12"]
+        self.config('base = "main"\n')
+        self.assertIn("issue 12", self.landed(code=3))
+
     def test_land_from_the_branch_itself(self):
         self.git("switch", "-q", BRANCH)
         self.landed()
@@ -646,7 +674,7 @@ class ShipTest(unittest.TestCase):
         # Not asked before the merge when the method is set.
         self.config('method = "merge"\n')
         self.assertIn("cannot tell whether a pull request is based on",
-                      self.landed(code=1))
+                      self.landed(code=3))
         self.assertTrue(self.on_origin())
 
     def test_a_name_that_ends_in_the_branch_is_another_branch(self):
@@ -659,7 +687,7 @@ class ShipTest(unittest.TestCase):
         hook = self.base / "hub.git/hooks/update"
         hook.write_text("#!/bin/sh\nexit 1\n")
         hook.chmod(0o755)
-        said = self.landed(code=1)
+        said = self.landed(code=3)
         self.assertIn(f"origin :refs/heads/{BRANCH}", said.split("left to do")[1])
         # What does not depend on it is done.
         self.assertEqual(self.branches(), ["main"])
