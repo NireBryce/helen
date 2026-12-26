@@ -33,6 +33,7 @@ below are for changes to helen.
 | `rules/` | the rules that `helen.py rules sync` writes |
 | `templates/` | the templates for pull requests and issues that `helen.py templates sync` writes |
 | `actions/` | the GitHub Actions workflows that `helen.py actions sync` writes, as templates, and `pins.toml`, the version of each action |
+| `scripts/update_pins.py` | finds newer versions of the actions in `pins.toml`, and checks them against security advisories; `.github/workflows/update-pins.yml` runs it each day |
 | `tests/` | the tests, and the checks on each skill's shape |
 
 The first move of skills from `nixos-configs` finished on 2026-12-25. What was
@@ -132,6 +133,10 @@ back to that repo.
 - Pin each action by its entry in `actions/pins.toml`, and write `@helen` as its version
   in the template. Before you change a pin, check that the commit is a release or is on
   the action's main branch, and read what changed.
+- `update-pins.yml` opens the pull requests that change a pin: one for the same major
+  version, 10 days after its release, one for what a person has to read, and one for a
+  security fix, with no wait. Do not make the security one merge by itself: the wait
+  protects nothing when a release can skip it by its description.
 - Lines that start with `#: ` are for `helen.py` and are not written: a setting with its
   default (`#: base = ""`; an empty one has to be set), `#: if <setting>` up to `#: end`,
   and `#: needs: ` for what a person has to do on GitHub. `#: text name = ""` is a

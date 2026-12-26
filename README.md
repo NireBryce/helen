@@ -206,6 +206,11 @@ Other choices, all in `[actions]`:
 each update, for files that have to follow the lock file. It does not get the token. What it
 changes goes into the same pull request, as a second commit.
 
+helen looks for new versions of the actions each day. It takes a release with the same
+major version 10 days after it came out. Another major version waits for a person too, and
+a release that fixes a security advisory waits only for a person. A repo gets them with
+`helen.py actions sync --update`.
+
 `auto-merge = true` in `[actions.update-flake-lock]` lets each update merge once its
 required checks pass, with nobody reading it first. It is off by default.
 

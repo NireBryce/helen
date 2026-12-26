@@ -1,7 +1,8 @@
 # The commit of each GitHub Action that helen's workflows use, and that
 # `helen.py actions sync` writes into the workflows of a repository. `version` is
 # the release, or, for an action without releases, a day on which its main branch
-# was at that commit. Before you change one, check that the commit is a release or
+# was at that commit. scripts/update_pins.py changes them, by pull request. Before
+# you change one yourself, check that the commit is a release or
 # is on the action's main branch, and read what changed.
 
 ["actions/checkout"]
