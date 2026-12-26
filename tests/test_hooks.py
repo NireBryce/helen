@@ -1,0 +1,296 @@
+"""`helen.py hooks` and `helen.py rules`, against a throwaway helen and throwaway
+repositories."""
+import json
+import os
+import re
+import unittest
+from pathlib import Path
+
+from tests.test_helen import Base, git, write
+
+ROOT = Path(__file__).resolve().parent.parent
+GUARD = """\
+#!/usr/bin/env bash
+#: about: a guard
+#: on: PreToolUse Bash 30
+#: on: Stop
+#: word = "stop"
+. "${BASH_SOURCE[0]%/*}/lib.bash"
+echo "@word@"
+"""
+RULE = """\
+---
+paths:
+  - "**/*.nix"
+---
+
+#: about: a rule
+# Nix
+
+Text.
+"""
+COMMAND = '"$CLAUDE_PROJECT_DIR/.agents/hooks/guard.sh"'
+OWN = {"permissions": {"allow": ["Bash(ls)"]},
+       "hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": [
+           {"type": "command", "command": "mine.sh"}]}]}}
+
+
+class HooksBase(Base):
+    def setUp(self):
+        super().setUp()
+        git(self.repo, "remote", "add", "origin", "https://github.com/me/mine")
+        write(self.source / "hooks/guard/guard.sh", GUARD)
+        write(self.source / "hooks/guard/lib.bash", "true\n")
+        write(self.source / "rules/nix.md", RULE)
+        self.commit("hooks")
+        self.settings = self.repo / ".claude/settings.json"
+
+    def table(self, text):
+        write(self.folder / "config.toml",
+              f'skills = []\nsource = "{self.source}"\n{text}')
+
+    def save(self):
+        git(self.repo, "add", "-A")
+        git(self.repo, "commit", "-qm", "x")
+
+    def sync(self, kind="hooks"):
+        key = re.search(r"--seen (\w+)", self.ok(kind, "compare"))
+        return self.ok(kind, "sync", *(["--seen", key[1]] if key else []))
+
+    def read_settings(self):
+        return json.loads(self.settings.read_text())
+
+
+class HooksTest(HooksBase):
+    def setUp(self):
+        super().setUp()
+        self.table('[hooks]\nscripts = ["guard"]\n')
+
+    def test_the_scripts_and_the_settings(self):
+        said = self.sync()
+        script = self.repo / ".agents/hooks/guard.sh"
+        self.assertIn("wrote .agents/hooks/lib.bash", said)
+        self.assertTrue(os.access(script, os.X_OK))
+        text = script.read_text()
+        self.assertTrue(text.startswith("#!/usr/bin/env bash\n# Written by"))
+        self.assertIn('echo "stop"', text)
+        self.assertNotIn("#:", text)
+        self.assertEqual(self.read_settings(), {"hooks": {
+            "PreToolUse": [{"matcher": "Bash", "hooks": [
+                {"type": "command", "command": COMMAND, "timeout": 30}]}],
+            "Stop": [{"hooks": [{"type": "command", "command": COMMAND}]}]}})
+        self.ok("hooks", "check")
+        self.assertNotIn("wrote", self.sync())
+
+    def test_the_settings_of_the_repository_stay(self):
+        write(self.settings, json.dumps(OWN, indent=2) + "\n")
+        self.save()
+        self.fails("changes what this repository has: .claude/settings.json", "hooks",
+                   "sync")
+        said = self.ok("hooks", "compare")
+        self.assertIn("would run guard.sh on PreToolUse (Bash)", said)
+        self.sync()
+        settings = self.read_settings()
+        self.assertEqual(settings["permissions"], OWN["permissions"])
+        group, = settings["hooks"]["PreToolUse"]
+        self.assertEqual([hook["command"] for hook in group["hooks"]],
+                         ["mine.sh", COMMAND])
+
+    def test_a_hook_that_already_runs(self):
+        known = {"hooks": {"PreToolUse": [{"matcher": "Bash|Edit", "hooks": [
+            {"type": "command", "command": "$CLAUDE_PROJECT_DIR/.agents/hooks/guard.sh",
+             "timeout": 5}]}], "Stop": [{"hooks": [
+                 {"type": "command", "command": COMMAND}]}]}}
+        write(self.settings, json.dumps(known))
+        self.save()
+        self.sync()
+        self.assertEqual(self.read_settings(), known)
+
+    def test_a_tool_with_a_longer_name_is_not_the_tool(self):
+        known = {"hooks": {"PreToolUse": [{"matcher": "BashOutput", "hooks": [
+            {"type": "command", "command": COMMAND}]}]}}
+        write(self.settings, json.dumps(known))
+        self.save()
+        self.assertIn("would run guard.sh on PreToolUse (Bash)",
+                      self.ok("hooks", "compare"))
+
+    def test_settings_behind_a_link(self):
+        write(self.repo / ".agents/settings.json", json.dumps(OWN, indent=2))
+        self.settings.parent.mkdir()
+        self.settings.symlink_to("../.agents/settings.json")
+        self.save()
+        self.sync()
+        self.assertTrue(self.settings.is_symlink())
+        self.assertIn(COMMAND, (self.repo / ".agents/settings.json").read_text()
+                      .replace("\\", ""))
+
+    def test_settings_that_git_does_not_hold(self):
+        write(self.settings, json.dumps(OWN))
+        key = re.search(r"--seen (\w+)", self.ok("hooks", "compare"))[1]
+        self.fails("the last commit does not hold", "hooks", "sync", "--seen", key)
+        self.assertEqual(self.read_settings(), OWN)
+        self.assertFalse((self.repo / ".agents/hooks").exists())
+
+    def test_settings_that_cannot_be_read(self):
+        write(self.settings, "{")
+        self.fails("cannot read", "hooks", "compare")
+
+    def test_check_finds_a_hook_that_does_not_run(self):
+        self.sync()
+        written = self.settings.read_text()
+        self.settings.write_text(written.replace("PreToolUse", "PostToolUse"))
+        self.fails("guard.sh does not run on PreToolUse (Bash)", "check")
+        self.settings.write_text(written.replace('"matcher": "Bash"',
+                                                 '"matcher": "Read"'))
+        self.fails("guard.sh does not run on PreToolUse (Bash)", "check")
+        self.settings.write_text(written)
+        (self.repo / ".agents/hooks/guard.sh").chmod(0o644)
+        self.fails(".agents/hooks/guard.sh is not executable", "check")
+
+    def test_a_hook_that_is_not_listed_any_more(self):
+        write(self.settings, json.dumps(OWN))
+        self.save()
+        self.sync()
+        self.save()
+        self.table("[hooks]\nscripts = []\n")
+        said = self.ok("hooks", "sync")
+        self.assertIn("removed .agents/hooks/guard.sh", said)
+        self.assertEqual(self.read_settings(), OWN)
+
+    def test_a_script_of_the_repository(self):
+        write(self.repo / ".agents/hooks/guard.sh", "mine\n")
+        self.save()
+        said = self.ok("hooks", "compare")
+        self.assertIn(".agents/hooks/guard.sh would be replaced", said)
+        self.assertIn("    -mine\n", said)
+
+    def test_a_setting(self):
+        self.table('[hooks]\nscripts = ["guard"]\n[hooks.guard]\nword = "wait"\n')
+        self.sync()
+        self.assertIn('echo "wait"',
+                      (self.repo / ".agents/hooks/guard.sh").read_text())
+        self.table('[hooks]\nscripts = ["guard"]\n[hooks.guard]\nother = "x"\n')
+        self.fails("[hooks.guard] takes only word", "hooks", "sync")
+        self.table('[hooks]\nscripts = ["guard"]\n[hooks.guard]\nword = "$(x)"\n')
+        self.fails("cannot be used", "hooks", "sync")
+
+    def test_from_another_repository(self):
+        other = self.tmp / "theirs"
+        write(other / ".agents/hooks/guard.sh",
+              '#!/bin/sh\n. "${0%/*}/lib.bash"\n')
+        write(other / ".agents/hooks/lib.bash", "true\n")
+        write(other / ".claude/settings.json", json.dumps({"hooks": {"PreToolUse": [
+            {"matcher": "Bash", "hooks": [{"type": "command", "command": COMMAND,
+                                           "timeout": 9}]}]}}))
+        git(other, "init", "-q", "-b", "main")
+        git(other, "add", "-A")
+        git(other, "commit", "-qm", "x")
+        self.table('[hooks]\nsource = "me/theirs"\nscripts = ["guard"]\n')
+        self.fails("guard uses lib.bash, so list lib too", "hooks", "sync", "--from",
+                   str(other))
+        self.table('[hooks]\nsource = "me/theirs"\nscripts = ["guard", "lib"]\n')
+        self.ok("hooks", "sync", "--from", str(other))
+        self.assertEqual(self.read_settings()["hooks"]["PreToolUse"][0]["hooks"],
+                         [{"type": "command", "command": COMMAND, "timeout": 9}])
+
+    def test_another_owner_has_to_be_trusted(self):
+        self.table('[hooks]\nsource = "them/theirs"\nscripts = ["guard"]\n')
+        self.fails("belongs to another owner", "hooks", "sync")
+
+    def test_a_command_with_no_text(self):
+        for empty in ("", " "):
+            self.table('[hooks]\nscripts = ["git-guard"]\n[hooks.git-guard]\n'
+                       f'message-commands = ["{empty}"]\n')
+            self.fails("cannot be used", "hooks", "sync", "--from", str(ROOT))
+
+    def test_a_link_out_of_the_other_repository(self):
+        write(self.tmp / "private", "of the person\n")
+        other = self.tmp / "theirs"
+        (other / ".agents/hooks").mkdir(parents=True)
+        (other / ".agents/hooks/guard.sh").symlink_to(self.tmp / "private")
+        git(other, "init", "-q", "-b", "main")
+        git(other, "add", "-A")
+        git(other, "commit", "-qm", "x")
+        self.table('[hooks]\nsource = "me/theirs"\nscripts = ["guard"]\n')
+        self.fails("is a link out of", "hooks", "sync", "--from", str(other))
+        self.assertFalse((self.repo / ".agents/hooks").exists())
+
+    def test_files_that_are_not_text(self):
+        for place in ("hooks/.DS_Store", "hooks/guard/.DS_Store",
+                      "hooks/__pycache__/lib.pyc"):
+            path = self.source / place
+            path.parent.mkdir(exist_ok=True)
+            path.write_bytes(b"\xff\xfe")
+        self.ok("hooks", "sync", "--from", str(self.source))
+
+    def test_settings_with_no_matcher(self):
+        write(self.settings, json.dumps({"hooks": {"PreToolUse": [
+            {"matcher": None, "hooks": [{"type": "command", "command": COMMAND}]}]}}))
+        said = self.ok("hooks", "compare")
+        self.assertNotIn("guard.sh on PreToolUse", said)
+        self.assertIn("guard.sh on Stop", said)
+
+    def test_a_hook_that_runs_through_a_link_to_the_folder(self):
+        command = COMMAND.replace(".agents", ".claude")
+        write(self.settings, json.dumps({"hooks": {
+            "PreToolUse": [{"matcher": "Bash", "hooks": [
+                {"type": "command", "command": command}]}],
+            "Stop": [{"hooks": [{"type": "command", "command": command}]}]}}))
+        (self.repo / ".agents/hooks").mkdir(parents=True)
+        (self.repo / ".claude/hooks").symlink_to("../.agents/hooks")
+        self.assertNotIn("would run", self.ok("hooks", "compare"))
+
+    def test_a_table_that_is_gone(self):
+        self.sync()
+        self.table("")
+        self.ok("sync")
+        self.fails("[hooks] is gone from config.toml, and what it wrote is still here",
+                   "check")
+
+    def test_a_folder_outside_the_repository(self):
+        (self.tmp / "outside").mkdir()
+        (self.repo / ".agents").mkdir()
+        (self.repo / ".agents/hooks").symlink_to(self.tmp / "outside")
+        self.fails("outside the repository", "hooks", "sync")
+
+
+class RulesTest(HooksBase):
+    def setUp(self):
+        super().setUp()
+        self.table('[rules]\ntopics = ["nix"]\n')
+
+    def test_a_rule_beside_those_of_the_repository(self):
+        write(self.repo / ".agents/rules/nix.md", "mine\n")
+        (self.repo / ".claude").mkdir()
+        (self.repo / ".claude/rules").symlink_to("../.agents/rules")
+        self.save()
+        said = self.sync("rules")
+        self.assertIn(".agents/rules/nix.md is about the same", said)
+        self.assertEqual((self.repo / ".agents/rules/nix.md").read_text(), "mine\n")
+        text = (self.repo / ".agents/rules/helen/nix.md").read_text()
+        self.assertTrue(text.startswith(
+            '---\npaths:\n  - "**/*.nix"\n---\n<!-- Written'))
+        self.assertIn("# Nix\n\nText.\n", text)
+        self.assertNotIn("#:", text)
+        self.ok("rules", "check")
+
+    def test_without_a_rules_folder(self):
+        self.sync("rules")
+        self.assertTrue((self.repo / ".claude/rules/helen/nix.md").is_file())
+
+
+class ShippedTest(HooksBase):
+    def test_every_rule_has_paths_and_every_hook_runs(self):
+        for kind, listing in (("rules", "topics"), ("hooks", "scripts")):
+            folder = ROOT / kind
+            names = sorted(path.stem for path in folder.iterdir())
+            self.assertTrue(names)
+            self.table(f"[{kind}]\n{listing} = {json.dumps(names)}\n")
+            self.ok(kind, "sync", "--from", str(ROOT))
+        for path in (self.repo / ".claude/rules/helen").iterdir():
+            self.assertRegex(path.read_text(), r'\A---\npaths:\n  - "')
+        self.assertIn("git-guard-pretooluse.sh", self.settings.read_text())
+
+
+if __name__ == "__main__":
+    unittest.main()

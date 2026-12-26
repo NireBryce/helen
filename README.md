@@ -96,6 +96,7 @@ repo that has both gets an error.
 | `lock.json` | sync | the helen commit the copies came from, and their hashes |
 | `actions-lock.json` | actions sync | the same for the workflows, with the versions |
 | `templates-lock.json` | templates sync | the same for the templates of pull requests and issues |
+| `hooks-lock.json`, `rules-lock.json` | hooks sync, rules sync | the same for the hooks and the rules of Claude Code |
 | `helen.py` | sync | a copy of the tool, so the repo can check itself |
 
 `sync` links the remote and local skills into `.agents/skills/`. Extensions and
@@ -236,6 +237,31 @@ To see what differs in several repos at once, repeat `--repo`:
 ```sh
 python3 scripts/helen.py templates compare --repo ../one --repo ../two
 ```
+
+## Hooks and rules of Claude Code
+
+A hook is a script that Claude Code runs at some moment, for example before each command.
+A rule is a page that it reads when it opens a file of some kind. As of 2026-12-26 no repo
+takes either from helen.
+
+```toml
+[hooks]
+scripts = ["git-guard"]
+
+[hooks.git-guard]
+trunks = "main"
+
+[rules]
+topics = ["nix", "scripts"]
+```
+
+`helen.py hooks` and `helen.py rules` have the same `list`, `compare`, `sync` and `check`.
+
+- `git-guard` stops a git command that would discard uncommitted work, and asks before one
+  that can lose commits, stashes or branches. It needs `jq`.
+- `hooks sync` adds the entry to `.claude/settings.json` and leaves the rest of the file
+  alone. `check` fails when the entry is gone.
+- Rules go into `.claude/rules/helen/`, beside the repo's own.
 
 ## What goes in a shared skill
 
