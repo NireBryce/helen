@@ -2,7 +2,8 @@
 
 _Last modified: 2026-12-26_
 
-This folder has the rules for helen's docs, and says what checks them.
+This page describes the checks on helen's documentation and how to run them. The rules
+for writing it are in the [style guide](styleguide.md).
 
 ## Contents
 
@@ -13,22 +14,23 @@ This folder has the rules for helen's docs, and says what checks them.
 
 ## Pages
 
-- [styleguide.md](styleguide.md) says where a page goes, what each one has, and when a fact
-  may be written twice.
+- [styleguide.md](styleguide.md) says where to put a page, what every page contains, and
+  how to check its wording.
 - [concepts/recent.md](../concepts/recent.md) and
-  [concepts/glossary.md](../concepts/glossary.md) hold the terms. Skill `wiki-concepts` keeps
-  them.
+  [concepts/glossary.md](../concepts/glossary.md) define helen's terms. The skill
+  `wiki-concepts` says how to add an entry.
 
 ## What checks the docs
 
-| Check | Finds |
+| Check | What it reports |
 | --- | --- |
-| `tests/test_book.py` | a command in the book that prints something else than the chapter shows |
-| `tests/test_docs.py` | a skill, setting, option or command that the reference lacks, or a quoted message that `helen.py` does not have; a page or chapter that no index lists; a concept whose anchor is gone |
-| [factcheck](https://github.com/NireBryce/factcheck), by `.agents/factcheck` | a link, heading or path that does not exist; a page without its date or with a wrong list of contents; a lesson whose file is gone |
+| `tests/test_book.py` | a command in the book whose output differs from the text |
+| `tests/test_docs.py` | a skill, setting, command or option that is missing from the book; a message in the book that is not in `helen.py`; a page or chapter that is missing from its index; a definition whose term is no longer in the code |
+| [factcheck](https://github.com/NireBryce/factcheck), configured in `.agents/factcheck` | a link to a file or heading that does not exist; a wiki page without a date, or with a wrong table of contents; a lesson that names a file that does not exist |
 
-None of them reads a sentence and knows whether it is true. For that, use skill
-`wiki-fact-check` on some pages, or `docs-audit-all` on all of them.
+These checks cannot tell whether a sentence is true or easy to understand. To check the
+facts, use the skill `wiki-fact-check` for some pages or `docs-audit-all` for all of
+them. To check the wording, follow [Read it through](styleguide.md#read-it-through).
 
 ## Run the checks
 
@@ -37,26 +39,29 @@ python3 -m unittest tests.test_book tests.test_docs
 factcheck check
 ```
 
-`.github/workflows/check.yml` installs factcheck at one commit, and has the command. To move to
-a newer one, change that commit, and compare the findings before and after.
+CI installs factcheck from a fixed commit. The command is in
+`.github/workflows/check.yml`. Before you change that commit, run both versions and
+compare their output: a new version can also stop reporting something.
 
-`factcheck fix-contents <page>` writes the list under "Contents". Run it on the page that you
-changed.
+`factcheck fix-contents <page>` writes the table of contents of a page. Run it only on
+the page that you changed.
 
 ## Change a chapter that a test runs
 
-The comment before a block says what the block is:
+`tests/test_book.py` runs every chapter that has these comments. Each comment describes
+the block below it:
 
-- `<!-- walkthrough: run -->` before a `console` block: commands, and what they print.
-- `<!-- walkthrough: file PATH -->` before any block: the content of a file.
+- `<!-- walkthrough: run -->` marks a `console` block with commands and their output.
+- `<!-- walkthrough: file PATH -->` marks the content of the file `PATH`.
 
-Every `console` block needs one, so that no output in the book is unchecked. For an example
-that cannot run in a test, such as one that depends on GitHub, use a `text` or `sh` block. The
-description at the top of `tests/test_book.py` has the rest, such as how it treats a commit.
+The test fails if a `console` block has no comment. For an example that a test cannot
+run, such as one that needs GitHub, use a `text` or `sh` block. The text at the top of
+`tests/test_book.py` explains the details.
 
-When a message in `helen.py` changes, the test shows the new output beside the old one. Put it
-into the chapter in the same commit.
+When you change a message in `helen.py`, the test prints the new output next to the old.
+Update the chapter in the same commit.
 
-Look at the book as a site with `mdbook serve book`. Nothing publishes it.
+To preview the book, install [mdBook](https://rust-lang.github.io/mdBook/) and run
+`mdbook serve book`. The book is not published as a website.
 
 See also: [the wiki's index](../00-INDEX.md)

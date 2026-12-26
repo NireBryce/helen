@@ -9,14 +9,15 @@ one is for the fenced block after it:
     <!-- walkthrough: file PATH -->  the block is the whole content of PATH, from the
                                      directory that the last `cd` moved to
 
-Every `console` block has to be marked, so that no output in the book is unchecked. A
-chapter runs in an empty directory of its own, with each command in a new bash. The
-runner handles `cd DIR` and `echo $?` itself.
+A `console` block without a comment is an error, so every output in the book is checked.
+Each chapter runs in its own empty directory, and each command in a new bash. The runner
+handles `cd DIR` and `echo $?` itself.
 
-`https://github.com/NireBryce/helen` leads to a copy of this checkout, uncommitted edits
-included, so a chapter needs no network. The commit of that copy and the keys of `compare`
-are not the ones in the chapter. The runner pairs the one that is shown with the one that
-is printed, and puts the printed one into later commands.
+The tests need no network, because git is set to clone
+`https://github.com/NireBryce/helen` from a copy of this checkout, uncommitted changes
+included. The copy has a different commit than the chapter shows, and `compare` prints a
+different key. The runner accepts any commit or key where the chapter shows one, and then
+uses the real one wherever the chapter repeats it.
 """
 import os
 import re

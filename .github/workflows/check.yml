@@ -20,8 +20,9 @@ jobs:
           python-version: ${{ matrix.python }}
       - run: python3 -m unittest discover -t . -s tests
 
-  # Links, headings, dates and lists of contents in the docs, by .agents/factcheck. A newer
-  # factcheck can find more or less, so it stays at one commit until somebody moves it.
+  # Checks the links, headings, dates and tables of contents in the docs. The settings are
+  # in .agents/factcheck. The commit is fixed because a new version of factcheck can report
+  # different problems.
   docs:
     runs-on: ubuntu-latest
     steps:

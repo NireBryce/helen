@@ -2,74 +2,82 @@
 
 _Last modified: 2026-12-26_
 
-This page says why helen works the way it does. Read the note before you change the thing that
-it is about. The commit has the full message.
+This page gives the reasons for decisions in helen's design. Read the section about a
+mechanism before you change it. The commit in parentheses introduced the decision.
 
 ## Contents
 
-- [Copies, and not a link to helen](#copies-and-not-a-link-to-helen)
-- [The extension is read from the repository that is changed](#the-extension-is-read-from-the-repository-that-is-changed)
-- [The lock is not in `config.toml`](#the-lock-is-not-in-configtoml)
-- [`helen.py` is copied too](#helenpy-is-copied-too)
-- [`compare` prints a key](#compare-prints-a-key)
-- [Each kind has its own lock](#each-kind-has-its-own-lock)
-- [Rules have a folder of their own](#rules-have-a-folder-of-their-own)
-- [Scripts hold copies of functions](#scripts-hold-copies-of-functions)
-- [`ship` asks once](#ship-asks-once)
+- [Skills are copied into each repository](#skills-are-copied-into-each-repository)
+- [Extensions are read from the repository that is being changed](#extensions-are-read-from-the-repository-that-is-being-changed)
+- [The commit is in a separate lock file](#the-commit-is-in-a-separate-lock-file)
+- [`helen.py` is copied with the skills](#helenpy-is-copied-with-the-skills)
+- [`sync` requires a key from `compare`](#sync-requires-a-key-from-compare)
+- [Each table has its own lock file](#each-table-has-its-own-lock-file)
+- [Rules go into a separate folder](#rules-go-into-a-separate-folder)
+- [Functions are copied between scripts](#functions-are-copied-between-scripts)
+- [`ship` asks one question](#ship-asks-one-question)
+- [Extensions are read from the repository that is being
+  changed](#extensions-are-read-from-the-repository-that-is-being-changed)
+- [The commit is in a separate lock file](#the-commit-is-in-a-separate-lock-file)
+- [`helen.py` is copied with the skills](#helenpy-is-copied-with-the-skills)
+- [`sync` requires a key from `compare`](#sync-requires-a-key-from-compare)
+- [Each table has its own lock file](#each-table-has-its-own-lock-file)
+- [Rules go into a separate folder](#rules-go-into-a-separate-folder)
+- [Functions are copied between scripts](#functions-are-copied-between-scripts)
+- [`ship` asks one question](#ship-asks-one-question)
 
-## Copies, and not a link to helen
+## Skills are copied into each repository
 
-A skill is copied into a repository and committed there. A cloud session and an editor see only
-what the repository holds, and a copy changes only when somebody syncs. The cost is that a copy
-can be edited, which is what the lock and `check` are for (cd32be8).
+A cloud session has only the files that are committed in the repository, so the skills
+have to be committed there. People can edit a committed copy by mistake. The hashes in
+the lock file let `check` find such an edit (cd32be8).
 
-## The extension is read from the repository that is changed
+## Extensions are read from the repository that is being changed
 
-A skill does not look beside its own file for the extension. It looks in the repository that the
-agent changes. So one text works in all three cases: when the skill was copied, when the agent
-started in helen, and when it came as a plugin (cd32be8).
+A skill can run from a copy, from a helen checkout or from a plugin. In the last two
+cases, the extension is not near the skill's own file. Every skill therefore looks for
+the extension in the repository that the agent is changing (cd32be8).
 
-## The lock is not in `config.toml`
+## The commit is in a separate lock file
 
-`config.toml` stays a file that people write by hand, so the commit and the hashes are in one that
-only `sync` writes. `add` is the exception. It changes one list, and refuses when it cannot do that
-without touching anything else (cd32be8, 834d0bb).
+`sync` writes the commit and the hashes to `lock.json`, so that only people edit
+`config.toml` (cd32be8). The command `add` is an exception: it adds a name to the list
+`skills`. It refuses if it cannot do so without changing the rest of the file (834d0bb).
 
-## `helen.py` is copied too
+## `helen.py` is copied with the skills
 
-`check` then runs in CI with no checkout of helen and no network (cd32be8). This is also why the
-script is a single file and uses only the standard library.
+`check` can then run in CI without a helen checkout (cd32be8).
 
-## `compare` prints a key
+## `sync` requires a key from `compare`
 
-The first version of `actions sync` had an option `--replace`, which wrote over a workflow and
-showed nothing. A workflow that is replaced can lose a permission, a schedule or a message that a
-doc describes. Now `sync` needs the key that `compare` prints, so somebody has at least been shown
-the difference (0f9feb5).
+In the first version, `actions sync --replace` replaced a workflow without showing the
+differences. A user could lose a schedule, a permission or a message without noticing.
+`sync` therefore requires the key that `compare` prints together with the differences
+(0f9feb5).
 
-## Each kind has its own lock
+## Each table has its own lock file
 
-A repository can take the newest hooks without the newest skills. Since the templates came, the
-code of `actions` takes a kind of file as its argument, and each kind has its table and its lock
-(e6bc9e3).
+Workflows, templates, hooks and rules each have a lock file, so a repository can update
+one of them and leave the others at their commit (c2746bc, e6bc9e3).
 
-## Rules have a folder of their own
+## Rules go into a separate folder
 
-helen writes rules into `.claude/rules/helen/`, so a shared rule never replaces one of the
-repository with the same name. `compare` names such a pair, and a person takes out what both say
-(6ca0a2e).
+helen writes rules into `.claude/rules/helen/`, so that it never overwrites a rule of
+the repository that has the same name. `compare` names such rules, so that a person can
+remove the repeated text (6ca0a2e).
 
-## Scripts hold copies of functions
+## Functions are copied between scripts
 
-Two scripts that need the same function each have a copy, because a repository can have one skill
-without the other. `tests/test_copies.py` fails when the copies differ, or when a script has one
-that is not listed (f6602e1).
+A repository can have one skill without another, so the script of a skill cannot import
+code from another skill. Scripts that need the same function each have a copy.
+`tests/test_copies.py` fails if the copies differ (f6602e1).
 
-## `ship` asks once
+## `ship` asks one question
 
-`ship.py ready` changes nothing, and prints the `land` command for one commit. `land` refuses
-when the commit or the comments are not the ones that the user was shown. So one question can
-cover the merge and the deletion of the branch, and nothing lands that nobody saw (97a5de3).
+`ship.py ready` prints what would be merged and a `land` command for that commit.
+`ship.py land` refuses if the pull request has a different commit or new comments. The
+user can therefore approve the merge and the deletion of the branch with one answer, and
+nothing is merged that they did not see (97a5de3).
 
-See also: [lessons-learned.md](lessons-learned.md) · [known-limits.md](known-limits.md) ·
-[inside helen](00-INDEX.md)
+See also: [lessons-learned.md](lessons-learned.md) · [known-limits.md](known-limits.md)
+· [changing helen](00-INDEX.md)

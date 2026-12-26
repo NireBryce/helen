@@ -1,91 +1,105 @@
 # The config folder
 
-A repository that uses helen has one folder for it, `.helen/` or `.agents/.helen/`,
-whichever it prefers. A repository with both gets an error.
+helen's files in your repository are in one folder, `.helen/`. You can use
+`.agents/.helen/` instead. If both have a `config.toml`, helen stops with an error.
 
 ## The files in it
 
-| Path in the folder | Written by | Holds |
+| Path in the folder | Written by | Contains |
 | --- | --- | --- |
-| `config.toml` | you | what to copy, and the settings |
-| `skills/extensions/<name>.md` | you | what this repository adds to the shared skill `<name>` |
-| `skills/local/<name>/` | you | a skill that only this repository has |
+| `config.toml` | you | the list of files to copy, and the settings |
+| `skills/extensions/<name>.md` | you | what your repository adds to the shared skill `<name>` |
+| `skills/local/<name>/` | you | a skill that only your repository has |
 | `skills/remote/<name>/` | `sync` | an exact copy of a shared skill |
-| `helen.py` | `sync` | a copy of the tool, so that the repository can check itself |
-| `lock.json` | `sync` | the commit of helen that the skills came from, and a hash of each file |
-| `actions-lock.json` | `actions sync` | the same for the workflows, with the versions of the actions |
-| `templates-lock.json` | `templates sync` | the same for the templates |
-| `hooks-lock.json` | `hooks sync` | the same for the hooks, with when each one runs |
-| `rules-lock.json` | `rules sync` | the same for the rules |
+| `helen.py` | `sync` | a copy of the script, so that you can run it without a helen checkout |
+| `lock.json` | `sync` | the commit of helen that the skills came from, and a hash of each copied file |
+| `actions-lock.json` | `actions sync` | the commit and the hashes for the workflows, and the versions of the actions |
+| `templates-lock.json` | `templates sync` | the commit and the hashes for the templates |
+| `hooks-lock.json` | `hooks sync` | the commit and the hashes for the hooks, and the events that run them |
+| `rules-lock.json` | `rules sync` | the commit and the hashes for the rules |
 
-Commit all of them. An edit to a file that `sync` wrote makes `check` fail.
+Commit all of these files. Edit only the ones that you write: `helen.py check` fails
+when somebody changed a file that `sync` wrote.
 
 ## `config.toml`
 
-Only `skills` is required:
+A `config.toml` needs the key `skills`. This is a complete one:
 
 ```toml
 skills = ["git-archaeology", "use-a-worktree"]
 ```
 
-At the top of the file:
+These keys go at the top of the file, before any table:
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `skills` | none; it has to be there | the shared skills to copy. `[]` is fine |
-| `source` | `"https://github.com/NireBryce/helen"` | the git repository that is helen. Change it to use a fork |
-| `ref` | `"main"` | the branch or tag that the first `sync` and `--update` take |
+| `skills` | none; the key is required | the shared skills to copy. Write `[]` for none |
+| `source` | `"https://github.com/NireBryce/helen"` | the address of helen's repository. Change it to use a fork |
+| `ref` | `"main"` | the branch or tag of helen that the first `sync` and `sync --update` copy from |
 
-Then come tables. A table for a kind of file says which ones helen writes:
+These tables list the workflows, templates, hooks and rules that you want:
 
-| Table | Its list | Described in |
+| Table | Key with the list | Chapter |
 | --- | --- | --- |
 | `[actions]` | `workflows` | [Workflows](workflows.md) |
 | `[templates]` | `files` | [Templates](templates.md) |
 | `[hooks]` | `scripts` | [Hooks and rules](hooks-and-rules.md) |
 | `[rules]` | `topics` | [Hooks and rules](hooks-and-rules.md) |
 
-Each file in such a list can have a table of its own for its settings, such as
-`[hooks.git-guard]`. A table for one that is not in the list is an error.
+The settings of one file go in a table below that, such as `[hooks.git-guard]`. helen
+stops with an error if the file is not in the list.
 
-Every other table is for the script of a skill, and has the name of the skill, such as
-`[ship]`. [The skills](skills.md#settings) has them. `helen.py check` does not know those
-names, so it says nothing about a table with a misspelled one. When a setting has no effect,
-compare the name first.
+The settings for the script of a skill go in a table with the name of the skill, such as
+`[ship]`. [The skills](skills.md#settings) lists them. helen does not report a
+misspelled table name, such as `[shipp]`, so check the name first if a setting has no
+effect.
 
 ## Sources
 
-`[actions]`, `[templates]`, `[hooks]` and `[rules]` take the same keys for where their files
-come from:
+Workflows, templates, hooks and rules can come from helen, from another repository on
+GitHub, or from files in your own repository. Choose with these keys in `[actions]`,
+`[templates]`, `[hooks]` or `[rules]`:
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `source` | `"helen"` | one of the three forms below |
-| `ref` | `"main"` | the branch or tag of another repository. For `"helen"`, the `ref` at the top counts |
-| `trusted` | `[]` | repositories of other owners that you accept, as `owner/name` |
+| `source` | `"helen"` | where to copy the files from, in one of the three forms below |
+| `ref` | `"main"` | the branch or tag of the other repository. When `source` is `"helen"`, the `ref` at the top of `config.toml` is used |
+| `trusted` | `[]` | repositories of other owners that you accept files from, as `owner/name` |
 
-`[actions]` also has [`pins`](workflows.md#versions-of-actions).
+`[actions]` also has the key [`pins`](workflows.md#versions-of-actions).
 
-**`source = "helen"`** takes them from helen, with the settings that helen's files have.
+### `source = "helen"`
 
-**`source = "owner/name"`** takes them from another repository on GitHub, exactly as they
-are there and without settings. The name of a file in the list is its name in that
-repository without the ending, in lower case, with `-` for `_` and `.`. A workflow keeps its
-name as it is, so one with a capital letter or `_` in its name cannot be listed. helen looks for them here:
+helen's own files, which you can adapt with settings.
 
-| Kind | Where it looks in the other repository |
-| --- | --- |
-| workflows | `.github/workflows/` |
-| templates | `.github/ISSUE_TEMPLATE/`, with `issue-config` for `config.yml`, and the template of pull requests as `pull-request` |
-| hooks | `.agents/hooks/` and `.claude/hooks/`, with the entries of `.claude/settings.json` |
-| rules | `.agents/rules/` and `.claude/rules/`. They go into `.claude/rules/<name of the repository>/` |
+### `source = "owner/name"`
 
-When the owner is not the owner of your repository's `origin`, `source` has to be in
-`trusted` too.
+The files of another repository on GitHub. helen copies them without changes, and they
+have no settings. If the repository belongs to a different owner than yours does, add it
+to `trusted`.
 
-**`source = "path/to/file.toml"`** takes them from a file in your own repository, which
-lists them. It has a table with the name of the kind's list, with a path for each name, from
-the directory of that file:
+helen looks for the files in these folders of the other repository:
+
+| Table | Folders | Copied to |
+| --- | --- | --- |
+| `[actions]` | `.github/workflows/` | the same path |
+| `[templates]` | `.github/ISSUE_TEMPLATE/`, and the places where GitHub looks for a pull request template | the same path |
+| `[hooks]` | `.agents/hooks/` and `.claude/hooks/`, with their entries in `.claude/settings.json` | the same path |
+| `[rules]` | `.agents/rules/` and `.claude/rules/` | `.claude/rules/<repository>/` |
+
+In your list, write the file name without its ending. For templates, hooks and rules,
+also write it in lower case, with `-` in place of `_` and `.`: `My_Guard.sh` becomes
+`my-guard`. Two templates have fixed names: `issue-config` for `config.yml`, and
+`pull-request` for the pull request template.
+
+A workflow can be listed only if its name has just lower-case letters, digits and
+hyphens.
+
+### `source = "path/to/file.toml"`
+
+Files in your own repository, listed in a TOML file. The path starts at the top of the
+repository. The TOML file has a table with the same name as the key with the list, and
+gives the path of each file from the folder of the TOML file:
 
 ```toml
 [workflows]
@@ -96,6 +110,7 @@ commit = "3d3c42e5aac5ba805825da76410c181273ba90b1"
 version = "v7.0.1"
 ```
 
-One file can have `[workflows]`, `[files]`, `[scripts]` and `[topics]`. `[pins]` is for
-workflows. The files can use the same [setting lines](../../wiki/internals/setting-lines.md)
-as helen's own.
+One TOML file can have the tables `[workflows]`, `[files]`, `[scripts]` and `[topics]`.
+The table `[pins]` gives the version of each action that the workflows use. The listed
+files can have settings, which you declare with [setting
+lines](../../wiki/internals/setting-lines.md).

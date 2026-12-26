@@ -1,9 +1,9 @@
-"""The book and the wiki name everything that they are the reference for, and every page
-can be found.
+"""Checks that the book lists every skill, setting, command and option, that the messages
+it quotes are in helen.py, and that every page is in an index.
 
-This compares names and quoted messages. It does not see whether a sentence is true.
-Links, headings and dates are for factcheck (`.agents/factcheck`), and the output of
-commands is for tests/test_book.py.
+It compares names, defaults and messages, and cannot tell whether a sentence is true.
+factcheck checks links, headings and dates (`.agents/factcheck`), and tests/test_book.py
+checks the output of commands.
 """
 import ast
 import datetime
@@ -54,8 +54,8 @@ def first_cells(text):
 
 
 def wrong_defaults(text, defaults):
-    """The rows whose default is written as a value and is not the one of the code. One
-    that is described in words, such as "none", is not compared."""
+    """The settings whose default in the table differs from the one in the code. A default
+    that the table describes in words, such as "none", is not compared."""
     return [name for name, shown in re.findall(
                 r"^\| `([^`]+)` \| `([^`]+)` \| ", text, re.M)
             if name in defaults
@@ -77,7 +77,8 @@ def script_settings(source):
 
 
 def messages(source):
-    """The text of each string in the code, with the parts that are filled in left out."""
+    """Every string in the code. An f-string gives one string for each part between the
+    values."""
     return {node.value for node in ast.walk(ast.parse(source))
             if isinstance(node, ast.Constant) and isinstance(node.value, str)}
 
@@ -123,7 +124,8 @@ class BookTest(unittest.TestCase):
                     self.assertEqual(keys, first_cells(part))
                     self.assertEqual(wrong_defaults(
                         part, getattr(load(path), "DEFAULTS", {})), [])
-        # These say it in other words. An empty search would pass everything.
+        # The scripts of these two describe their settings in another format, so
+        # script_settings does not find them.
         listed = set(re.findall(r"^### `\[(.+)\]`$", self.chapters["skills.md"], re.M))
         self.assertEqual(listed - found, {"new-flake-input", "move-skill"})
 

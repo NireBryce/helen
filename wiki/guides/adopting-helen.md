@@ -2,111 +2,126 @@
 
 _Last modified: 2026-12-26_
 
-This page gives an order for bringing helen into a repository that has skills, hooks or
-workflows already. After each step the repository works, and each step is a commit that you
-can revert by itself. For a repository that has none of these, the book's [walk-through](../../book/src/walkthrough.md) is
-enough.
+This guide is for a repository that already has skills, hooks or workflows. It replaces
+them with helen's versions one at a time, so that you can review and revert each change
+separately. If your repository has none of these, the book's
+[walk-through](../../book/src/walkthrough.md) is enough.
 
 ## Contents
 
 - [Before you start](#before-you-start)
-- [Start with an empty list](#start-with-an-empty-list)
+- [Set helen up without any skill](#set-helen-up-without-any-skill)
 - [Add the check to CI](#add-the-check-to-ci)
-- [Move one skill](#move-one-skill)
-- [Move the rest](#move-the-rest)
-- [Then the other kinds](#then-the-other-kinds)
-- [Tell your agents](#tell-your-agents)
+- [Replace one skill](#replace-one-skill)
+- [Replace the other skills](#replace-the-other-skills)
+- [Add rules, templates, hooks and workflows](#add-rules-templates-hooks-and-workflows)
+- [Tell your agents about the copies](#tell-your-agents-about-the-copies)
 
 ## Before you start
 
-- Commit everything. helen refuses to replace a file that the last commit does not hold.
-- Find out where your skills are. Agents read `.agents/skills/`, and Claude Code reads
-  `.claude/skills`. When `.claude/skills` is a real folder, helen's links are not seen there,
-  and `check` fails. Move its skills into `.helen/skills/local/`, delete the folder, and let
-  `sync` make the link.
-- Compare your skills with [the list](../../book/src/skills.md). Only one with the same name
-  can be replaced by `add`. For one that does the same under another name, delete yours in the
-  same commit as you add helen's.
+- Commit all your changes. helen refuses to replace a file with uncommitted changes.
+- Check whether `.claude/skills` is a folder or a link. helen puts links to its skills
+  in `.agents/skills/`, and Claude Code finds them only if `.claude/skills` is a link to
+  that folder. If it is a folder, move its skills to `.helen/skills/local/` and delete
+  it. `sync` then creates the link.
+- Compare your skills with [helen's skills](../../book/src/skills.md). `add` replaces a
+  skill of yours only if the names are the same. If helen has your skill under a
+  different name, delete yours in the commit that adds helen's.
 
-## Start with an empty list
+## Set helen up without any skill
 
-Write `.helen/config.toml` with `skills = []`, and run `sync` from a helen checkout:
+Create `.helen/config.toml` with this line:
+
+```toml
+skills = []
+```
+
+Run `sync` from a helen checkout, and commit the files that it writes:
 
 ```sh
 python3 helen/scripts/helen.py sync --repo my-repo
 ```
 
-This brings in `helen.py` and the lock, and no skill. Commit it.
+The repository now has `helen.py` and a lock file, but no skill from helen.
 
 ## Add the check to CI
 
-Add `python3 .helen/helen.py check` to the command that runs what CI runs, or to the workflow
-itself. Do this before the first skill, so that no copy is ever unchecked. To see that it
-works, change a letter in `.helen/helen.py`, run the command, and expect `edited: helen.py`.
+Add `python3 .helen/helen.py check` to the command that runs all of your checks, or as a
+step in your CI workflow. If you do this before you add the first skill, every copy is
+checked from the start.
 
-## Move one skill
+To test the check, change a character in `.helen/helen.py` and run the command. It
+should print `edited: helen.py`. Undo the change with `git checkout -- .helen/helen.py`.
 
-Start with a skill that is used often and has no script, so that you notice soon when
-something is missing.
+## Replace one skill
 
-1. Run `python3 .helen/helen.py add <skill>`. It removes your copy, and prints how to read it
-   again.
-2. Compare the old skill with the shared one, line by line. For each line that the shared one
-   does not have, choose:
+Start with a skill that your agents use often, so that you find mistakes in the new
+setup soon.
 
-   | The line | Goes to |
-   | --- | --- |
-   | holds a value that a script reads, such as a branch | the skill's table in `config.toml` ([settings](../../book/src/skills.md#settings)) |
-   | is true only here | the extension ([how to write one](writing-an-extension.md)) |
-   | would help in any repository | helen ([how to change it](changing-a-shared-file.md)). Until it has landed, the extension |
-   | says what the shared skill says in other words | nowhere |
+1. Run `python3 .helen/helen.py add <skill>`. It removes your version, and prints the
+   command that shows it again.
+2. Compare your old version with the shared skill. For each line that only your version
+   has, use this table:
 
-3. Look for what names the old files, with the `git grep` that `add` printed: recipes, hooks,
-   CI and docs. A doc can also cite a step of the skill by its number, and the shared skill
-   can have other numbers. `step_refs.py` in helen lists those places:
+   | The line | What to do with it | | --- | --- | | has a value that a script reads,
+   such as the name of a branch | set it in the skill's table in `config.toml`; see the
+   [settings](../../book/src/skills.md#settings) | | is true only for this repository |
+   write it in the [extension](writing-an-extension.md) | | is true for every repository
+   | [add it to helen](changing-a-shared-file.md), and keep it in the extension until
+   then | | repeats the shared skill in different words | drop it |
+
+3. Search for references to the old files with the `git grep` command that `add`
+   printed. Update the recipes, hooks, CI steps and docs that it finds.
+4. Search for places that refer to a step of the skill by its number, because the steps
+   of the shared skill can have different numbers. A script in the helen checkout lists
+   them:
 
    ```sh
    python3 helen/.agents/skills/move-skill-to-helen/scripts/step_refs.py --repo my-repo <skill>
    ```
 
-4. Run your own checks, then use the skill once on a real task. Only that shows whether the
-   agent reads the extension and whether the settings are right.
+5. Run your repository's checks.
+6. Use the skill for a real task. Check that the agent follows the extension, and that
+   the script uses your settings.
 
-## Move the rest
+## Replace the other skills
 
-Do one skill for each commit. A reviewer then sees one old text beside one extension. Take the
-skills that send the agent to each other close together:
-[Skills that work together](../../book/src/skills.md#skills-that-work-together) lists them.
+Replace each skill in its own commit, so that a reviewer can compare the old text with
+the new extension. Some skills tell the agent to use another skill; replace those
+together. [Skills that work
+together](../../book/src/skills.md#skills-that-work-together) lists them.
 
-A skill that only this repository needs goes to `.helen/skills/local/<name>/`, or stays where
-it is in `.agents/skills/`. helen touches neither.
+Keep a skill that only your repository needs. You can leave it in `.agents/skills/` or
+move it to `.helen/skills/local/<name>/`. helen does not change skills in either place.
 
-When another repository has the same skill and helen does not have it, it can move to helen:
-[Adding a skill](../internals/adding-a-skill.md).
+If several of your repositories have the same skill and helen does not have it, consider
+moving it to helen; see [Adding a skill](../internals/adding-a-skill.md).
 
-## Then the other kinds
+## Add rules, templates, hooks and workflows
 
-Take one kind at a time: rules, templates, hooks, and workflows last. For each one:
+Do these in separate commits too. Leave the workflows for last, because they can need a
+secret or a setting on GitHub. For each file:
 
-1. Add its table to `config.toml`, with one name in the list.
-2. Run `compare`, and read all of it. A line that your file has and helen's does not is either
-   a behavior to keep, with a setting, or one that you decide to give up. Name what you gave
-   up in the commit message.
-3. Run `sync` with the key, and correct the docs that `compare` named.
-4. Try it: open a pull request for a template, run a harmless command for a hook, and start a
-   workflow by hand on GitHub.
+1. Add it to `config.toml`. [The config folder](../../book/src/config.md#configtoml)
+   shows which table it belongs in.
+2. Run `compare`, and read the whole output. If your version does something that helen's
+   does not, either find a setting that keeps it, or accept that you lose it and say so
+   in the commit message.
+3. Run `sync --seen` with the key from `compare`.
+4. Update the docs that `compare` listed, and do each step that `sync` printed as
+   `left to do`.
+5. Test it. For a template, open a pull request or an issue. For a hook, run a command
+   that it should stop. For a workflow, start a run on GitHub.
 
-A workflow can need a secret or a setting on GitHub. `sync` prints those under `left to do`,
-and helen changes none of them itself.
+## Tell your agents about the copies
 
-## Tell your agents
-
-Add a line to `AGENTS.md` or `CLAUDE.md`, because an agent that sees a mistake in a skill
-corrects the file in front of it:
+Agents often correct a mistake in the file that they are reading. Add this to your
+`AGENTS.md` or `CLAUDE.md`, so that they do not edit a copy:
 
 ```md
-The skills in `.helen/skills/remote/` are copies from helen, and `check` fails on an edit.
-What is true only here goes in `.helen/skills/extensions/<name>.md`.
+The skills in `.helen/skills/remote/` are copies from helen. Do not edit them, because
+`helen.py check` fails on an edit. Write what is true only for this repository in
+`.helen/skills/extensions/<name>.md`.
 ```
 
 See also: [the guides](00-INDEX.md)

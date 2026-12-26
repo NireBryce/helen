@@ -2,69 +2,70 @@
 
 _Last modified: 2026-12-26_
 
-You notice a mistake in a skill, a hook or a workflow that helen wrote into your repository.
-This page takes the correction to helen, tries it in your repository before it lands, and
-brings it back. An edit to the copy itself makes `check` fail, and the next `sync` refuses.
+This guide is for correcting a mistake in a skill, workflow, template, hook or rule that
+helen wrote into your repository. Do not edit the copy: `check` fails on an edit, and
+the next `sync` refuses to run. Make the change in helen, test it in your repository,
+and then update your copy.
 
 ## Contents
 
-- [Decide whether it belongs in helen](#decide-whether-it-belongs-in-helen)
-- [Change it and try it](#change-it-and-try-it)
-- [Land it and take it back](#land-it-and-take-it-back)
-- [When you edited the copy already](#when-you-edited-the-copy-already)
+- [Decide whether to change helen](#decide-whether-to-change-helen)
+- [Make the change and test it](#make-the-change-and-test-it)
+- [Merge it and update your copy](#merge-it-and-update-your-copy)
+- [If you already edited the copy](#if-you-already-edited-the-copy)
 
-## Decide whether it belongs in helen
+## Decide whether to change helen
 
-Ask whether the change is true and useful in a repository that has never seen yours.
+Change helen if the correction is right for every repository. If it is right only for
+yours:
 
-- **Yes**: change helen.
-- **No, and it is a skill**: write it in the [extension](writing-an-extension.md).
-- **No, and it is a workflow, template or hook**: look for a setting, with
-  `helen.py <kind> list` in a helen checkout. When there is none, add one to helen, with the
-  present behavior as its default.
+- For a skill, write it in the [extension](writing-an-extension.md).
+- For a workflow, a template or a hook, look for a setting. `helen.py <kind> list`
+  prints them in a helen checkout, where `<kind>` is `actions`, `templates` or `hooks`.
+  If there is no setting, add one to helen. Its default should keep the current
+  behavior.
 
-helen is public. Leave out the names of machines, accounts and networks.
+helen is public. Do not write the names of your machines, accounts or networks in it.
 
-## Change it and try it
+## Make the change and test it
 
-1. In a helen checkout, make a branch in a worktree, and change the file there. For a skill
-   that is `plugins/<plugin>/skills/<name>/`, and for the others `actions/workflows/`,
-   `templates/`, `hooks/` or `rules/`.
-2. Copy it into your repository from that checkout, without a commit:
+1. Create a worktree with a new branch in your helen checkout.
+2. Change the file there. Skills are in `plugins/<plugin>/skills/<name>/`. The other
+   files are in `actions/workflows/`, `templates/`, `hooks/` and `rules/`. Follow
+   helen's [`AGENTS.md`](../../AGENTS.md).
+3. Copy the changed file into your repository. You do not have to commit it in helen
+   first:
 
    ```sh
-   python3 .helen/helen.py sync --from <helen worktree>
-   python3 .helen/helen.py hooks sync --from <helen worktree>
+   python3 .helen/helen.py sync --from <helen worktree>          # for a skill
+   python3 .helen/helen.py hooks sync --from <helen worktree>    # for a hook
    ```
 
-   The first line is for skills, and the second for hooks. The other kinds have the same.
-3. Use it. `check` says `synced from uncommitted edits` until the change has landed, so that
-   you cannot commit this state unnoticed.
-4. Run helen's tests: [Developing helen](../internals/developing.md).
+4. Use the file in your repository. Until you sync from a commit, `check` fails with
+   `synced from uncommitted edits`.
+5. Run [helen's tests](../internals/developing.md#run-the-tests).
 
-Work in helen also has rules of its own, in [`AGENTS.md`](../../AGENTS.md).
+## Merge it and update your copy
 
-## Land it and take it back
+1. Open a pull request in helen, and wait until it is merged.
+2. Run the `sync` command from step 3 again, with `--update` instead of
+   `--from <helen worktree>`.
+3. Read `git diff`. The update can also contain other changes that were made in helen
+   since your last one.
+4. Commit the result.
 
-Open the pull request in helen. After the merge, run the same `sync` in your repository with
-`--update` in place of `--from`. Read `git diff`: `--update` also brings every other change to
-that kind of file since your last one.
+Do not commit your repository's copy before the pull request is merged. After
+`sync --from` a checkout without uncommitted changes, the lock file names the commit in
+your helen branch, and `check` passes. If that commit is never pushed, or the merge
+rewrites it, `sync` fails for everybody else with `reference is not a tree`.
+`sync --update` repairs the lock file.
 
-Do not commit your repository between the commit in helen and its merge. `sync --from` a
-checkout without edits records its commit, and `check` passes. When that commit never reaches
-helen, for example because the pull request was rebased, nobody else can sync from the lock.
-`sync --update` repairs it.
+## If you already edited the copy
 
-## When you edited the copy already
+1. Read your edit with `git diff`.
+2. Move it to helen, the extension or a setting, as described
+   [above](#decide-whether-to-change-helen).
+3. Run `sync --force`, which replaces the edited copy with helen's version.
 
-`check` names the file, and git has the difference:
-
-```sh
-git diff -- .helen/skills/remote/
-```
-
-Move the change to the right place, by the first section. Then run `sync --force`, which
-writes the shared version again.
-
-See also: [the messages of helen](../../book/src/troubleshooting.md) · [the
+See also: [helen's messages](../../book/src/troubleshooting.md) · [the
 guides](00-INDEX.md)

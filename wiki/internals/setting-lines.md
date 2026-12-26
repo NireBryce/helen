@@ -2,58 +2,64 @@
 
 _Last modified: 2026-12-26_
 
-The files in `actions/workflows/`, `templates/`, `hooks/` and `rules/` have lines that start
-with `#: `. They tell `helen.py` how to fill the file in, and are not written. This page
-explains each one. A file that a repository lists in a `.toml` file of its own can use them
-too.
+Helen's workflows, templates, hooks and rules contain lines that start with `#: `.
+`helen.py` reads them when it copies the file, and leaves them out of the copy. They
+declare the settings of the file, its path, and when a hook runs. You can also use them
+in files that you list in a [TOML file of your
+own](../../book/src/config.md#source--pathtofiletoml).
 
 ## Contents
 
 - [The lines](#the-lines)
-- [Where a value goes](#where-a-value-goes)
-- [What a value may be](#what-a-value-may-be)
-- [An example](#an-example)
+- [Placeholders](#placeholders)
+- [Allowed values](#allowed-values)
+- [Example](#example)
 
 ## The lines
 
 | Line | Meaning |
 | --- | --- |
-| `#: about: <text>` | what the file is for. `list` prints it |
-| `#: path: <path>` | where the file goes, from the top of the repository. A template needs it. The others have a usual place |
-| `#: on: <event> [<tools>] [<seconds>]` | for a hook: the event of Claude Code, the tools it is for, and its time limit. A file can have several |
-| `#: <name> = <default>` | a setting, as TOML. An empty default, `""` or `[]`, means that the repository has to set it |
-| `#: text <name> = <default>` | a setting for free text. It may stay empty |
-| `#: if <name>` up to `#: end` | the lines between are written only when the setting is not empty and not `false`. These do not nest |
-| `#: needs: <text>` | something that a person has to do. `sync` prints it as `left to do`. Inside `#: if` it counts only with that setting |
+| `#: about: <text>` | a description of the file, which `list` prints |
+| `#: path: <path>` | the path of the copy, from the top of the repository. A template needs this line. Other files have a default path |
+| `#: on: <event> [<tools>] [<seconds>]` | when Claude Code runs this hook: the event, the tools, and the time limit. A file can have several of these lines |
+| `#: <name> = <default>` | a setting and its default, written as TOML. If the default is `""` or `[]`, the repository has to set a value |
+| `#: text <name> = <default>` | a setting that accepts any text. It can stay empty |
+| `#: if <name>` … `#: end` | the lines in between are copied only if the setting `<name>` is not empty and not `false`. You cannot put one `#: if` inside another |
+| `#: needs: <text>` | something that a person has to do. `sync` prints it as `left to do`. Between `#: if` and `#: end`, it is printed only if the setting is on |
 
-Each line starts at the left edge, also inside YAML that is indented.
+Start each line in the first column, also where the YAML around it is indented.
 
-## Where a value goes
+## Placeholders
 
-`@name@` stands for the value of a setting:
+Write `@name@` where the value of the setting `name` should go.
 
-- As the whole value of a YAML key, without quotes, it is written as JSON:
-  `description: @description@` becomes `description: "It is broken."`.
-- Inside a line, a text is put there as it is. A list or `true` is written as JSON.
-- A `text` setting with several lines gets the indentation of its line.
-- `@name@` with a name that is no setting stays as it is.
+- If the placeholder is the whole value of a YAML key and has no quotes, helen writes
+  the value as JSON. `description: @description@` becomes
+  `description: "It is broken."`.
+- Anywhere else, helen inserts text as it is, and writes a list, `true` or `false` as
+  JSON.
+- If the value of a `text` setting has several lines, helen indents each one like the
+  line with the placeholder.
+- If there is no setting with that name, helen leaves `@name@` in the file.
 
-In a hook of several files, a setting belongs to the file that has its line. The repository
-writes all of them in one table.
+All the scripts of a hook take their settings from the same table in `config.toml`.
+Declare each setting in the script that uses it.
 
-`uses: owner/name@helen` in a workflow is not a setting. It gets the commit and the version from
-the pins.
+`uses: owner/name@helen` in a workflow is not a placeholder. helen replaces `@helen`
+with the commit from `actions/pins.toml`.
 
-## What a value may be
+## Allowed values
 
-A plain setting takes letters, digits, spaces and the signs `. : / , * _ + -`, because it can
-end up in YAML and in a shell. A `text` setting takes everything that can be printed, except
-`${{` and `-->`. In a list, no item is empty. A value of another type than the default is
-refused.
+- An ordinary setting accepts letters, digits, spaces and `. : / , * _ + -`, because its
+  value can end up in a shell command.
+- A `text` setting accepts all printable characters, but not the sequences `${{` and
+  `-->`.
+- An item of a list cannot be empty.
+- The value has to have the same type as the default.
 
-## An example
+## Example
 
-A workflow in helen:
+This is a workflow in helen:
 
 ```yaml
 #: about: runs the slow tests at night
@@ -76,9 +82,12 @@ jobs:
           ref: '@branch@'
 ```
 
-With `branch = "main"` in `[actions.nightly]`, the repository gets the lines from `name:` on,
-with the two values in place. `loud` is `false`, so nothing is said about a channel. Without
-`branch`, `sync` stops, and says that the table has to set it.
+- If a repository sets `branch = "main"` in `[actions.nightly]`, helen writes the file
+  from the line `name:` on, with `0 3 * * *` and `main` in place of the placeholders.
+- The setting `loud` is `false` by default, so `sync` does not print the `#: needs:`
+  line.
+- If the repository does not set `branch`, `sync` stops with
+  ``[actions.nightly] has to set `branch` ``.
 
-See also: [adding one](adding-a-shared-file.md) · [how `helen.py`
-works](how-helen-py-works.md#filling-a-file-in)
+See also: [adding a file](adding-a-shared-file.md) · [how `helen.py`
+works](how-helen-py-works.md#filling-in-the-settings)

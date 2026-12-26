@@ -2,81 +2,90 @@
 
 _Last modified: 2026-12-26_
 
-This page says how to run what CI runs, and how a change gets from a branch into other
-repositories.
+This page explains how to run helen's tests, what CI runs, and how to get a change
+merged.
 
 ## Contents
 
 - [What you need](#what-you-need)
 - [Run the tests](#run-the-tests)
-- [What the tests are](#what-the-tests-are)
+- [What the tests cover](#what-the-tests-cover)
 - [What CI runs](#what-ci-runs)
-- [Land a change](#land-a-change)
-- [Try it in a repository](#try-it-in-a-repository)
+- [Get a change merged](#get-a-change-merged)
+- [Test a change in another repository](#test-a-change-in-another-repository)
 
 ## What you need
 
-Python 3.11 or newer, git, bash and `jq`. There is nothing to install or build. The tests of the
-hooks skip themselves without `jq`, so read whether any were skipped.
+Install Python 3.11 or newer, git, bash and `jq`. helen has no other dependencies and no
+build step. Without `jq`, the tests of the hooks are skipped, and the result still says
+`OK`.
 
 ## Run the tests
+
+CI runs the tests with this command, which takes several minutes:
 
 ```sh
 python3 -m unittest discover -t . -s tests
 ```
 
-That runs one file after the other, and takes minutes. Each file is independent of the others,
-so this is faster on a computer with several cores:
+To run the test files in parallel, use this command:
 
 ```sh
 ls tests/test_*.py | xargs -n 1 -P "$(nproc)" python3 -m unittest
 ```
 
-`xargs` exits with a status other than 0 when any file failed. For one file, run `python3 -m
-unittest tests.test_helen`.
+Its exit status is not 0 if a test in any file failed. To run a single file, name it:
+`python3 -m unittest tests.test_helen`.
 
-## What the tests are
+## What the tests cover
 
-Each file says at its top what it covers. They come in three kinds:
+The text at the top of each test file says what the file covers. There are three groups:
 
-- **Of a script**, such as `tests/test_ship.py`. They run it on a repository that is made for
-  the test, with a stand-in for `gh` or `claude` on `PATH`. No test reaches GitHub or a model.
-- **Of `helen.py`**: `tests/test_helen.py`, `tests/test_actions.py`, `tests/test_templates.py`
-  and `tests/test_hooks.py`. They make a small helen and a repository that uses it.
-- **Of this repository**: `tests/test_skills.py` for the form of each skill,
-  `tests/test_copies.py` for functions that several scripts have a copy of, and
-  `tests/test_docs.py` and `tests/test_book.py` for the [docs](../meta/00-INDEX.md).
+- **Tests of a skill's script**, such as `tests/test_ship.py`. They create a temporary
+  repository and replace `gh` and `claude` with fake programs, so they never contact
+  GitHub or run a model.
+- **Tests of `helen.py`**, in `tests/test_helen.py`, `tests/test_actions.py`,
+  `tests/test_templates.py` and `tests/test_hooks.py`. They create a small copy of helen
+  and a repository that uses it.
+- **Tests of helen's own files.** `tests/test_skills.py` checks the format of each
+  skill, `tests/test_copies.py` checks functions that are copied between scripts, and
+  `tests/test_docs.py` and `tests/test_book.py` check the [docs](../meta/00-INDEX.md).
 
-`tests/__init__.py` clears the variables that git sets for a hook. Without that, a test that
-runs from a git hook would act on the repository of the hook.
+`tests/__init__.py` removes the environment variables that git sets when it runs a hook.
+If you run the tests from a git hook, these variables would otherwise make the tests
+change your real repository.
 
 ## What CI runs
 
-`.github/workflows/check.yml` runs on each pull request, and on each push to `main`. It runs the
-tests on the oldest and the newest supported Python, and factcheck on the docs.
+`.github/workflows/check.yml` runs for each pull request and each push to `main`. It
+runs the tests with two versions of Python, and factcheck on the docs.
 
-`.github/workflows/update-pins.yml` runs each day. It opens the pull requests that change
-`actions/pins.toml`, by what `scripts/update_pins.py` finds. The description at the top of each of
-the two says what waits for a person.
+`.github/workflows/update-pins.yml` runs each day. It opens pull requests that change
+`actions/pins.toml`, using `scripts/update_pins.py`. The comment at the top of the
+workflow says which of them need a person's approval.
 
-No test runs `actionlint` on the workflows that helen writes. Run it by hand after a change to
-one ([steps](adding-a-shared-file.md#check-it)).
+CI does not check the workflows that helen writes into other repositories. After you
+change one, [check it with `actionlint`](adding-a-shared-file.md#check-it).
 
-## Land a change
+## Get a change merged
 
-1. Work on a branch in its own worktree, with skill `use-a-worktree`.
-2. Write the case that shows the mistake or the new behavior first, and see it fail.
-3. Correct the docs in the same change, with skill `docs-sync`.
-4. Open a pull request to `main`, with skill `ship`. A person confirms the merge.
+1. Create a worktree with a new branch. The skill `use-a-worktree` has the steps.
+2. Write a test that fails without your change.
+3. Make the change.
+4. Correct the docs in the same pull request. The skill `docs-sync` explains how to find
+   the pages.
+5. Open a pull request to `main`. The skill `ship` has the steps. A person approves the
+   merge.
 
-helen has no releases and no changelog. A repository takes a commit of `main` when it runs
-`sync --update`. So each commit on `main` has to work, and a change that needs something from
-those repositories says so in its message.
+helen has no releases. Other repositories copy from whatever commit is the newest on
+`main` when they update, so every commit on `main` has to work. If a change requires
+other repositories to do something, say so in the commit message.
 
-## Try it in a repository
+## Test a change in another repository
 
-`sync --from <this checkout>` copies uncommitted edits into a repository:
-[Changing a shared file](../guides/changing-a-shared-file.md#change-it-and-try-it). For a new
-kind of behavior, do it on a clone that you can throw away.
+Run `helen.py sync --from <your helen checkout>` in the other repository. It copies your
+uncommitted changes; [Changing a shared
+file](../guides/changing-a-shared-file.md#make-the-change-and-test-it) has the steps.
+Use a clone that you can delete if the change could damage files.
 
-See also: [`AGENTS.md`](../../AGENTS.md) · [inside helen](00-INDEX.md)
+See also: [`AGENTS.md`](../../AGENTS.md) · [changing helen](00-INDEX.md)

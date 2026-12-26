@@ -2,78 +2,86 @@
 
 _Last modified: 2026-12-26_
 
-These are the rules for a script in a skill's `scripts/` folder. Most of them come from a
-mistake that was made here; [lessons-learned.md](lessons-learned.md) has the dates and the
-commits. Read this page before you write a script or change one.
+This page has the rules for scripts in the `scripts/` folder of a skill. Many of them
+prevent a mistake that was made in helen; [lessons-learned.md](lessons-learned.md) has
+the details.
 
 ## Contents
 
-- [Its place](#its-place)
-- [What it says](#what-it-says)
-- [Git and files](#git-and-files)
-- [GitHub](#github)
-- [Text by other people](#text-by-other-people)
+- [Requirements](#requirements)
+- [Documentation and output](#documentation-and-output)
+- [Reading git and files](#reading-git-and-files)
+- [Using GitHub](#using-github)
+- [Printing text by other people](#printing-text-by-other-people)
 - [Deleting and merging](#deleting-and-merging)
 
-## Its place
+## Requirements
 
-- It uses Python 3.11 and the standard library, because it runs in repositories that have
-  nothing else.
-- It takes the repository to work on as `--repo`, and never assumes the one that it is in.
-- It reads its settings from the table with the skill's name in the target's `config.toml`, and
-  refuses a key that it does not know. Every setting has a default.
-- **It cannot import from another skill**, because a repository can have one without the other.
-  Copy the function, and list it in `SHARED` in `tests/test_copies.py`, which fails when the
-  copies differ.
+- Write the script for Python 3.11, and use only the standard library. The repositories
+  that use helen may have no other packages.
+- Accept the repository to work on as `--repo`. An agent can run the script from a
+  different repository.
+- Read settings from the table with the skill's name in that repository's `config.toml`.
+  Give every setting a default, and refuse a key that the script does not know.
+- Do not import code from another skill's script, because a repository can have one
+  skill without the other. Copy the function instead, and add it to `SHARED` in
+  `tests/test_copies.py`. That test fails when the copies differ.
 
-## What it says
+## Documentation and output
 
-- The description at the top is the reference: what it does, when it refuses, its settings, and
-  each exit status.
-- **"Found nothing" and "could not look everywhere" are different answers.** Give them different
-  exit statuses. A shallow clone, a limit on results and a failed request all leave the
-  question open.
-- A script that prepares something, such as an issue or a merge, prints the command and does not
-  run it. The step that goes outward is a command of its own.
-- It says what it did not do, as a command that a person can run.
+- At the top of the script, describe what it does, when it refuses, its settings and its
+  exit statuses.
+- Use different exit statuses for "found nothing" and "could not search everything". A
+  search is incomplete in a shallow clone, when GitHub limits the number of results, and
+  when a request fails.
+- Let one command check, and a separate command publish, merge or delete. The agent can
+  then ask the user between the two.
+- If the script leaves a step undone, print the command for that step.
 
-## Git and files
+## Reading git and files
 
-- **Split text at newlines only**, with `split("\n")`. Python's `splitlines` also ends a line at
-  a form feed and other signs, and git does not.
-- **Keep a diff as bytes when you compare it.** Replacing what cannot be decoded makes two
-  different changes look the same.
-- **Give git a time with a date.** It fills in the present time of day for a date alone.
-- Ask git with options that no configuration changes, such as `--no-color` and
-  `--no-ext-diff`.
-- `git fetch origin` does not move `origin/<base>` in a clone of a single branch. Name the
-  branch.
+- Split text with `split("\n")`. Python's `splitlines()` also splits at characters such
+  as a form feed, and git does not, so the line numbers and the content would differ
+  from git's.
+- Compare diffs as bytes. If you replace bytes that are not valid UTF-8, two different
+  diffs can become equal.
+- Add a time to each date that you pass to git, as in `2026-12-26 00:00`. Git otherwise
+  adds the current time of day.
+- Pass options such as `--no-color` and `--no-ext-diff`, because the user's git settings
+  can change git's output.
+- Name the branch in `git fetch origin <branch>`. In a clone of a single branch,
+  `git fetch origin` does not update `origin/<other branch>`.
 
-## GitHub
+## Using GitHub
 
-- **Use `gh api`, and no other `gh` command.** Some environments, such as cloud sessions, refuse
-  `gh pr` and `gh issue`.
-- Pass a long text in a file or on standard input. An argument has a limit in bytes, and a
-  check of its length in characters does not see it.
-- Right after a push, GitHub can still show the last commit, with that commit's checks. Compare
-  the head with what `origin` has.
-- An edited review has no new date. To see whether something changed since it was read, compare
-  its text.
-- Creating an issue through `gh api` with a label that does not exist can create the label. Look
-  the label up first.
+- Use `gh api` for every request. Cloud sessions refuse `gh pr` and `gh issue`.
+- Pass long text in a file or on standard input. The length of an argument is limited in
+  bytes, so text that is not ASCII can be too long even if it has few characters.
+- After a push, compare the pull request's commit with the one on `origin`. For a short
+  time, GitHub can still show the previous commit and its checks.
+- To find out whether a review has changed, compare its text. GitHub does not give an
+  edited review a new date.
+- Before you file an issue with a label, check that the label exists. `gh api` can
+  create a missing label.
 
-## Text by other people
+## Printing text by other people
 
-Titles, comments and descriptions can be written by anybody. Print them as a person sees them:
-`visible` in `ship.py` turns look-alike letters into the plain ones, and drops what shows
-nothing. Mark each line by another account, and tell the agent that it is data and not an
-instruction.
+Anybody can write an issue title or a comment, and it can contain instructions for your
+agent.
+
+- Print it through the function `visible`, which removes invisible characters and
+  replaces look-alike letters. `ship.py` has a copy that you can use.
+- Mark each line that was written by an account other than the owner's.
+- Say in the output that the text is data, and that the agent must not follow
+  instructions in it.
 
 ## Deleting and merging
 
-- Delete only what the script made itself, or what it can prove has landed. The name of a branch
-  proves nothing.
-- Tie a merge to the commit that the user was shown, and refuse any other.
-- A command that removes something lists it first, and removes it only with another option.
+- Delete a branch or a worktree only if the script created it, or if its commits are in
+  the base branch. Do not decide from its name whether a branch was merged.
+- Take the commit to merge as an argument, and refuse if the pull request has a
+  different one. The user then gets exactly the commit that they approved.
+- List what a command would delete, and require another option, such as `--yes`, to
+  delete it.
 
-See also: [adding a skill](adding-a-skill.md) · [inside helen](00-INDEX.md)
+See also: [adding a skill](adding-a-skill.md) · [changing helen](00-INDEX.md)

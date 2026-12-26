@@ -1,10 +1,9 @@
-# Inside helen
+# Changing helen
 
 _Last modified: 2026-12-26_
 
-These pages are for somebody who changes helen. [`AGENTS.md`](../../AGENTS.md) has the rules
-that every change follows. The pages here say where things are, and give the steps for the
-changes that come up most.
+These pages are for people and agents who change helen. Read
+[`AGENTS.md`](../../AGENTS.md) first: it has the rules that apply to every change.
 
 ## Contents
 
@@ -12,17 +11,21 @@ changes that come up most.
 
 ## Pages
 
-- [developing.md](developing.md) has the commands, what CI runs, and how a change lands.
-- [adding-a-skill.md](adding-a-skill.md) lists the places that a new or moved skill touches.
-- [writing-a-script.md](writing-a-script.md) has the rules for a skill's script, each from a
-  mistake that was made here.
-- [adding-a-shared-file.md](adding-a-shared-file.md) is the same for a workflow, a template, a
-  hook or a rule.
-- [setting-lines.md](setting-lines.md) explains the `#:` lines in those files.
-- [how-helen-py-works.md](how-helen-py-works.md) follows each command through
-  `scripts/helen.py`.
-- [design-notes.md](design-notes.md) says why helen works as it does.
-- [lessons-learned.md](lessons-learned.md) lists mistakes, and the rule that each one led to.
-- [known-limits.md](known-limits.md) lists what helen does not do, and what to do instead.
+- [developing.md](developing.md) explains how to run the tests and how to get a change
+  merged.
+- [adding-a-skill.md](adding-a-skill.md) lists the files to create or change for a new
+  skill.
+- [writing-a-script.md](writing-a-script.md) has the rules for the scripts of skills.
+- [adding-a-shared-file.md](adding-a-shared-file.md) gives the steps for adding a
+  workflow, a template, a hook or a rule.
+- [setting-lines.md](setting-lines.md) explains the lines that start with `#:` in those
+  files.
+- [how-helen-py-works.md](how-helen-py-works.md) says which functions of
+  `scripts/helen.py` do what.
+- [design-notes.md](design-notes.md) gives the reasons for design decisions.
+- [lessons-learned.md](lessons-learned.md) lists past mistakes and the rules that
+  prevent them.
+- [known-limits.md](known-limits.md) lists known problems in helen, with a workaround
+  for each.
 
 See also: [the wiki's index](../00-INDEX.md)

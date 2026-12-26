@@ -2,47 +2,51 @@
 
 ## What it needs
 
-- Python 3.11 or newer, and git. The scripts use only Python's standard library.
-- The GitHub CLI, `gh`, for the scripts of `handoff`, `investigate-bug`, `propose-issue`,
-  `ship` and `use-a-worktree`. It has to be signed in to an account that can read the
-  repository.
-- `jq`, for the hooks.
-- `claude`, only for the model passes of `wiki-concepts`, and only when the user chooses
-  that. They never run in CI.
+- **Python 3.11 or newer, and git**, for every script. The scripts use no Python
+  packages.
+- **`gh`**, the GitHub CLI, for the scripts of the skills `handoff`, `investigate-bug`,
+  `propose-issue`, `ship` and `use-a-worktree`. Sign it in to an account that can read
+  the repository.
+- **`jq`**, for the hooks.
+- **`claude`**, for one optional part of the skill `wiki-concepts`, in which a small
+  model checks definitions. The skill asks before it uses the model, and never uses it
+  in CI.
 
 ## Three ways to use the skills
 
-| Way | Use it when | Your repository gets |
+| Way | When to use it | What it adds to your repository |
 | --- | --- | --- |
-| [Copy the skills in](#copy-the-skills-into-a-repository) | the agent starts in the repository, as in a cloud session or an editor | the copies, and a check |
-| [Start the agent in helen](#start-the-agent-in-helen) | you want every skill for some work, and no new files | nothing |
+| [Copy the skills in](#copy-the-skills-into-a-repository) | agents start in the repository, for example in a cloud session or an editor | the copies, and a check that they are unchanged |
+| [Start the agent in helen](#start-the-agent-in-helen) | you want every skill for a while, without adding files | nothing |
 | [Install the plugin](#install-the-claude-code-plugin) | you use Claude Code, and want the skills in every repository on your computer | nothing |
 
-Extensions and settings work in all three. Only the first one also gives you workflows,
-templates, hooks and rules.
+You can write extensions and settings with all three. To get workflows, templates, hooks
+and rules, you have to use the first way.
 
 ### Copy the skills into a repository
 
-Write `.helen/config.toml` in the repository, with the skills that you want:
+List the skills that you want in `.helen/config.toml` in your repository:
 
 ```toml
 skills = ["use-a-worktree"]
 ```
 
-Run `sync` from a helen checkout, and commit what it writes:
+Run `sync` from a helen checkout, and commit the files that it writes:
 
 ```sh
 git clone https://github.com/NireBryce/helen
 python3 helen/scripts/helen.py sync --repo my-repo
 ```
 
-After that, use the copy of the tool in the repository, `python3 .helen/helen.py`. [A
-walk-through](walkthrough.md) shows each step with its output. In a repository that has
-skills already, read [Adopting helen](../../wiki/guides/adopting-helen.md) first.
+`sync` puts a copy of `helen.py` in the repository. For later commands, run that copy:
+`python3 .helen/helen.py`.
+
+[A walk-through](walkthrough.md) shows these steps with their output. If your repository already
+has skills, read [Adopting helen](../../wiki/guides/adopting-helen.md) first.
 
 ### Start the agent in helen
 
-Clone helen, start the agent there, and name the repository to work on:
+Clone helen, start the agent there, and give it access to your repository:
 
 ```sh
 git clone https://github.com/NireBryce/helen
@@ -50,8 +54,8 @@ cd helen
 claude --add-dir ../my-repo
 ```
 
-Every shared skill is available. Each one reads the extension from the repository that it
-changes.
+The agent then has every shared skill. Each skill reads the extension in the repository
+that the agent changes.
 
 ### Install the Claude Code plugin
 
@@ -60,48 +64,55 @@ changes.
 /plugin install agent-workflow@helen
 ```
 
-The skills then have a prefix, such as `agent-workflow:use-a-worktree`. Install only the
-plugins that you use. [The skills](skills.md) says which skill is in which.
+Claude Code puts the name of the plugin before the name of the skill, as in
+`agent-workflow:use-a-worktree`. helen has several plugins; [The skills](skills.md)
+shows which skills each one contains.
 
-### In a repository with none of these
+### Use one skill without setting anything up
 
-An agent can clone helen into a scratch directory, run `python3 scripts/helen.py list`
-there, and read the `SKILL.md` that it needs at the path that `list` prints.
+An agent can clone helen into a scratch directory and run
+`python3 scripts/helen.py list` there. The output has the path of each `SKILL.md`, and
+the agent can read the one that it needs.
 
 ## Check the copies in CI
 
-`check` uses no network and only reads, so it can be a step of any job that has the
-repository and Python 3.11:
+Add this step to a job that checks out the repository and has Python 3.11 or newer:
 
 ```yaml
 - run: python3 .helen/helen.py check
 ```
 
-Without it, an edit to a copy stays unnoticed until the next `sync` refuses to write over
-it. If the repository has one command that runs what CI runs, put `check` in there.
+The step fails when somebody edited a file that helen wrote. It needs no network and
+changes no files. If your repository has a command that runs all of its checks, add
+`helen.py check` to that command.
 
 ## Take newer versions
 
-Each kind of file moves on its own:
+Skills, workflows, templates, hooks and rules are updated separately. Run the commands
+for the ones that you use, and start with the skills, because the first command also
+updates `helen.py`:
 
 ```sh
 python3 .helen/helen.py sync --update            # the skills, and helen.py
-python3 .helen/helen.py actions sync --update    # the workflows, and the pinned versions
+python3 .helen/helen.py actions sync --update    # the workflows, and the versions of actions
 python3 .helen/helen.py templates sync --update
 python3 .helen/helen.py hooks sync --update
 python3 .helen/helen.py rules sync --update
 ```
 
-Run the first one first, because it also brings the newest `helen.py`. Then read `git diff`
-before you commit. helen makes no releases: `--update` takes the newest commit of `main`,
-and what you commit is the version that you use.
+`--update` takes the newest commit of helen's branch `main`. helen has no releases. Read
+`git diff` before you commit, to see what changed.
 
 ## Stop using helen
 
-1. Empty each list in `config.toml`, such as `scripts = []`, and run that kind's `sync`. It
-   removes the files, and the entries in the settings of Claude Code.
-2. Set `skills = []` and run `sync`, which removes the copies and the links to them.
-3. Delete `.helen/`, and the link `.claude/skills` if nothing else uses it. Move what is in
-   `skills/local/` to `.agents/skills/` first.
+1. Set `workflows`, `files`, `scripts` and `topics` in `config.toml` to `[]`.
+2. Run `sync` for workflows, templates, hooks and rules. It deletes the files, and
+   removes the entries of the hooks from the settings of Claude Code.
+3. Set `skills = []`, and run `helen.py sync`. It deletes the copies of the skills and
+   the links to them.
+4. Move the skills in `.helen/skills/local/` to `.agents/skills/`, and replace the links
+   there.
+5. Delete `.helen/`. Delete the link `.claude/skills` if you have no other skills.
 
-`actions sync` leaves the versions that it set in your own workflows.
+helen does not undo the versions of actions that `actions sync` set in your own
+workflows.

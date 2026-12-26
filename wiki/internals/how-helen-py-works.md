@@ -2,108 +2,121 @@
 
 _Last modified: 2026-12-26_
 
-`scripts/helen.py` is one file on purpose: `sync` copies it into each repository, so that the
-repository can check itself. This page says which part of it does what. The description at the
-top of the file has the exact behavior of each command.
+This page says which functions of `scripts/helen.py` do what, so that you can find the
+code to change. The text at the top of the file describes the behavior of each command.
+The script is a single file because `sync` copies it into other repositories.
 
 ## Contents
 
-- [The two halves](#the-two-halves)
+- [Commands](#commands)
 - [Reading a repository](#reading-a-repository)
-- [The skills](#the-skills)
-- [The other kinds](#the-other-kinds)
-- [Filling a file in](#filling-a-file-in)
+- [Copying skills](#copying-skills)
+- [Copying workflows, templates, hooks and rules](#copying-workflows-templates-hooks-and-rules)
+- [Filling in the settings](#filling-in-the-settings)
+- [Comparing](#comparing)
+- [The settings of Claude Code](#the-settings-of-claude-code)
+- [Checking](#checking)
+- [Copying workflows, templates, hooks and
+  rules](#copying-workflows-templates-hooks-and-rules)
+- [Filling in the settings](#filling-in-the-settings)
 - [Comparing](#comparing)
 - [The settings of Claude Code](#the-settings-of-claude-code)
 - [Checking](#checking)
 
-## The two halves
+## Commands
 
-`main` in `scripts/helen.py` builds the command line, and drops the variables that a git hook
-exports, which would lead every call of git to another repository.
+`main` reads the command line. It also removes the environment variables that git sets
+for a hook, because they would make each `git` command act on the wrong repository.
 
-`list`, `add`, `sync` and `check` are for skills. `actions`, `templates`, `hooks` and `rules` are
-four entries of the table `KINDS`, and share all their code. A `Kind` has the name of its table,
-the key of its list, its folder in helen, the usual place of its files, and a function that finds
-such files in another repository. To add a fifth kind, start there.
+`list`, `add`, `sync` and `check` handle the skills. `actions`, `templates`, `hooks` and
+`rules` share one set of functions. The table `KINDS` has a `Kind` object for each of
+the four, with its table name, its folder in helen, the path of its copies, and a
+function that finds such files in another repository. To support a new type of file, add
+a `Kind`.
 
 ## Reading a repository
 
-`Target` is the repository to work on. It finds the config folder, reads `config.toml` and
-`lock.json`, and knows what `sync` owns: `written_files` lists those files with their hashes, and
-`edited` compares them with the lock. `links` says which links there have to be, and `unseen`
-which skills Claude Code would not find.
+A `Target` object represents the repository that helen works on. It reads `config.toml`
+and `lock.json`.
 
-`Managed` is the same for one kind: its table, and its own lock file.
+- `written_files` returns the files that `sync` wrote, with their hashes.
+- `edited` compares those hashes with the lock file.
+- `links` returns the links that should exist in `.agents/skills/`.
+- `unseen` returns a message if Claude Code would not find some of the skills.
 
-## The skills
+A `Managed` object represents one of the four tables for workflows, templates, hooks and
+rules, and its lock file.
 
-`cmd_sync` calls `sync`, in this order:
+## Copying skills
 
-1. Refuse when a skill is both shared and local, or a copy was edited.
-2. Refuse when the path of a link is taken (`check_links_free`).
-3. Get helen: `fetch` clones it at the commit of the lock or, with `--update`, at the newest one.
-   `local_source` takes a checkout for `--from`, and has no commit for one with edits.
-4. Refuse when a skill does not exist there, or holds a link.
-5. Delete `skills/remote/` and copy every listed skill anew, with `helen.py`.
-6. Write the lock, and the links (`write_links`).
+`cmd_sync` calls `sync`, which does the following:
 
-`cmd_add` does the same with one more name. `with_skill` puts it into the text of `config.toml`
-and then compares what the old and the new text mean, because it does not know all of TOML.
-Nothing is written or removed until `sync` can refuse no more, which is when it calls `prepare`.
+1. It refuses if a skill is both shared and local, or if somebody edited a copy.
+2. `check_links_free` refuses if something else is at the path of a link.
+3. `fetch` clones helen at the commit in the lock file, or at the newest commit for
+   `--update`. For `--from`, `local_source` uses the checkout that the user named.
+4. It refuses if helen does not have a listed skill, or if a skill contains a symlink.
+5. It deletes `skills/remote/`, and copies the skills and `helen.py`.
+6. It writes the lock file, and `write_links` updates the links.
 
-## The other kinds
+`cmd_add` adds a name to `config.toml` and then calls `sync`. `with_skill` edits the
+text of the file with a regular expression, so it parses the text before and after the
+edit to make sure that only the list changed. `cmd_add` passes its own changes to `sync`
+as the function `prepare`. `sync` calls that function after step 4, when it can no
+longer refuse.
 
-`cmd_compare` and `cmd_write` both start with a `Plan`: what `sync` would write, and what would
-change in the repository. So the two cannot come to different answers.
+## Copying workflows, templates, hooks and rules
 
-`load_setup` gets the source as a `Setup`, which has the text of each file, its place, and the
-versions of actions:
+`cmd_compare` and `cmd_write` both create a `Plan` object, so that `compare` and `sync`
+always agree. The `Plan` contains the new text of each file, and the changes to files
+that helen did not write.
+
+`load_setup` reads the source and returns a `Setup` object, with the text and the path
+of each file. It calls a different function for each form of `source`:
 
 | `source` | Function |
 | --- | --- |
 | `"helen"` | `helen_setup` |
-| `"owner/name"` | `repository_setup`. It checks the owner first |
-| a `.toml` file | `written_setup` |
+| `"owner/name"` | `repository_setup` |
+| `"path/to/file.toml"` | `written_setup` |
 
-`cmd_write` refuses in this order: an edited file, a change without its key, and a file that git
-could not give back. After that it writes, sets the versions of actions in the repository's own
-workflows (`pin_own_workflows`), and records everything in the lock.
+`cmd_write` refuses if somebody edited a copy, if `--seen` has the wrong key, or if git
+could not restore a file that would be replaced. It then writes the files and the lock
+file. For workflows, `pin_own_workflows` also sets the versions of the actions in the
+repository's own workflows.
 
-## Filling a file in
+## Filling in the settings
 
-`split_template` reads the [setting lines](setting-lines.md). `chosen_settings` checks what the
-repository set, and `render` fills it in. `pinned` puts the versions of actions in, and
-`with_note` adds the comment that says where the file comes from. A script keeps its first line,
-and a rule its frontmatter.
+`split_template` separates the [setting lines](setting-lines.md) from the rest of a
+file. `chosen_settings` checks the values from `config.toml`, and `render` puts them in
+place of the placeholders. `pinned` sets the version of each action. `with_note` adds a
+comment that names the source of the file.
 
 ## Comparing
 
-`Plan.replaced` holds the files that are there and that `sync` did not write. For each one,
-`show_comparison` prints the difference:
+`Plan.replaced` lists the files that exist and that helen did not write.
+`show_comparison` prints the differences for each of them:
 
-- For a workflow, `behaviors` lists what each version does. It works on `leaves`, a small reader
-  for the YAML that workflows use, because Python has none.
-- For a template, `outline` lists the sections or fields.
-- For everything but a workflow, the whole difference follows.
+- For a workflow, `behaviors` returns one line for each trigger, permission, secret,
+  job, action and command. It uses `leaves`, a small parser for common YAML, because
+  Python's standard library has none.
+- For a template, `outline` returns the sections or the form fields.
+- For templates, hooks and rules, `show_comparison` also prints a diff.
 
-It then looks for lines in the repository that name the old file, with `git grep`.
+It then runs `git grep` to find lines in the repository that mention the replaced file.
 
-`Plan.key` is a hash of what is there and what would replace it. `sync` computes it again, so it
-fits only while neither has changed. It is empty when only files of helen's own would change.
+`Plan.key` returns the key for `--seen`, a hash of the old and the new content. It
+returns an empty string if no confirmation is needed.
 
 ## The settings of Claude Code
 
-`ClaudeSettings` reads `.claude/settings.json`, follows it when it is a link, and finds the
-entries that run a file. `has` says whether a file runs on an event for each tool, `add` puts an
-entry in, and `drop` takes it out. `write` keeps the indentation and writes only when something
-changed.
+A `ClaudeSettings` object represents `.claude/settings.json`. `has` checks whether a
+hook has an entry, `add` adds one, and `drop` removes it. `write` keeps the indentation
+of the file, and does not write the file if nothing changed.
 
 ## Checking
 
-`cmd_check` collects a line for each problem and changes nothing. For each kind with a table it
-adds `Managed.problems`: edited files, a table that changed since the last `sync`, versions that
-are not in the lock, and hooks that nothing runs. It uses no network, so it cannot say that there
-is a newer version.
+`cmd_check` collects a list of problems and prints them. It gets the problems with
+workflows, templates, hooks and rules from `Managed.problems`.
 
-See also: [developing helen](developing.md) · [inside helen](00-INDEX.md)
+See also: [developing helen](developing.md) · [changing helen](00-INDEX.md)

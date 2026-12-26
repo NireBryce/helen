@@ -2,9 +2,9 @@
 
 _Last modified: 2026-12-26_
 
-This page defines the terms that helen made up, the newest first. Older ones move to the
-[glossary](glossary.md) when the page gets long. Skill `wiki-concepts` has the form of an entry,
-and says how to add one.
+This page defines terms that helen introduced, with the newest first. If the page gets
+longer than its word limit, `concepts.py rotate` moves the oldest entries to the
+[glossary](glossary.md). The skill `wiki-concepts` explains how to add an entry.
 
 _Last swept for new concepts: 2026-12-26_
 
@@ -13,9 +13,9 @@ _Last swept for new concepts: 2026-12-26_
 ### Kind
 _Introduced: 2026-12-26 · Checked: 2026-12-26_
 
-One of the four sorts of file that `helen.py` writes beside skills: workflows, templates, hooks
-and rules. Each has a table in `config.toml`, a command with `list`, `compare`, `sync` and
-`check`, and a lock file. They share their code.
+Kind is the name in `helen.py` for one of four types of file that it can write:
+workflows, templates, hooks and rules. Each kind has a table in `config.toml`, a lock
+file, and the commands `list`, `compare`, `sync` and `check`. Skills are not a kind.
 
 Where: `scripts/helen.py`, `book/src/config.md`
 Anchor: `class Kind`
@@ -23,8 +23,9 @@ Anchor: `class Kind`
 ### Key
 _Introduced: 2026-12-26 · Checked: 2026-12-26_
 
-What `compare` prints, and `sync --seen` takes, when a file that helen did not write would
-change. It is a hash of the old file and the new one, so it fits only the change that was shown.
+A key confirms a change to a file that helen did not write. `compare` prints the key
+together with the change, and `sync --seen <key>` makes the change. The key is a hash of
+the old and the new content, so it is valid only for that change.
 
 Where: `scripts/helen.py`, `book/src/how-it-works.md`
 Anchor: `--seen KEY`
@@ -32,9 +33,10 @@ Anchor: `--seen KEY`
 ### Pin
 _Introduced: 2026-12-26 · Checked: 2026-12-26_
 
-The full commit and the version of a GitHub Action, in `actions/pins.toml`. `actions sync` writes
-it into every workflow of a repository that uses the action, because a tag can be moved and a
-commit cannot.
+A pin is the commit that helen uses for a GitHub Action, with its version.
+`actions/pins.toml` lists the pins, and `actions sync` writes them into the workflows of
+a repository. A pin is a commit because the owner of an action can move a tag to a
+different commit.
 
 Where: `actions/pins.toml`, `scripts/helen.py`
 Anchor: `def read_pins`
@@ -42,8 +44,9 @@ Anchor: `def read_pins`
 ### Setting line
 _Introduced: 2026-12-26 · Checked: 2026-12-26_
 
-A line that starts with `#: ` in a file that helen fills in. It names a setting with its default,
-where the file goes, or when a hook runs. It is for `helen.py`, and is not written.
+A setting line starts with `#: ` in one of helen's workflows, templates, hooks or rules.
+It declares a setting, the path of the file, or when a hook runs. `helen.py` reads these
+lines and leaves them out of the copies.
 
 Where: `scripts/helen.py`, `wiki/internals/setting-lines.md`
 Anchor: `def split_template`
@@ -51,8 +54,9 @@ Anchor: `def split_template`
 ### Source
 _Introduced: 2026-12-26 · Checked: 2026-12-26_
 
-Where the files of a kind come from: helen, another repository on GitHub, or a `.toml` file in the
-repository that lists them. A repository of another owner has to be in `trusted` too.
+The source is the place that helen copies files from. It is helen itself, another
+repository on GitHub, or a TOML file in your own repository that lists the files. A
+repository of a different owner also has to be listed in `trusted`.
 
 Where: `scripts/helen.py`, `book/src/config.md`
 Anchor: `def load_setup`
@@ -60,9 +64,9 @@ Anchor: `def load_setup`
 ### Trial
 _Introduced: 2026-12-25 · Checked: 2026-12-26_
 
-A run in which an agent follows a skill on a throwaway repository, from an ordinary request that
-does not name the skill. It shows whether the skill is found and followed. It uses the user's
-account.
+In a trial, an agent gets an ordinary request in a temporary repository. The trial shows
+whether the agent finds the right skill and follows it. `try_skill.py` runs a trial,
+which uses the user's account.
 
 Where: `.agents/skills/move-skill-to-helen/scripts/try_skill.py`
 Anchor: `try_skill.py --skill NAME`
@@ -70,8 +74,9 @@ Anchor: `try_skill.py --skill NAME`
 ### Config folder
 _Introduced: 2026-12-24 · Checked: 2026-12-26_
 
-The folder `.helen/` or `.agents/.helen/` in a repository that uses helen. It has the list of
-what to copy, the settings, the extensions, the copies and the lock files.
+The config folder contains helen's files in a repository that uses it: `config.toml`,
+the extensions, the copied skills and the lock files. Its path is `.helen/` or
+`.agents/.helen/`.
 
 Where: `scripts/helen.py`, `book/src/config.md`
 Anchor: `CONFIG_DIRS`
@@ -79,9 +84,9 @@ Anchor: `CONFIG_DIRS`
 ### Extension
 _Introduced: 2026-12-24 · Checked: 2026-12-26_
 
-The file in which a repository says what it adds to a shared skill, or does differently. The first
-step of each shared skill tells the agent to read it. It is read from the repository that is being
-changed, and not from the one that the skill is in.
+An extension is a file in which a repository writes what it adds to a shared skill, or
+does differently. The first step of the skill tells the agent to read the extension of
+the repository that it is changing.
 
 Where: `AGENTS.md`, `wiki/guides/writing-an-extension.md`
 Anchor: `skills/extensions/<name>.md`
@@ -89,8 +94,9 @@ Anchor: `skills/extensions/<name>.md`
 ### Local skill
 _Introduced: 2026-12-24 · Checked: 2026-12-26_
 
-A skill that only one repository has, in `skills/local/` of its config folder. `sync` links it
-beside the shared ones, and never changes it.
+A local skill is a skill that only one repository has, in `skills/local/` in its config
+folder. `sync` links it into `.agents/skills/` next to the shared skills, and never
+changes it.
 
 Where: `scripts/helen.py`
 Anchor: `def local_skills`
@@ -98,8 +104,9 @@ Anchor: `def local_skills`
 ### Lock file
 _Introduced: 2026-12-24 · Checked: 2026-12-26_
 
-What `sync` writes to record the commit that the copies came from, and a hash of each file.
-`check` compares the files with it. Skills have `lock.json`, and each kind has its own.
+A lock file records the commit that helen copied files from, and a hash of each copied
+file. `check` compares the files with the hashes. The skills have the lock file
+`lock.json`, and workflows, templates, hooks and rules each have their own.
 
 Where: `scripts/helen.py`, `book/src/config.md`
 Anchor: `lock.json`
@@ -107,8 +114,8 @@ Anchor: `lock.json`
 ### Shared skill
 _Introduced: 2026-12-24 · Checked: 2026-12-26_
 
-A skill in one of helen's plugins, written so that it is true in a repository that its authors
-have never seen. What holds in one repository only is in that repository's extension.
+A shared skill is a skill in one of helen's plugins. Everything in it is true for any
+repository. What is true for only one repository goes into that repository's extension.
 
 Where: `AGENTS.md`
 Anchor: `What belongs in a shared skill`
@@ -116,8 +123,9 @@ Anchor: `What belongs in a shared skill`
 ### Rung
 _Introduced: 2026-12-14 · Checked: 2026-12-26_
 
-How far a change was checked: *read*, *installed* or *ran*. A report names the one that was
-reached, so that "verified" does not say more than somebody saw.
+A rung says how thoroughly a change was tested: *read*, *installed* or *ran*. A report
+names the highest rung that was reached, because "verified" alone does not say what was
+done.
 
 Where: `AGENTS.md`
 Anchor: `Say which rung you reached`

@@ -2,9 +2,9 @@
 
 _Last modified: 2026-12-26_
 
-This page lists mistakes that were made in helen, and the rule that each one led to. The rule
-itself is in the file under "Home", where somebody who does that work reads it. Read this page
-before you change a script that searches, merges or deletes.
+This page lists mistakes that were made in helen, with a rule that prevents each one.
+The column "Home" names the file that contains the rule. Read the list before you change
+a script that searches, merges or deletes.
 
 ## Contents
 
@@ -15,29 +15,32 @@ before you change a script that searches, merges or deletes.
 
 | What happened | Rule | Home |
 | --- | --- | --- |
-| 2026-12-24: `sync` replaced a link in `.agents/skills/` that it had not made (a4f532d). | Replace or remove a link only when it leads into the config folder, and refuse any other path that is taken. | `scripts/helen.py` |
-| 2026-12-24: `find_records.py` said that nothing matched when a shallow clone or a limit had hidden a part (333c637). | Give "found nothing" and "could not look everywhere" different answers and exit statuses. | `wiki/internals/writing-a-script.md` |
-| 2026-12-25: `check` passed while Claude Code did not find the synced skills, because `.claude/skills` was a folder of its own (cfca5f9). | Check what the agent's harness reads, and not only what was written. | `scripts/helen.py` |
-| 2026-12-25: `worktree.py prune` used `gh pr list`, which cloud sessions refuse, so no merged pull request counted there (ce7d59f, 7ce15fc). | Use `gh api`, and no other `gh` command. | `wiki/internals/writing-a-script.md` |
-| 2026-12-25: `ship.py` landed a pull request by rebase while another one had its commits, and left that one in conflict (cde10a5). | Land by a merge commit when another open pull request is based on the branch or has its commits. | `plugins/agent-workflow/skills/ship/SKILL.md` |
-| 2026-12-25: `ship.py land` compared comments by their date, and an edited review has no new one (68546cc). | Compare the text of what was read, and not its date. | `wiki/internals/writing-a-script.md` |
-| 2026-12-25: `ship.py` passed a long description as an argument, and stopped after it had pushed the branch (b713fb6). | Pass a long text in a file or on standard input, because an argument has a limit in bytes. | `wiki/internals/writing-a-script.md` |
-| 2026-12-25: `find_change.py` missed text after a form feed, because Python ends a line there and git does not (dc9af42). | Split text at newlines only. | `wiki/internals/writing-a-script.md` |
-| 2026-12-25: `concepts.py suggest` left out a part of a day, because git adds the present time to a date (7b4333f). | Give git a time with a date. | `wiki/internals/writing-a-script.md` |
-| 2026-12-25: a test gave `ship.py ready` less than a second, and failed on a slow CI runner (31525ab). | A test that waits for success gets a long limit, and ends as soon as the result is there. | `tests/test_ship.py` |
-| 2026-12-25: citations of a skill's steps by number named the wrong step after the skill had moved (d7b4c7b). | Keep the number of a step once something cites it, and look for citations when a skill moves. | `AGENTS.md`; `.agents/skills/move-skill-to-helen/SKILL.md` |
-| 2026-12-26: the README said that `helen.py --help` explains the format of a source file. It prints only the first paragraph of the description. | Run a command before you write that it does something, `--help` included. | `wiki/meta/styleguide.md` |
+| 2026-12-24: `sync` replaced a link in `.agents/skills/` that it had not created (a4f532d). | Replace or remove a link only if it points into the config folder. Refuse if anything else is at the path. | `scripts/helen.py` |
+| 2026-12-24: `find_records.py` reported "nothing matched" after a search that a shallow clone or a result limit had cut short (333c637). | Use different exit statuses for "found nothing" and "could not search everything". | `wiki/internals/writing-a-script.md` |
+| 2026-12-25: `check` passed although Claude Code could not find the skills, because `.claude/skills` was a folder instead of a link (cfca5f9). | Check that Claude Code can reach each skill through `.claude/skills`. | `scripts/helen.py` |
+| 2026-12-25: `worktree.py prune` used `gh pr list`. Cloud sessions refuse that command, so `prune` found no merged pull requests there (ce7d59f, 7ce15fc). | Use `gh api` for every request to GitHub. | `wiki/internals/writing-a-script.md` |
+| 2026-12-25: `ship.py` merged a pull request by rebase while another open pull request contained the same commits. The second one then had conflicts (cde10a5). | Use a merge commit if another open pull request contains the commits. | `plugins/agent-workflow/skills/ship/SKILL.md` |
+| 2026-12-25: `ship.py land` used the date of a review to detect changes. GitHub does not give an edited review a new date (68546cc). | Compare the text of a review to find out whether it changed. | `wiki/internals/writing-a-script.md` |
+| 2026-12-25: `ship.py` passed a long description as an argument. The command failed after the branch was already pushed (b713fb6). | Pass long text in a file or on standard input. | `wiki/internals/writing-a-script.md` |
+| 2026-12-25: `find_change.py` missed text after a form feed, because Python's `splitlines()` splits lines there and git does not (dc9af42). | Split text with `split("\n")`. | `wiki/internals/writing-a-script.md` |
+| 2026-12-25: `concepts.py suggest` missed commits from the first day of its range, because git added the current time to the date (7b4333f). | Add a time to each date that you pass to git. | `wiki/internals/writing-a-script.md` |
+| 2026-12-25: a test of `ship.py ready` had a time limit of 0.6 seconds, and failed on a slow CI runner (31525ab). | Give a test that expects success a long time limit. | `tests/test_ship.py` |
+| 2026-12-25: after a skill moved to helen, other files still named its old step numbers, which now belonged to different steps (d7b4c7b). | Keep the number of a step once another file cites it, and search for citations when you move a skill. | `AGENTS.md`; `.agents/skills/move-skill-to-helen/SKILL.md` |
+| 2026-12-26: the README said that `helen.py --help` describes the format of a source file. The command prints only the first paragraph of that description (59f6748). | Run a command before you write what it does. | `wiki/meta/styleguide.md` |
+| 2026-12-26: the first version of the book and the wiki was committed without a read-through for "Writing plainly", and had to be rewritten. | Read each page through as a reader who has not seen the other pages, before you commit it. | `wiki/meta/styleguide.md` |
 
 ## Add a lesson
 
-Add a row when a mistake was committed, and a rule would have prevented it.
+Add a lesson when somebody committed a mistake that a rule would have prevented.
 
-1. Write the rule where somebody reads it while doing that work: `AGENTS.md`, a skill, a wiki
-   page, or the description of a script.
-2. Add the row at the end, with the date, one sentence, and the commit that corrected it.
-3. Run factcheck. It fails a row whose Home is empty or does not exist.
+1. Write the rule in the file that people read for that type of work: `AGENTS.md`, a
+   skill, a wiki page, or the text at the top of a script.
+2. Add a row at the end of the table. Give the date, describe the mistake in one or two
+   sentences, and name the commit that corrected it.
+3. Run `factcheck check`. It fails if "Home" is empty or names a file that does not
+   exist.
 
-A lesson from another repository stays there. What it teaches can be a line in a shared skill.
+Do not add lessons from other repositories.
 
-See also: [design-notes.md](design-notes.md) · [known-limits.md](known-limits.md) · [inside
-helen](00-INDEX.md)
+See also: [design-notes.md](design-notes.md) · [known-limits.md](known-limits.md) ·
+[changing helen](00-INDEX.md)

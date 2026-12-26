@@ -1,15 +1,15 @@
 # Sharing hooks, rules and templates
 
-helen also writes files that are not skills: GitHub Actions workflows, the templates of
-pull requests and issues, and the hooks and rules of Claude Code. This chapter puts a hook,
-a rule and a template into a repository that has settings of its own. It shows the one step
-that skills do not have: helen **compares** first, and changes a file that was there before
-only after you have seen how.
+helen also has files that are not skills: GitHub Actions workflows, templates for pull
+requests and issues, and hooks and rules for Claude Code. This chapter adds a hook, a
+rule and a template to a repository that already has settings for Claude Code. When one
+of these files would change something that you already have, helen shows you the change
+and waits for your confirmation.
 
-[A walk-through](walkthrough.md) explains how to read the blocks. This chapter starts again
-in an empty directory.
+Read [A walk-through](walkthrough.md) first. This chapter reads its blocks in the same
+way, and starts again in an empty directory.
 
-## Start with a repository that has settings
+## Create the example repository
 
 <!-- walkthrough: run -->
 ```console
@@ -18,9 +18,8 @@ $ git init -q demo
 $ cd demo
 ```
 
-A **hook** is a script that Claude Code runs at some moment. `.claude/settings.json` says
-which script runs when. Save this as `.claude/settings.json`, as settings that the
-repository had already:
+Save this as `.claude/settings.json`. It stands for the settings of Claude Code that a
+repository has before it uses helen:
 
 <!-- walkthrough: file .claude/settings.json -->
 ```json
@@ -31,9 +30,16 @@ repository had already:
 }
 ```
 
-Each kind of file has a table in `.helen/config.toml`. This one asks for the hook
-`git-guard`, which stops git commands that would lose work, for the rule about scripts, and
-for the template of pull requests. Save it as `.helen/config.toml`:
+`.helen/config.toml` has one table for hooks, one for rules and one for templates. The
+file below asks for one of each:
+
+- `git-guard` is a **hook**, a script that Claude Code runs at a certain moment. This
+  one runs before each shell command, and stops git commands that would lose work.
+- `scripts` is a **rule**, a page that Claude Code reads when it opens a matching file.
+  This one is about writing scripts.
+- `pull-request` is the template for the description of a pull request.
+
+Save this as `.helen/config.toml`:
 
 <!-- walkthrough: file .helen/config.toml -->
 ```toml
@@ -58,12 +64,14 @@ linked .claude/skills
 synced 0 skill(s) from helen 28fad7beba54
 ```
 
-That `sync` wrote no hook, rule or template: it is for skills and for `helen.py` itself.
-Each other kind has commands of its own, `helen.py hooks sync` and so on.
+`helen.py sync` copies only skills and `helen.py` itself. Hooks, rules and templates
+have separate commands: `helen.py hooks sync`, `helen.py rules sync` and
+`helen.py templates sync`.
 
-## Write what is new
+## Add the rule and the template
 
-The repository has no rule and no template yet, so nothing of its own would change:
+`compare` says which of your files a `sync` would change. The repository has no rule and
+no template, so a `sync` would change none:
 
 <!-- walkthrough: run -->
 ```console
@@ -78,13 +86,13 @@ synced 1 template(s) from helen 28fad7beba54
 left to do: the default branch to have it, because GitHub reads templates only from there
 ```
 
-helen says what is `left to do` when a file needs something that helen does not change
-itself, such as a setting on GitHub.
+A line that starts with `left to do` names a step that you have to do yourself. Here you
+have to merge the template into the default branch.
 
-## Change what is there
+## Add the hook
 
-The hook is different, because it needs an entry in the settings that you have. `sync`
-refuses:
+Claude Code runs a hook only if `.claude/settings.json` has an entry for it. Adding the
+entry changes a file that you already have, so `sync` refuses:
 
 <!-- walkthrough: run -->
 ```console
@@ -93,7 +101,7 @@ this changes what this repository has: .claude/settings.json
 Run hooks compare with the same options, read it, and pass the key that it prints with --seen
 ```
 
-`compare` changes nothing. It says what would change, and prints a key:
+Run `compare`. It changes no files. It prints the change and a key:
 
 <!-- walkthrough: run -->
 ```console
@@ -105,8 +113,8 @@ A setting can keep what it has (`hooks list` has them). To go on, run hooks sync
 with the same options and --seen c9c52dc903
 ```
 
-The key stands for exactly this change to exactly this file. When either one changes before
-you sync, the key no longer fits, and `sync` refuses again.
+Pass the key to `sync` to confirm the change. The key is valid only for the change that
+you saw: if the settings file or the hook changes first, `sync` refuses again.
 
 <!-- walkthrough: run -->
 ```console
@@ -137,12 +145,12 @@ $ git diff .claude/settings.json | grep '^[-+] '
 +    ]
 ```
 
-The permission is still there. helen writes the whole file again, so a list on one line gets
-a line for each item.
+The diff shows the new entry under `hooks`. The permission `Bash(make test)` has not
+changed, but helen reformats the file, so the list now has one item on each line.
 
-## Check all of them at once
+## Check the files
 
-`helen.py check` covers every table in `config.toml`:
+`helen.py check` checks the hooks, rules and templates together with the skills:
 
 <!-- walkthrough: run -->
 ```console
@@ -152,9 +160,10 @@ $ git add -A
 $ git commit -qm "feat: a guard, a rule and a template from helen"
 ```
 
-The line counts skills only. The check of the hook also reads the settings, because a hook
-that nothing runs looks the same as one that has nothing to say. Take the entry out, and it
-is reported:
+The `ok` line counts only skills, so it says 0 here.
+
+`check` also reports a hook that has no entry in the settings, because Claude Code gives
+no error for it. To see this, save the old settings again as `.claude/settings.json`:
 
 <!-- walkthrough: file .claude/settings.json -->
 ```json
@@ -176,9 +185,10 @@ ok: 0 shared, 0 local
 
 ## Change a setting
 
-What a repository needs to say for itself goes into a setting, and not into the file that
-helen wrote. The template has a setting for a note under "Verified". `helen.py templates
-list`, in a helen checkout, prints them all. Save this as `.helen/config.toml`:
+To adapt a file that helen wrote, change its settings in `config.toml`. An edit to the
+file itself makes `check` fail. [Templates](templates.md) lists the settings of the
+template for pull requests. This example uses `verified`, which adds a note to one of
+the template's sections. Save this as `.helen/config.toml`:
 
 <!-- walkthrough: file .helen/config.toml -->
 ```toml
@@ -209,13 +219,14 @@ $ git diff .github | grep '^[-+][^-+]'
 +<!-- CI runs `make test`. Say here what it cannot see. -->
 ```
 
-No key was needed, because the file is one that helen wrote. This is also true of `sync
---update`: read `git diff` after it, because `compare` does not show what changes in helen's
-own files.
+This `sync` needed no key, because helen wrote the file that it changed. `compare` does
+not show changes to files that helen wrote. After `sync --update`, read `git diff` to
+see them.
 
-## Stop using one
+## Remove the hook
 
-Take the name off the list and sync. helen removes the files, and the entry in the settings:
+Remove `git-guard` from the list in `config.toml`, and run `sync`. helen deletes the
+files of the hook and its entry in the settings:
 
 <!-- walkthrough: file .helen/config.toml -->
 ```toml
@@ -244,11 +255,11 @@ wrote .claude/settings.json
 synced 0 hook(s) from helen 28fad7beba54
 ```
 
-Keep the table, with an empty list, until you have synced. `check` reports a table that is
-gone while its files are still there.
+Delete the `[hooks]` table only after this `sync`. If you delete it first, the files
+stay, and `check` reports them.
 
 ## Next
 
 - [Workflows](workflows.md), [Templates](templates.md) and [Hooks and
-  rules](hooks-and-rules.md) list what helen has and the settings of each.
-- [How it works](how-it-works.md) explains the source, the lock and the key.
+  rules](hooks-and-rules.md) list helen's files and their settings.
+- [How it works](how-it-works.md) explains the lock file and the key.

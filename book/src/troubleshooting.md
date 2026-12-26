@@ -1,49 +1,50 @@
 # When helen refuses
 
-helen stops before it changes anything when it could lose something of yours. This page has
-its messages, with `…` for the part that differs. `check` prints one line for each problem.
+helen refuses a command that could lose your work, and then changes no files. `check`
+prints one line for each problem. This page lists the messages. `…` stands for a part
+that varies, such as a file name.
 
 ## About the skills
 
-| Message | What it means | What to do |
+| Message | Cause | What to do |
 | --- | --- | --- |
-| `needs exactly one of` | there is no `config.toml`, or there is one in `.helen/` and one in `.agents/.helen/` | write one, or delete the one that you do not use |
-| `no lock.json; run sync` | nothing was synced yet | run `sync` from a helen checkout |
-| `refusing to overwrite:` | somebody edited a file that `sync` wrote | read the edit with `git diff`. Move it to an extension or a setting, or [to helen](../../wiki/guides/changing-a-shared-file.md). Then run `sync --force` |
-| `edited: …` | the same, from `check` | the same |
-| `already there and not made by sync:` | the repository has a skill of its own with that name | run `add <skill>`, which replaces it, or move it to `skills/local/` under another name |
-| `both shared and local: …` | a skill is on the list and in `skills/local/` | keep one of them |
-| `helen has no skill named …` | the name is wrong, or the skill is newer than the commit in the lock | compare the name with [the list](skills.md), or run `sync --update` |
-| `extension of no listed skill: …` | an extension has the name of a skill that is not on the list | list the skill, or rename or delete the extension |
-| `Claude Code does not see …` | `.claude/skills` is a real folder, so the links in `.agents/skills/` are not found | move its skills to `skills/local/`, delete it, and run `sync` |
-| `synced from uncommitted edits; …` | `sync --from` copied a checkout with edits | land them in helen, and run `sync --update` |
-| `refusing to remove …` | `add` would delete a file that the last commit does not hold | commit it, or ask whose it is |
-| `cannot edit \`skills\` in …` | the list in `config.toml` has a form that `add` cannot change safely | add the name by hand, and run `sync` |
+| `needs exactly one of` | there is no `config.toml`, or both `.helen/` and `.agents/.helen/` have one | write one, or delete one of the two |
+| `no lock.json; run sync` | nobody has run `sync` in this repository | run `sync` from a helen checkout |
+| `refusing to overwrite:` | somebody edited a file that `sync` wrote | run `git diff` to read the edit. To keep it, move it to an extension, a setting or [helen](../../wiki/guides/changing-a-shared-file.md). Then run `sync --force` |
+| `edited: …` | somebody edited a file that `sync` wrote | do the same as for `refusing to overwrite:` |
+| `already there and not made by sync:` | your repository has a skill with the same name | run `add <skill>` to replace it. To keep it, move it to `skills/local/` and rename it |
+| `both shared and local: …` | the skill is in the list `skills` and also in `skills/local/` | delete one of the two |
+| `helen has no skill named …` | the name is wrong, or helen got the skill after the commit in your lock file | check the name in [The skills](skills.md), then run `sync --update` |
+| `extension of no listed skill: …` | there is an extension for a skill that is not in the list `skills` | add the skill to the list, or rename or delete the extension |
+| `Claude Code does not see …` | `.claude/skills` is a folder instead of a link, so Claude Code does not find the skills in `.agents/skills/` | move the skills in that folder to `skills/local/`, delete the folder, and run `sync` |
+| `synced from uncommitted edits; …` | you ran `sync --from` with a helen checkout that had uncommitted changes | merge the changes into helen, then run `sync --update` |
+| `refusing to remove …` | `add` would delete a file with uncommitted changes | commit the file. If the changes are not yours, ask their author first |
+| `cannot edit \`skills\` in …` | `add` cannot change the list `skills` without changing other parts of `config.toml` | add the name yourself, then run `sync` |
 
 ## About workflows, templates, hooks and rules
 
-| Message | What it means | What to do |
+| Message | Cause | What to do |
 | --- | --- | --- |
-| `this changes what this repository has: …` | `sync` would change a file that it did not write | run `compare`, read it, and pass its key with `--seen` |
-| `refusing to replace …` | the last commit does not hold the file as it is, so git could not give it back | commit it |
-| `… changed since the last sync; …` | the table in `config.toml` is not the one that the files were written with | run the `sync` that it names |
-| `takes only` | a setting has a name that does not exist | compare it with the ones that the message lists |
-| `has to set` | a setting has no default | set it |
-| `cannot be used here` | a value has a sign that means something in YAML or a shell | use another value. A setting for free text takes nearly everything |
-| `belongs to another owner, who could change what runs here` | the source is a repository of another owner | read what you would take from it, and add it to `trusted` |
-| `is not pinned to a commit` | an action in a workflow has a tag or a branch as its version | write the commit, or have helen set it: [Versions of actions](workflows.md#versions-of-actions) |
-| `Dependabot changes the versions of actions too` | both would update the same lines | see [Versions of actions](workflows.md#versions-of-actions) |
-| `… does not run on …, by …` | the script of a hook is there and no entry runs it | run `hooks sync` |
-| `is gone from config.toml, and what it wrote is still here` | a table was deleted before its files were | put it back with an empty list, and run its `sync` |
+| `this changes what this repository has: …` | `sync` would change a file that helen did not write | run `compare`, read the output, and run `sync --seen` with its key |
+| `refusing to replace …` | the file has uncommitted changes, or was never committed | commit it |
+| `… changed since the last sync; …` | somebody changed the table in `config.toml` after the last `sync` | run the `sync` command in the message |
+| `takes only` | a key in the table does not exist | compare it with the keys in the message |
+| `has to set` | a required setting is missing | set it |
+| `cannot be used here` | the value contains a character that has a special meaning in YAML or in a shell | choose a value with letters, digits, spaces and `. : / , * _ + -` |
+| `belongs to another owner, who could change what runs here` | `source` is a repository of a different owner | read the files that you would copy, then add the repository to `trusted` |
+| `is not pinned to a commit` | an action in a workflow has a tag or a branch as its version | replace it with a full commit; see [Versions of actions](workflows.md#versions-of-actions) |
+| `Dependabot changes the versions of actions too` | helen and Dependabot would change the same lines | see [Versions of actions](workflows.md#versions-of-actions) |
+| `… does not run on …, by …` | the settings of Claude Code have no entry for the hook | run `hooks sync` |
+| `is gone from config.toml, and what it wrote is still here` | somebody deleted a table before `sync` deleted its files | add the table again with an empty list, and run `sync` for it |
 
-## Others
+## Other messages
 
-- **`git … failed:` with `reference is not a tree`.** The lock names a commit that the source
-  does not have. That happens after `sync --from` a checkout with a commit that was never
-  pushed. Push it, or run `sync --update`.
-- **`invalid choice`.** The copy of `helen.py` in the repository is older than the command.
-  Run `sync --update`.
-- **`this helen has no …/`.** From `list` in a repository, it means that only a helen checkout
-  can do this. From another command, the commit in the lock is older than this kind of file:
-  use `--update`.
-- **`no skills here`.** `list` works only in a helen checkout.
+- **`git … failed:` with `reference is not a tree`.** The lock file names a commit that
+  helen's repository does not have. The cause is usually `sync --from` with a commit
+  that was never pushed. Push the commit, or run `sync --update`.
+- **`invalid choice`.** Your copy of `helen.py` is older than the command. Run
+  `sync --update`.
+- **`no skills here`, or `this helen has no …/` from a `list` command.** `list` works
+  only in a helen checkout.
+- **`this helen has no …/` from another command.** The commit in the lock file is older
+  than that kind of file. Use `--update`.

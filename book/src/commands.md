@@ -1,65 +1,72 @@
 # Commands
 
-`helen.py` is the only program. A repository that has synced once has a copy, and runs it as
-`python3 .helen/helen.py`. In a helen checkout it is `python3 scripts/helen.py`.
+All commands belong to one script, `helen.py`. In your repository, run the copy that
+`sync` wrote: `python3 .helen/helen.py <command>`. In a helen checkout, run
+`python3 scripts/helen.py <command>`.
 
 ## For the skills
 
-| Command | Does | Writes |
+| Command | What it does | Files it writes |
 | --- | --- | --- |
-| `list` | prints each skill of a helen checkout: its name, the path of its `SKILL.md`, and its description. It does not work from the copy in a repository | nothing |
-| `sync` | copies the listed skills, links them into `.agents/skills/`, and makes the link `.claude/skills` when that path is free | `skills/remote/`, `helen.py`, `lock.json` and the links |
-| `add <skill>` | puts one more skill on the list, removes the repository's own skill of that name, and syncs | `config.toml`, and what `sync` writes |
-| `check` | compares the copies with the lock, and looks at the links, the extensions, and each table for workflows, templates, hooks and rules | nothing |
+| `list` | prints the name, the path and the description of each skill. It works only in a helen checkout | none |
+| `sync` | copies the skills listed in `config.toml`, and links them into `.agents/skills/`. It also links `.claude/skills` to that folder, if nothing is at that path | `skills/remote/`, `helen.py`, `lock.json` and the links |
+| `add <skill>` | adds a skill to the list in `config.toml`, removes your repository's skill of the same name, and runs `sync` | `config.toml`, and the files that `sync` writes |
+| `check` | reports each problem with the copies, the links, the extensions, and your workflows, templates, hooks and rules from helen | none |
 
-`add` changes only the list in `config.toml` and keeps every other character. It removes
-only what the last commit holds, and when it refuses, it has changed nothing.
+`add` keeps the rest of `config.toml` as it is, comments included. It refuses to remove
+a skill that has files with uncommitted changes. When it refuses, it has not changed
+anything.
 
 ## For workflows, templates, hooks and rules
 
-`actions`, `templates`, `hooks` and `rules` each have the same four commands:
+Each of these has four commands. In this table, `<kind>` is `actions`, `templates`,
+`hooks` or `rules`:
 
-| Command | Does | Writes |
+| Command | What it does | Files it writes |
 | --- | --- | --- |
-| `actions list` | prints what a helen checkout has, with the settings and their defaults. It does not work from the copy in a repository | nothing |
-| `actions compare` | says what `sync` would change in files that it did not write, and prints a key when there is something | nothing |
-| `actions sync` | writes the listed files, and removes the ones that are not listed any more | the files, and the lock file of the kind |
-| `actions check` | does the part of `helen.py check` that is about this kind | nothing |
+| `<kind> list` | prints helen's files of that kind, with their settings and defaults. It works only in a helen checkout | none |
+| `<kind> compare` | prints what `sync` would change in files that helen did not write, and a key to confirm the change | none |
+| `<kind> sync` | writes the files listed in `config.toml`, and deletes files that it wrote before and that are no longer listed | the files, and the lock file of that kind |
+| `<kind> check` | does the part of `helen.py check` that is about that kind | none |
 
-`compare` says different things about each kind:
+`compare` prints this for a file that `sync` would replace:
 
-- **Workflows**: what only the old one does and what only the new one does, such as when it
-  starts, its permissions, secrets and commands. It names the lines in the repository that
-  mention the old one, and each action whose version would change.
-- **Templates**: the sections, notes and fields that differ, and the whole change.
-- **Hooks**: the whole change of a script, and each entry that the settings would get.
-- **Rules**: the whole change, and each rule of the repository that has the name of a shared
-  one.
+- For a workflow, it lists the behavior that only the old one or only the new one has:
+  when it starts, its permissions, secrets, commands and so on. It also lists each
+  action whose version would change, and each line in your repository that mentions the
+  old workflow.
+- For a template, it lists the sections, notes and fields that differ, and then prints a
+  diff.
+- For a hook, it prints a diff, and each entry that `sync` would add to your settings of
+  Claude Code.
+- For a rule, it prints a diff. It also names each rule of yours that has the same name
+  as a shared one.
 
-It reads the text of a workflow and does not run it, so read the old one too.
+`compare` can miss behavior of a workflow, because it reads only the text and knows only
+common YAML. Read the old workflow yourself before you replace it.
 
 ## Options
 
-| Option | For | Meaning |
+| Option | Commands | Meaning |
 | --- | --- | --- |
-| `--repo DIR` | everything but `list` | a directory in the repository to work on; the current one without it. `compare` and `check` of a kind take it more than once, for several repositories |
-| `--update` | `sync`, `add`, `compare` | take the newest commit of the source, and not the one in the lock file |
-| `--from DIR` | `sync`, `add`, `compare` | take the files from a local checkout of the source, uncommitted edits included. `check` fails on a copy of uncommitted edits, so that one cannot land unnoticed |
-| `--force` | `sync` | write over files that `sync` wrote and somebody edited |
-| `--seen KEY` | `sync` of a kind | go on with the change that `compare` printed this key for. Pass the same `--update` and `--from` as to `compare` |
+| `--repo DIR` | all but `list` | the repository to work on. The default is the one that contains the current directory. `<kind> compare` and `<kind> check` accept the option several times |
+| `--update` | `sync`, `add`, `compare` | copy from the newest commit of the source instead of the commit in the lock file |
+| `--from DIR` | `sync`, `add`, `compare` | copy from a local checkout of the source, uncommitted changes included. `check` fails until you sync from a commit |
+| `--force` | `sync` | overwrite files that `sync` wrote and somebody edited |
+| `--seen KEY` | `<kind> sync` | confirm the change that `compare` printed with this key. Use the same `--update` and `--from` options for both commands |
 
 ## Network
 
-`check` and `list` use none. `sync`, `add` and `compare` clone the source each time, also
-when they stay on the commit in the lock, unless you pass `--from` or the source is a file in
-the repository.
+`list` and `check` do not use the network. `sync`, `add` and `compare` clone the source
+every time, even when they copy from the commit in the lock file. They need no network
+if you use `--from`, or if the source is a file in your repository.
 
 ## Exit status
 
 | Status | Meaning |
 | --- | --- |
-| 0 | it did what was asked, or `check` found nothing |
-| 1 | it refused, or `check` found a problem |
-| 2 | the command line is wrong |
+| 0 | the command succeeded. For `check`, there is no problem |
+| 1 | helen refused, or `check` found a problem |
+| 2 | the command line has a mistake |
 
 [When helen refuses](troubleshooting.md) explains the messages.

@@ -1,10 +1,10 @@
 # How it works
 
-helen is a repository with files to share, and one script, `scripts/helen.py`, which copies
-the ones you choose into another repository and checks the copies. Nothing runs in the
-background, and nothing changes in your repository until you run a command there.
+helen is a git repository with files to share and one script, `scripts/helen.py`. The
+script copies the files you choose into your repository, and later checks that nobody
+edited the copies. It runs only when you call it.
 
-## Shared part and own part
+## Shared files and your own files
 
 ```text
 helen                                    your repository
@@ -16,58 +16,69 @@ actions/workflows/, templates/,  ----->  .github/, .agents/hooks/,            fi
 hooks/, rules/                           .claude/rules/helen/                 your settings
 ```
 
-- A **shared skill** is copied as it is. It has no line about any one repository.
-- An **extension** holds what your repository adds to a shared skill. The first step of the
-  skill tells the agent to read it, and to follow it where the two differ.
-- A **local skill** is one that only your repository has. helen links it beside the shared
-  ones and never changes it.
-- A workflow, a template, a hook or a rule has no extension. It can have **settings**, which
-  helen fills in when it writes the file.
+- A **shared skill** is a skill in helen. It contains nothing that is true for only one
+  repository, and helen copies it without changes.
+- An **extension** is a file in which you write what your repository adds to a shared
+  skill, or does differently. The first step of the skill tells the agent to read the
+  extension and to follow it where the two differ.
+- A **local skill** is a skill that only your repository has. helen links it next to the
+  shared skills, so that agents find both, and never changes it.
+- A **setting** is a value in your `config.toml`. helen fills settings into workflows,
+  templates and hooks when it writes them. The scripts of skills read their settings
+  when they run.
 
-Extensions and settings are read from the repository that is being changed. So they also
-work when the agent was started in helen, and nothing was copied.
+A skill reads the extension and the settings of the repository that the agent is
+changing. They therefore apply even when the agent was started in a helen checkout and
+nothing was copied.
 
-## The lock
+## The lock file
 
-`sync` records what it wrote in a **lock file**: the commit of helen, and a hash of each
-file. That gives two things.
+`helen.py sync` writes the copies, and records two things in a **lock file**: the commit
+of helen that the copies came from, and a hash of each file.
 
-- **Nothing moves by itself.** The next `sync` takes the same commit again. Only `--update`
-  moves to a newer one.
-- **An edit is found.** `check` compares the files with the hashes. It needs neither the
-  network nor a helen checkout, because the repository has a copy of `helen.py`.
+- **The commit fixes the version.** Running `sync` again takes the files from the same
+  commit. `sync --update` takes them from the newest commit and records that one.
+- **The hashes reveal edits.** `helen.py check` reports a copy whose hash differs from
+  the recorded one. It needs no network and no helen checkout, because `sync` also puts
+  a copy of `helen.py` in your repository.
 
-Skills, workflows, templates, hooks and rules each have a lock file, and move on their own.
-You can take the newest hooks and stay where you are with the skills. The copy of `helen.py`
-moves with the skills.
+The skills have one lock file. Workflows, templates, hooks and rules each have their
+own, so you can update the hooks without updating the skills. The copy of `helen.py` is
+updated together with the skills.
 
 ## Where the files come from
 
-The **source** of the skills is helen, on the branch `main`. The other kinds can also come
-from another repository on GitHub, or from a list in a file of your own; each kind names its
-source in its table. [The config folder](config.md#sources) has the forms.
+The **source** is the repository that helen copies from. Skills come from helen's branch
+`main`. Workflows, templates, hooks and rules come from helen too, unless you name
+another GitHub repository or a list in your own repository. [The config
+folder](config.md#sources) shows how.
 
-A repository of another owner has to be named in `trusted` too. A workflow can read the
-secrets of your repository, and a hook runs on your computer, so taking one from somebody
-is a decision that helen leaves to you.
+If the other repository belongs to a different owner, you also have to list it in
+`trusted`. A workflow can read your repository's secrets and a hook runs on your
+computer, so helen makes you confirm that you accept files from that owner.
 
 ## Comparing before replacing
 
-Skills are new files, so writing them loses nothing. A workflow or a hook often replaces
-something that works, and other things rely on what it does. So for these kinds, `sync`
-refuses when it would change a file that it did not write. `compare` then shows the
-difference and prints a **key**, and `sync --seen <key>` goes on.
+A workflow or a hook from helen can replace one that you already have, or change your
+settings of Claude Code. In that case `sync` refuses, and you go through these steps:
 
-The key is made from the files that you have and from what would replace them. It fits only
-the change that you were shown. `sync` also refuses to replace a file that the last commit
-does not hold, so you can always get the old one back with git.
+1. Run `compare`, which prints the differences and a **key**. The key is a hash of your
+   files and of the files that would replace them.
+2. Read the differences.
+3. Run `sync --seen <key>`.
 
-## What an agent does with it
+If either side changes after `compare`, the key no longer matches and `sync` refuses
+again. `sync` also refuses to replace a file with changes that are not committed, so
+that you can always restore the old file from git.
 
-An agent finds a skill by the links in `.agents/skills/`. Claude Code looks in
-`.claude/skills`, which helen makes a link to that directory. The agent sees the name of
-each skill and when to use it, and reads the whole file when a task fits.
+Skills do not have this step, because `sync` never replaces a skill of yours.
 
-The script of a skill does the steps that are the same every time, such as making a
-worktree. It takes your repository as `--repo`, and reads its settings from the table with
-the skill's name in `config.toml`. What needs judgment stays in the text.
+## How an agent uses a skill
+
+An agent looks for skills in `.agents/skills/`, where helen puts a link to each one.
+Claude Code looks in `.claude/skills`, which helen makes a link to `.agents/skills`. The
+agent sees the name and description of each skill, and reads the whole file when a task
+matches.
+
+A skill can come with scripts for the steps that are the same every time, such as
+creating a worktree. The skill tells the agent which command to run.

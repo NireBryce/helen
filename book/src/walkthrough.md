@@ -1,21 +1,21 @@
 # A walk-through
 
-This chapter puts two of helen's skills into a small repository. It copies one in, checks
-the copy, adds what only this repository needs, and then replaces a skill that the
-repository had already with the shared one.
+This chapter copies two of helen's skills into a small repository. For the first skill,
+you copy it, write an extension for it, and see how helen reports an edit to the copy.
+The second one replaces a skill that the repository already has.
 
-Run the commands in an empty directory. In a block, each line that starts with `$` is a
-command, and the lines under it are what it prints. A block without `$` lines is the
-content of the file that the sentence above it names. You need git and Python 3.11 or
-newer.
+You need git and Python 3.11 or newer. Run the commands in an empty directory. In a
+block, each line that starts with `$` is a command, and the lines under it are its
+output. A block without `$` lines is the content of a file; the sentence above the block
+names the file.
 
-The commit that helen prints, such as `28fad7beba54`, will be another one for you.
-Everything else should be the same: a test runs this chapter
-([`tests/test_book.py`](../../tests/test_book.py)).
+helen prints the commit that it copies from, such as `28fad7beba54`. You will see a
+different commit. The rest of the output should be the same, because a test runs this
+chapter ([`tests/test_book.py`](../../tests/test_book.py)).
 
-## Get helen and a repository
+## Create the example repository
 
-Clone helen, and make a repository beside it:
+Clone helen, and create a repository next to it:
 
 <!-- walkthrough: run -->
 ```console
@@ -24,7 +24,7 @@ $ git init -q demo
 $ cd demo
 ```
 
-The repository has a skill of its own, for searching its history. Save this as
+Give the repository a skill for searching its history. Save this as
 `.agents/skills/git-archaeology/SKILL.md`:
 
 <!-- walkthrough: file .agents/skills/git-archaeology/SKILL.md -->
@@ -41,15 +41,14 @@ Run `git log -S'<text>'`. Releases are cut on the branch `stable`, so search it 
 
 ## Choose a skill
 
-The folder `.helen/` holds what a repository tells helen. `config.toml` in it lists the
-shared skills that you want. Save this as `.helen/config.toml`:
+List the shared skills that you want in `.helen/config.toml`:
 
 <!-- walkthrough: file .helen/config.toml -->
 ```toml
 skills = ["use-a-worktree"]
 ```
 
-Commit both files, and run `sync` from the helen checkout:
+Commit both files, then run the `sync` command of helen's script:
 
 <!-- walkthrough: run -->
 ```console
@@ -61,7 +60,7 @@ linked .claude/skills
 synced 1 skill(s) from helen 28fad7beba54
 ```
 
-These are the files that it wrote:
+`sync` created these files:
 
 <!-- walkthrough: run -->
 ```console
@@ -74,16 +73,16 @@ $ git status --short --untracked-files=all
 ?? .helen/skills/remote/use-a-worktree/scripts/worktree.py
 ```
 
-- `.helen/skills/remote/` holds an exact copy of each skill that you listed.
-- `.agents/skills/use-a-worktree` and `.claude/skills` are links. Agents look for skills
-  there.
+- `.helen/skills/remote/` contains an exact copy of each skill that you listed.
+- `.agents/skills/use-a-worktree` and `.claude/skills` are links, because agents look
+  for skills in those two places.
 - `.helen/lock.json` records the commit of helen that the copy came from, and a hash of
   each file.
-- `.helen/helen.py` is a copy of the tool. From here on the repository does not need the
-  helen checkout.
+- `.helen/helen.py` is a copy of the script. The remaining commands use this copy, and
+  no longer need the helen checkout.
 
-Commit them all. An agent that starts in this repository now finds the skill, and so does
-one in a cloud session, which has only what is committed.
+Commit all of them, so that agents in other checkouts and in cloud sessions have the
+skill too. Then run `check`, which compares the files with the lock file:
 
 <!-- walkthrough: run -->
 ```console
@@ -93,10 +92,11 @@ $ python3 .helen/helen.py check
 ok: 1 shared, 0 local
 ```
 
-## Add what is true only here
+## Add your repository's own rules
 
-A shared skill knows nothing about your repository. Its first step tells the agent to read
-a file beside it, the **extension**, and to follow that where the two differ. Save this as
+A shared skill contains nothing about your repository. Write what your repository adds
+to it in a separate file, the **extension**. The first step of the skill tells the agent
+to read that file, and to follow it where it differs from the skill. Save this as
 `.helen/skills/extensions/use-a-worktree.md`:
 
 <!-- walkthrough: file .helen/skills/extensions/use-a-worktree.md -->
@@ -107,8 +107,9 @@ a file beside it, the **extension**, and to follow that where the two differ. Sa
 - Run `make setup` in a new worktree before the tests, because they need the test data.
 ```
 
-The script of a skill reads values from `config.toml` instead, in a table with the name of
-the skill. This one says where new branches start:
+The skill also has a script, which creates the worktree. The script does not read the
+extension. It reads its settings from a table in `config.toml` that has the name of the
+skill. Add the setting `base`, the branch that new branches start from:
 
 <!-- walkthrough: file .helen/config.toml -->
 ```toml
@@ -128,9 +129,9 @@ $ git commit -qm "docs: how demo uses worktrees"
 
 [The skills](skills.md) lists the settings of each skill.
 
-## What happens when somebody edits a copy
+## Edit a copy, and see `check` fail
 
-Change the copy, as a well-meaning person or agent might, and check again:
+Add a line to the copy of the skill, and run `check` again:
 
 <!-- walkthrough: run -->
 ```console
@@ -141,8 +142,9 @@ $ echo $?
 1
 ```
 
-`check` uses no network, so it can run in CI and in a git hook. `sync` does not write over
-the edit either:
+`check` uses no network, so you can run it in CI and in a git hook.
+
+`sync` refuses to overwrite the edit:
 
 <!-- walkthrough: run -->
 ```console
@@ -152,9 +154,9 @@ refusing to overwrite:
 Make the change in helen or in an extension, then run sync with --force
 ```
 
-A line that is true only here belongs in the extension. One that is true everywhere
-belongs in helen, where every repository gets it. Here the edit is not worth keeping, so
-write over it:
+To keep an edit like this one, move it. Put it in the extension if it is true only for
+your repository, or in helen if it is true for every repository. This example does not
+need the edit, so overwrite it:
 
 <!-- walkthrough: run -->
 ```console
@@ -163,10 +165,10 @@ synced 1 skill(s) from helen 28fad7beba54
 $ git status --short
 ```
 
-## Replace a skill of your own
+## Replace a skill that you already have
 
-helen has a skill `git-archaeology` too. `add` puts it on the list, removes the
-repository's own, and syncs:
+helen also has a skill named `git-archaeology`. `add` lists it in `config.toml`, removes
+the repository's skill of that name, and syncs:
 
 <!-- walkthrough: run -->
 ```console
@@ -180,8 +182,9 @@ true only in this repository in .helen/skills/extensions/git-archaeology.md
 left to do: find what names the old files: git grep -n -e git-archaeology
 ```
 
-It removes only what the last commit holds, so nothing is lost. The old skill said one
-thing that the shared one cannot know, which is where releases are cut. Save it as
+`add` refuses to remove a file with changes that are not committed, so you can restore
+the old skill from git. The old skill said that releases are cut on the branch `stable`,
+which is true only for this repository. Move that line to the extension,
 `.helen/skills/extensions/git-archaeology.md`:
 
 <!-- walkthrough: file .helen/skills/extensions/git-archaeology.md -->
@@ -201,8 +204,8 @@ $ git commit -qm "feat: use helen's skill for searching the history"
 
 ## Take a newer version
 
-`sync` stays on the commit in `lock.json`, so nothing changes until you ask for it.
-`--update` moves to the newest commit of helen:
+`sync` takes the skills from the commit in `lock.json`. `sync --update` takes them from
+helen's newest commit instead:
 
 <!-- walkthrough: run -->
 ```console
@@ -210,12 +213,15 @@ $ python3 .helen/helen.py sync --update
 synced 2 skill(s) from helen 28fad7beba54
 ```
 
-There was nothing newer here. When there is, read `git diff` before you commit: it is what
-your agents will follow from then on.
+The commit is the same here, because helen has nothing newer than the clone from the
+start of this chapter. After a real update, read `git diff` before you commit, because
+your agents will follow the new text.
 
 ## Next
 
-- [Sharing hooks, rules and templates](shared-files.md) does the same for other files.
-- [Setting up helen](setting-up.md) has the other ways to use the skills, and a check in CI.
-- [Adopting helen](../../wiki/guides/adopting-helen.md) is for a repository that has many
-  skills already.
+- [Sharing hooks, rules and templates](shared-files.md) shows how to add helen's other
+  files.
+- [Setting up helen](setting-up.md) shows how to run `check` in CI, and two ways to use
+  the skills without copying them.
+- [Adopting helen](../../wiki/guides/adopting-helen.md) gives an order of steps for a
+  repository that already has many skills.

@@ -1,8 +1,8 @@
 # Hooks and rules
 
-Both are for Claude Code. A **hook** is a script that Claude Code runs at some moment, for
-example before each command. A **rule** is a page that Claude Code reads when it opens a file
-of some kind.
+helen has hooks and rules for Claude Code. A **hook** is a script that Claude Code runs
+at a certain moment, for example before each shell command. A **rule** is a page that
+Claude Code reads when it opens a file that matches a pattern.
 
 ```toml
 [hooks]
@@ -15,70 +15,81 @@ trunks = "main"
 topics = ["nix", "scripts"]
 ```
 
-[Sharing hooks, rules and templates](shared-files.md) shows them being added to a repository.
+[Sharing hooks, rules and templates](shared-files.md) shows how to add them to a repository.
 
 ## How hooks are installed
 
-`hooks sync` writes the scripts into `.agents/hooks/`, and adds what runs them to
-`.claude/settings.json`, or to the file that it links to. It adds an entry only when none runs
-the script yet, and leaves every other setting as it is. When you take a hook off the list,
-`sync` removes the entry with the script.
+`hooks sync` writes the scripts into `.agents/hooks/`. Claude Code runs a script only if
+its settings have an entry for it, so `sync` also adds an entry to
+`.claude/settings.json`. If that file is a link, `sync` changes the file that it points
+to. It does not add a second entry for a script that already has one, and it does not
+change your other settings.
 
-`check` fails when the entry is gone or the script is not executable. A guard that does not
-run looks the same as one that has nothing to say.
+When you remove a hook from the list, `hooks sync` deletes its scripts and its entry.
 
-A hook runs only in Claude Code, and only for the tools that its entry names. Under another
-harness, shell or tool, it does not run.
+`check` fails when the entry is missing or the script is not executable. Claude Code
+gives no error for a missing entry, so without `check` you might not notice that a guard
+has stopped running.
+
+A hook runs only in Claude Code, and only for the tools that its entry names. If an
+agent uses another program or another tool to run a command, the hook does not run.
 
 ## `git-guard`
 
-Stops a git command that would discard uncommitted work, and asks before one that can lose
-commits, stashes or branches. It runs before each command of the `Bash` tool.
+`git-guard` runs before each command of the `Bash` tool. It stops git commands that
+would discard uncommitted work, and asks you before git commands that can lose commits,
+stashes or branches.
 
-| Command | What it does |
+| Command | What the hook does |
 | --- | --- |
-| `git reset --hard`, `git checkout .`, `git clean -f`, a forced `git checkout` or `git switch`, `git checkout` with paths, `git rm -f` | looks at the state of the repository. A clean one: allowed. One with changes that would be lost: denied, with their paths. One that it cannot be sure of: asks |
-| a forced push, deleting a remote branch, `branch -D`, `stash drop` and `clear`, `restore` onto the worktree, `worktree remove --force`, `filter-branch`, moving a branch that exists | asks |
+| `git reset --hard`, `git checkout .`, `git clean -f`, a forced `git checkout` or `git switch`, `git checkout` with paths, `git rm -f` | runs `git status`. If no changes would be lost, it allows the command. If some would be lost, it denies the command and lists them. If it cannot tell which repository the command is for, it asks you |
+| a forced push, deleting a remote branch, `branch -D`, `stash drop` and `clear`, `restore` onto the worktree, `worktree remove --force`, `filter-branch`, moving a branch that exists | asks you |
 
-It backs up the rule to ask first, and does not replace it. The comment at the top of
-[the script](../../hooks/git-guard/git-guard-pretooluse.sh) has the full list.
+Keep a rule in your `AGENTS.md` that agents ask before such commands. The hook reads
+only the text of a command and can miss one. The comment at the top of [the
+script](../../hooks/git-guard/git-guard-pretooluse.sh) lists every command that it looks
+for.
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
-| `trunks` | `"main"` | the branches that work lands on, with spaces between them. In a harness that takes an ask for a yes, deleting one of these on the remote is denied |
-| `message-commands` | `[]` | commands of the repository that read a commit message from a heredoc, such as `["just commit"]`. The guard then does not take the text of the message for a command |
+| `trunks` | `"main"` | the branches that work is merged into, separated by spaces. If the program that runs the hook does not wait for your answer, the hook denies a command that deletes one of them on the remote |
+| `message-commands` | `[]` | commands of your repository that read a commit message from a heredoc, such as `["just commit"]`. The hook ignores git commands that are quoted in such a message |
 
-It needs `jq`. Without it, it says on each command that nothing was checked. The variable
-`GUARD_ASK_ENFORCED` tells it which kind of harness runs it: `1` when an ask waits for a
-person, and `0` when it does not. Without the variable it takes a harness for the first kind,
-unless it recognizes ZCode.
+The hook needs `jq`. If `jq` is missing, the hook lets each command run and prints a
+warning that it was not checked.
+
+Some programs continue without an answer when a hook asks. For those, the hook denies
+most of the commands that it would otherwise ask about. It recognizes ZCode as such a
+program. For any other one, set the environment variable `GUARD_ASK_ENFORCED` to `0`.
 
 ## `session-start`
 
-Tells the agent the state of the repository when a session starts: the machine, the branch,
-whether this is the main checkout or a worktree, how many paths have changes, and whether the
-checkout is behind the trunk.
+`session-start` runs when a session starts, and tells the agent the state of the
+repository: the name of the machine, the branch, whether the checkout is a worktree, and
+how many files have changes. On the branch `trunk`, it also says how many commits the
+checkout is behind `origin`.
 
-When the repository has a folder `.githooks` and git does not use it, it also sets
-`core.hooksPath` to that folder, and says so.
+If the repository has a folder `.githooks` and the git setting `core.hooksPath` is
+empty, the hook sets it to `.githooks`, so that git runs the hooks in that folder. It
+tells the agent that it did.
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
-| `trunk` | `"main"` | the branch whose distance from `origin` it reports |
+| `trunk` | `"main"` | the branch that work is merged into |
 
-For lines of its own, a repository adds an executable, `.agents/hooks/session-start-extra`, in
-any language. It runs at the top of the repository, for 10 seconds at most, and what it prints
-is added.
+To tell the agent more, add an executable file `.agents/hooks/session-start-extra`, in
+any language. The hook runs it at the top of the repository and adds its output. The
+file has 10 seconds to finish.
 
 ## The rules
 
-Rules go into `.claude/rules/helen/`, beside your own and never over them. They have no
-settings.
+`rules sync` writes the rules into `.claude/rules/helen/`, so it never overwrites a rule
+of yours. The rules have no settings.
 
-| Rule | Read with | About |
+| Rule | When Claude Code reads it | Subject |
 | --- | --- | --- |
-| [`nix`](../../rules/nix.md) | `.nix` files | traps in how Nix reads a file, that evaluate and still do the wrong thing |
-| [`scripts`](../../rules/scripts.md) | shell and Python files, and justfiles | how to write a script, a recipe or a test |
+| [`nix`](../../rules/nix.md) | when it opens a `.nix` file | mistakes in Nix code that evaluate without an error |
+| [`scripts`](../../rules/scripts.md) | when it opens a shell or Python file, or a justfile | how to write a script, a recipe or a test |
 
-When your repository has a rule with the same name, `rules compare` names it. Take out what
-both say.
+If your repository has a rule with the same name, `rules compare` names it. Delete the
+parts of your rule that the shared one repeats.

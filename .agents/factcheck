@@ -1,19 +1,19 @@
-# The settings of factcheck (https://github.com/NireBryce/factcheck), which compares the
-# docs with the repository. wiki/meta/00-INDEX.md says what else checks them.
+# Settings for factcheck (https://github.com/NireBryce/factcheck), which compares the docs
+# with the repository. wiki/meta/00-INDEX.md describes the other checks on the docs.
 #
-# `paths` stays off: the docs name files of the repositories that use helen, such as
-# `config.toml`, and it reports each one.
+# Do not turn on the check `paths`. It reports each name of a file that is not in this
+# repository, and the docs name many files of the repositories that use helen.
 
 [scopes]
 docs = ["README.md", "AGENTS.md", "book/src/**/*.md", "wiki/**/*.md",
         ".agents/skills/*/SKILL.md", "plugins/*/skills/*/SKILL.md"]
-# The pages with a date and a list of contents. A chapter of the book has neither.
+# These pages need a date and a table of contents. The chapters of the book have neither.
 pages = ["wiki/**/*.md"]
 
 [contents]
 exempt = ['^wiki/concepts/']
 
-# The glossary grows without a limit. The page of recent concepts has one.
+# The glossary has no word limit. tests/test_docs.py checks the limit of recent.md.
 [siblings]
 exempt = ['^wiki/concepts/glossary\.md$']
 

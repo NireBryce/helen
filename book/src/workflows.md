@@ -1,7 +1,7 @@
 # Workflows
 
-`helen.py actions` writes GitHub Actions workflows into `.github/workflows/`, and keeps every
-action that the repository uses at an exact commit.
+`helen.py actions` writes GitHub Actions workflows into `.github/workflows/`. It also
+sets each action that your workflows use to a fixed commit.
 
 ```toml
 [actions]
@@ -11,79 +11,87 @@ workflows = ["update-flake-lock"]
 base = "main"
 ```
 
-The commands are in [Commands](commands.md). `source`, `ref` and `trusted` are in [The config
-folder](config.md#sources).
+[Commands](commands.md) describes `actions compare`, `actions sync` and the others. [The config
+folder](config.md#sources) describes the keys `source`, `ref` and `trusted`.
 
 ## Replacing a workflow that you have
 
-Commit first, then run `actions compare`. A part of what it prints, for a repository that has
-an `update-flake-lock.yml` of its own:
+1. Commit your workflow. helen refuses to replace a file with uncommitted changes.
+2. Run `actions compare`. This is part of its output for a repository that already has a
+   file `update-flake-lock.yml`:
 
-```text
-.github/workflows/update-flake-lock.yml would be replaced by the one from helen
-  only in this repository's:
-  - cron: 0 9 * * 1
-  - permission: contents: write (every job)
-  only in the new one:
-  + cron: 17 9 * * 1
-  + permission: contents: read (job update)
-  named in, so read whether it stays true:
-    docs/updates.md:1:`update-flake-lock.yml` runs on Mondays at 09:00 UTC.
-.github/workflows/check.yml: actions/checkout v4 -> v7.0.1, another major version
-```
+   ```text
+   .github/workflows/update-flake-lock.yml would be replaced by the one from helen
+     only in this repository's:
+     - cron: 0 9 * * 1
+     - permission: contents: write (every job)
+     only in the new one:
+     + cron: 17 9 * * 1
+     + permission: contents: read (job update)
+     named in, so read whether it stays true:
+       docs/updates.md:1:`update-flake-lock.yml` runs on Mondays at 09:00 UTC.
+   .github/workflows/check.yml: actions/checkout v4 -> v7.0.1, another major version
+   ```
 
-For each line with `-`, decide whether the repository relies on it. When it does and there is
-a setting for it, set it and compare again. When there is none, keep your own workflow, or
-[add a setting to helen](../../wiki/guides/changing-a-shared-file.md).
-
-Then run `actions sync --seen <key>` with the key at the end of the output, and correct the
-docs that it named.
+3. For each line that starts with `-`, decide whether your repository needs that
+   behavior. If it does, look for a setting that keeps it, and run `compare` again. If
+   there is no setting, keep your own workflow, or [add a setting to
+   helen](../../wiki/guides/changing-a-shared-file.md).
+4. Run `actions sync --seen <key>`, with the key from the end of the output.
+5. Correct the docs that `compare` listed under `named in`.
 
 ## `update-flake-lock`
 
-Opens a pull request each week that updates `flake.lock`. When a run fails, or the token is
-about to expire, it opens an issue or adds to the one that is open.
+This workflow opens a pull request each week that updates `flake.lock`. If a run fails,
+or the token is about to expire, it opens an issue. If its issue is still open, it adds
+a comment there.
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
-| `base` | none; it has to be set | the branch that the pull request goes to |
-| `flakes` | `["."]` | the directory of each flake. Each one gets a pull request of its own |
-| `cron` | `"17 9 * * 1"` | when it runs, in UTC |
-| `token` | `"FLAKE_LOCK_TOKEN"` | the name of the secret with the token |
-| `branch` | `"update-flake-lock"` | the branch of the pull request. With several flakes, each one that is not at the top adds its directory |
+| `base` | none; the setting is required | the branch that the pull request goes to |
+| `flakes` | `["."]` | the folder of each flake. Each flake gets its own pull request |
+| `cron` | `"17 9 * * 1"` | when the workflow runs, in UTC |
+| `token` | `"FLAKE_LOCK_TOKEN"` | the name of the Actions secret that contains the token |
+| `branch` | `"update-flake-lock"` | the branch of the pull request. If there are several flakes, the workflow adds the folder of each one that is not at the top |
 | `issue-title` | `"update-flake-lock needs attention"` | the title of the issue |
-| `review` | none | text for the person who reads the pull request |
-| `after-update` | none | a command of the repository that runs after each update, for files that have to follow the lock file |
-| `auto-merge` | `false` | `true` to let a pull request merge by itself once its required checks pass |
+| `review` | none | text to add to the description of the pull request |
+| `after-update` | none | a command to run after each update, for files that depend on the lock file |
+| `auto-merge` | `false` | set it to `true` to merge each pull request when its required checks pass |
 
-**The token.** Add a fine-grained token for this repository only, with "Contents" and "Pull
-requests" read and write, as an Actions secret with the name in `token`. It cannot be the
-`GITHUB_TOKEN` that every workflow has: a pull request that this one opens starts no
-workflow, so its required checks never report.
+**The token.** Create a fine-grained token for this repository, with read and write
+access to "Contents" and "Pull requests". Save it as an Actions secret with the name in
+`token`. The `GITHUB_TOKEN` that GitHub gives every workflow does not work here: a pull
+request that it opens starts no workflows, so the required checks never finish.
 
-**`after-update`** does not get the token. What the command changes goes into the same pull
-request, as a second commit. The variable `FLAKE` has the directory of the flake.
+**`after-update`.** The changes that the command makes become a second commit in the
+same pull request. The command does not have the token. The environment variable `FLAKE`
+contains the folder of the flake.
 
-**`auto-merge`** needs two things on GitHub: "Allow auto-merge" in the settings, and a rule on
-the base branch that requires the checks. Nobody reads the update before it lands, so it is as
-safe as those checks.
+**`auto-merge`.** Turn on "Allow auto-merge" in the settings on GitHub, and add a rule
+for the base branch that requires your checks. Nobody reads these updates before they
+are merged, so turn this on only if your checks would catch a bad update.
 
 ## Versions of actions
 
-helen keeps one list of actions, each with a full commit and its version, in
-[`actions/pins.toml`](../../actions/pins.toml). `actions list` prints it. A tag such as `v4`
-can be moved to another commit by whoever owns the action, and a commit cannot.
+A tag such as `v4` can be moved to a different commit by the owner of the action. helen
+therefore uses the full commit, and writes the version in a comment after it. The list
+of actions with their commits is [`actions/pins.toml`](../../actions/pins.toml);
+`actions list` prints the versions.
 
-`actions sync` sets these versions in the workflow that it writes and in your own workflows
-too. An action that is not on the list stays as it is, and when it is not at a commit, `sync`
-names it under `left to do`. `check` then fails when an action in `.github/workflows/` is not
-at a commit, or not at the one in the lock file.
+`actions sync` writes these commits into the workflow from helen and also into your own
+workflows. If one of your actions is not in helen's list, `sync` does not change it. If
+that action has a tag or a branch as its version, `sync` prints it as `left to do`.
 
-helen looks for new versions each day. It takes a release with the same major version 10 days
-after it came out, so that there is time for somebody to find a problem. Another major version
-also waits for a person to read it. A release that fixes a security advisory waits only for a
-person. Your repository gets them with `actions sync --update`.
+`check` reads every workflow in `.github/workflows/`. It fails when the version of an
+action is not a commit, or when an action from helen's list has a different commit than
+the lock file.
 
-**When something else updates your versions**, such as Dependabot, set `pins = false` in
-`[actions]`. helen then leaves your own workflows alone. Add the workflow that helen writes to
-`exclude-paths` in `dependabot.yml`, because `check` fails on an edit to it.
+helen looks for new versions each day. It takes a release with the same major version 10
+days after it came out, so that there is time for somebody to find a problem. A person
+has to approve a new major version. A release that fixes a security advisory also needs
+approval, but not the 10 days. To get the new versions, run `actions sync --update`.
+
+**If Dependabot updates your actions**, both programs would change the same lines. Set
+`pins = false` in `[actions]`, so that helen changes only the workflows that it writes.
+Then add those workflows to `exclude-paths` in `dependabot.yml`, because `check` fails
+when Dependabot edits them.

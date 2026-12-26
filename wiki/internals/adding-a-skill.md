@@ -2,59 +2,65 @@
 
 _Last modified: 2026-12-26_
 
-A skill comes to helen when more than one repository would use it. This page lists the files
-that a new skill touches. The rules for its text are in [`AGENTS.md`](../../AGENTS.md), under
-"What belongs in a shared skill" and "Writing a skill".
+Add a skill to helen when more than one repository would use it. This page lists the
+files to create or change. [`AGENTS.md`](../../AGENTS.md) has the rules for the text of
+a skill, under "What belongs in a shared skill" and "Writing a skill".
 
 ## Contents
 
-- [A skill that a repository has already](#a-skill-that-a-repository-has-already)
-- [The files](#the-files)
-- [A new plugin](#a-new-plugin)
-- [What the tests see](#what-the-tests-see)
+- [Move a skill from another repository](#move-a-skill-from-another-repository)
+- [Files to create or change](#files-to-create-or-change)
+- [Add a plugin](#add-a-plugin)
+- [Test the skill](#test-the-skill)
 
-## A skill that a repository has already
+## Move a skill from another repository
 
-Start an agent in a helen checkout, and ask it to move the skill. It then follows
-[`move-skill-to-helen`](../../.agents/skills/move-skill-to-helen/SKILL.md), which splits the
-text into the shared part and that repository's extension, checks it for private names, and has
-another agent try the result. That skill is only for work on helen, so it is in
-`.agents/skills/` and in no plugin.
+1. In the repository that has the skill, list the names that must not be published. Add
+   them to `.helen/config.toml`:
 
-It needs a list of names that must not be published, in the `config.toml` of the repository that
-the skill comes from:
+   ```toml
+   [move-skill]
+   private = ["myhost", "myaccount"]
+   ```
 
-```toml
-[move-skill]
-private = ["myhost", "myaccount"]
-```
+2. Start an agent in a helen checkout, and ask it to move the skill. It follows
+   [`move-skill-to-helen`](../../.agents/skills/move-skill-to-helen/SKILL.md). That
+   skill separates the text into a shared skill and an extension, checks for private
+   names, and tests the result.
 
-## The files
+`move-skill-to-helen` is in `.agents/skills/` and belongs to no plugin, because it is
+useful only in helen.
+
+## Files to create or change
 
 | File | What to do |
 | --- | --- |
-| `plugins/<plugin>/skills/<name>/SKILL.md` | write the skill. Its first step reads the extension |
-| `plugins/<plugin>/skills/<name>/scripts/` | a step that is the same every time, [as a script](writing-a-script.md) |
-| `.agents/skills/<name>` | a link to the skill, for a session that starts in helen: `ln -s ../../plugins/<plugin>/skills/<name> .agents/skills/<name>` |
-| `tests/test_<script>.py` | the tests of the script, with a case that it has to refuse |
-| `book/src/skills.md` | a row in the table of its plugin, and a table for its settings |
+| `plugins/<plugin>/skills/<name>/SKILL.md` | write the skill. Its first step has to tell the agent to read the extension |
+| `plugins/<plugin>/skills/<name>/scripts/` | add a [script](writing-a-script.md) for each step that is the same every time |
+| `.agents/skills/<name>` | link to the skill, so that agents that start in helen find it: `ln -s ../../plugins/<plugin>/skills/<name> .agents/skills/<name>` |
+| `tests/test_<script>.py` | test the script, including a case that it has to refuse |
+| `book/src/skills.md` | add the skill to the table of its plugin. If its script has settings, add a table for them |
 
-## A new plugin
+## Add a plugin
 
-A plugin is about one tool or one kind of work, so that a repository installs only what it
-uses. It needs `plugins/<plugin>/.claude-plugin/plugin.json`, and an entry in
-`.claude-plugin/marketplace.json` with the same name and description. `claude plugin validate`
-checks both. Add a section to `book/src/skills.md`.
+Each plugin is for one tool or one type of work, so that people install only the skills
+that they use. To add a plugin:
 
-## What the tests see
+1. Create `plugins/<plugin>/.claude-plugin/plugin.json`.
+2. Add an entry to `.claude-plugin/marketplace.json`, with the same name and
+   description.
+3. Run `claude plugin validate`.
+4. Add a section for the plugin to `book/src/skills.md`, and a row to the table in
+   `README.md`.
 
-`tests/test_skills.py` fails on a wrong frontmatter, a missing "Form" line or "Applies to"
-section, a skill that does not name its extension, a missing link, and a plugin that the
-marketplace does not list. `tests/test_docs.py` fails when the book lacks the skill, one of its
-scripts or a setting.
+## Test the skill
 
-They do not see whether an agent finds the skill and follows it. `try_skill.py`, in
-`move-skill-to-helen`, starts an agent on a throwaway repository to show that. It uses the
-user's account, so ask first.
+`tests/test_skills.py` checks the format of the skill, the link in `.agents/skills/`,
+and the entry of the plugin. `tests/test_docs.py` checks that the book lists the skill,
+its scripts and its settings.
 
-See also: [the skills](../../book/src/skills.md) · [inside helen](00-INDEX.md)
+Neither test shows whether an agent finds the skill and follows it. To test that, run
+`try_skill.py` from `move-skill-to-helen`. It starts an agent on a temporary repository.
+The agent uses the user's account, so ask the user first.
+
+See also: [the skills](../../book/src/skills.md) · [changing helen](00-INDEX.md)
