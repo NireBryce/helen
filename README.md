@@ -23,7 +23,7 @@ is added when more than one repo would use it.
 
 | Plugin | For |
 | --- | --- |
-| `agent-workflow` | working in a repo as an agent: worktrees, landing changes, handoffs, bugs and issues, git history, and facts that stay true |
+| `agent-workflow` | working in a repo as an agent: worktrees, landing changes, handoffs, bugs and issues, git history, lessons, and facts that stay true |
 | `docs-hygiene` | keeping docs and comments clear and true: correcting them with the code, auditing them, writing wiki pages, and making prose plain |
 | `nix-flakes` | adding or updating one input of a Nix flake |
 
