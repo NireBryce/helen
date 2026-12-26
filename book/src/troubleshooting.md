@@ -18,6 +18,7 @@ that varies, such as a file name.
 | `extension of no listed skill: …` | there is an extension for a skill that is not in the list `skills` | add the skill to the list, or rename or delete the extension |
 | `Claude Code does not see …` | `.claude/skills` is a folder instead of a link, so Claude Code does not find the skills in `.agents/skills/` | move the skills in that folder to `skills/local/`, delete the folder, and run `sync` |
 | `synced from uncommitted edits; …` | you ran `sync --from` with a helen checkout that had uncommitted changes | merge the changes into helen, then run `sync --update` |
+| `not synced: …` | `sync --all` updated the other kinds of files, and these refused | read the message above it, under the name of the kind |
 | `refusing to remove …` | `add` would delete a file with uncommitted changes | commit the file. If the changes are not yours, ask their author first |
 | `cannot edit \`skills\` in …` | `add` cannot change the list `skills` without changing other parts of `config.toml` | add the name yourself, then run `sync` |
 

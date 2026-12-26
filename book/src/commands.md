@@ -55,6 +55,7 @@ common YAML. Read the old workflow yourself before you replace it.
 | `--update` | `sync`, `add`, `compare` | copy from the newest commit of the source instead of the commit in the lock file |
 | `--from DIR` | `sync`, `add`, `compare` | copy from a local checkout of the source, uncommitted changes included. `check` fails until you sync from a commit |
 | `--force` | `sync` | overwrite files that `sync` wrote and somebody edited |
+| `--all` | `sync` for the skills | also run `<kind> sync` for each kind that has a table in `config.toml`, with the same `--update` and `--force`. `--from` applies to the tables whose `source` is `"helen"`. If one of them refuses, the others still run, and the exit status is 1 |
 | `--seen KEY` | `<kind> sync` | confirm the change that `compare` printed with this key. Use the same `--update` and `--from` options for both commands |
 
 ## Network

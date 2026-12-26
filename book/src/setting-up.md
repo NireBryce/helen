@@ -88,9 +88,17 @@ changes no files. If your repository has a command that runs all of its checks, 
 
 ## Take newer versions
 
-Skills, workflows, templates, hooks, rules and checks are updated separately. Run the commands
-for the ones that you use, and start with the skills, because the first command also
-updates `helen.py`:
+This command updates everything that `config.toml` lists, and `helen.py` itself:
+
+```sh
+python3 .helen/helen.py sync --all --update
+```
+
+If `sync` would change a file that helen did not write, that kind of file is not updated,
+and the last line names it. Run `compare` for it, as in [Sharing hooks, rules and
+templates](shared-files.md).
+
+You can also update one kind and leave the others at their commit:
 
 ```sh
 python3 .helen/helen.py sync --update            # the skills, and helen.py
