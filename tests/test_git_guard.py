@@ -890,6 +890,97 @@ def path_without_jq():
     return directory
 
 
+class TakingOneSide(GuardCase):
+    """`checkout --ours` and `--theirs` on a path in conflict. Both sides are in the
+    commits, and `checkout -m` makes the conflict again."""
+    script = HOOKS / "git-guard-pretooluse.sh"
+
+    def conflict(self, command):
+        """A repository in which this command stopped at a conflict in
+        tracked.txt, with own.txt changed beside it."""
+        repo = make_repo("git-guard-side-")
+        self.addCleanup(shutil.rmtree, repo, ignore_errors=True)
+        git(repo, "config", "user.email", "t@t")
+        git(repo, "config", "user.name", "t")
+        (repo / "own.txt").write_text("a\n")
+        (repo / "folder").mkdir()
+        (repo / "folder/tracked.txt").write_text("a\n")
+        git(repo, "add", ".")
+        git(repo, "commit", "-qm", "own")
+        git(repo, "branch", "other")
+        for branch in ("other", "main"):
+            git(repo, "switch", "-q", branch)
+            for name in ("tracked.txt", "folder/tracked.txt"):
+                (repo / name).write_text(f"{branch}\n")
+            git(repo, "commit", "-qam", branch)
+        stopped = subprocess.run(["git", "-C", str(repo), *command],
+                                 capture_output=True, text=True)
+        self.assertNotEqual(stopped.returncode, 0, stopped.stdout)
+        self.assertIn("UU tracked.txt", git(repo, "status", "--porcelain"))
+        return repo
+
+    def test_a_path_in_conflict_passes(self):
+        for command in (["rebase", "other"], ["merge", "other"],
+                        ["cherry-pick", "other"]):
+            repo = self.conflict(command)
+            for side in ("--ours", "--theirs"):
+                for paths in ("tracked.txt", "-- tracked.txt",
+                              "tracked.txt folder/tracked.txt", "-- folder"):
+                    with self.subTest(command=command[0], side=side, paths=paths):
+                        self.assertPass(self.script, f"git checkout {side} {paths}",
+                                        cwd=repo)
+                        self.assertPass(
+                            self.script,
+                            f"git -C {repo} checkout {side} {paths} && git status")
+
+    def test_a_path_that_is_only_changed_is_denied(self):
+        repo = self.conflict(["merge", "other"])
+        (repo / "own.txt").write_text("mine\n")
+        for paths in ("own.txt", "tracked.txt own.txt", "-- own.txt tracked.txt"):
+            out = self.assertDeny(self.script, f"git checkout --ours {paths}",
+                                  "own.txt", cwd=repo)
+            # Only what would be lost is named.
+            self.assertNotIn("UU", out["hookSpecificOutput"][
+                "permissionDecisionReason"])
+
+    def test_a_folder_counts_what_is_changed_in_it(self):
+        repo = self.conflict(["merge", "other"])
+        for command in ("git checkout --ours .", "git checkout --theirs -- ."):
+            self.assertPass(self.script, command, cwd=repo)
+        (repo / "own.txt").write_text("mine\n")
+        for command in ("git checkout --ours .", "git checkout --theirs -- ."):
+            self.assertDeny(self.script, command, "own.txt", cwd=repo)
+
+    def test_paths_that_the_command_does_not_name(self):
+        repo = self.conflict(["merge", "other"])
+        for command in ("git checkout --ours --pathspec-from-file=list",
+                        "git checkout -f --ours tracked.txt"):
+            self.assertDeny(self.script, command, "tracked.txt", cwd=repo)
+
+    def test_another_command_on_a_path_in_conflict_is_denied(self):
+        repo = self.conflict(["merge", "other"])
+        for command in ("git checkout -- tracked.txt", "git checkout HEAD tracked.txt",
+                        "git checkout --conflict=merge tracked.txt",
+                        "git rm -f tracked.txt", "git reset --hard"):
+            self.assertDeny(self.script, command, "tracked.txt", cwd=repo)
+
+    def test_with_nothing_in_progress_it_is_denied(self):
+        # A stash that does not apply leaves a conflict, and no commit has its sides.
+        repo = make_repo("git-guard-stash-")
+        self.addCleanup(shutil.rmtree, repo, ignore_errors=True)
+        git(repo, "config", "user.email", "t@t")
+        git(repo, "config", "user.name", "t")
+        (repo / "tracked.txt").write_text("stashed\n")
+        git(repo, "stash", "-q")
+        (repo / "tracked.txt").write_text("committed\n")
+        git(repo, "commit", "-qam", "x")
+        subprocess.run(["git", "-C", str(repo), "stash", "pop", "-q"],
+                       capture_output=True)
+        self.assertIn("UU tracked.txt", git(repo, "status", "--porcelain"))
+        self.assertDeny(self.script, "git checkout --theirs tracked.txt",
+                        "tracked.txt", cwd=repo)
+
+
 class MissingJq(unittest.TestCase):
     def test_it_says_that_it_did_not_check(self):
         directory = path_without_jq()
