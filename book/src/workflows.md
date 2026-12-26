@@ -79,6 +79,11 @@ too. An action that is not on the list stays as it is, and when it is not at a c
 names it under `left to do`. `check` then fails when an action in `.github/workflows/` is not
 at a commit, or not at the one in the lock file.
 
+helen looks for new versions each day. It takes a release with the same major version 10 days
+after it came out, so that there is time for somebody to find a problem. Another major version
+also waits for a person to read it. A release that fixes a security advisory waits only for a
+person. Your repository gets them with `actions sync --update`.
+
 **When something else updates your versions**, such as Dependabot, set `pins = false` in
 `[actions]`. helen then leaves your own workflows alone. Add the workflow that helen writes to
 `exclude-paths` in `dependabot.yml`, because `check` fails on an edit to it.

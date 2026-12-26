@@ -55,6 +55,10 @@ runs from a git hook would act on the repository of the hook.
 `.github/workflows/check.yml` runs on each pull request, and on each push to `main`. It runs the
 tests on the oldest and the newest supported Python, and factcheck on the docs.
 
+`.github/workflows/update-pins.yml` runs each day. It opens the pull requests that change
+`actions/pins.toml`, by what `scripts/update_pins.py` finds. The description at the top of each of
+the two says what waits for a person.
+
 No test runs `actionlint` on the workflows that helen writes. Run it by hand after a change to
 one ([steps](adding-a-shared-file.md#check-it)).
 
