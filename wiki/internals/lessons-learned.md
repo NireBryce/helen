@@ -27,7 +27,7 @@ a script that searches, merges or deletes.
 | 2026-12-25: a test of `ship.py ready` had a time limit of 0.6 seconds, and failed on a slow CI runner (31525ab). | Give a test that expects success a long time limit. | `tests/test_ship.py` |
 | 2026-12-25: after a skill moved to helen, other files still named its old step numbers, which now belonged to different steps (d7b4c7b). | Keep the number of a step once another file cites it, and search for citations when you move a skill. | `AGENTS.md`; `.agents/skills/move-skill-to-helen/SKILL.md` |
 | 2026-12-26: the README said that `helen.py --help` describes the format of a source file. The command prints only the first paragraph of that description (59f6748). | Run a command before you write what it does. | `wiki/meta/styleguide.md` |
-| 2026-12-26: the first version of the book and the wiki was committed without a read-through for "Writing plainly", and had to be rewritten. | Read each page through as a reader who has not seen the other pages, before you commit it. | `wiki/meta/styleguide.md` |
+| 2026-12-26: the first version of the book and the wiki was committed without a read-through for "Writing plainly", and had to be rewritten. | Follow the skill `plain-prose` before you commit text that you wrote. | `AGENTS.md`; `plugins/docs-hygiene/skills/plain-prose/SKILL.md` |
 
 ## Add a lesson
 

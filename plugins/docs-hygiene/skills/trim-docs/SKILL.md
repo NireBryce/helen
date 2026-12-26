@@ -18,7 +18,7 @@ Do not use it for:
 - a claim that is wrong or out of date, when that is the task: correct it;
 - comments in code. For code that is hard to follow, use skill
   `explain-tricky-code`;
-- wording that is unclear, when shorter text is not the goal.
+- wording that is unclear, when shorter text is not the goal; use skill `plain-prose`.
 
 ## Why this exists
 

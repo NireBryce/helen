@@ -16,6 +16,8 @@ for writing it are in the [style guide](styleguide.md).
 
 - [styleguide.md](styleguide.md) says where to put a page, what every page contains, and
   how to check its wording.
+- [language-examples.md](language-examples.md) shows passages before and after they were
+  rewritten in plain prose.
 - [concepts/recent.md](../concepts/recent.md) and
   [concepts/glossary.md](../concepts/glossary.md) define helen's terms. The skill
   `wiki-concepts` says how to add an entry.
@@ -30,7 +32,7 @@ for writing it are in the [style guide](styleguide.md).
 
 These checks cannot tell whether a sentence is true or easy to understand. To check the
 facts, use the skill `wiki-fact-check` for some pages or `docs-audit-all` for all of
-them. To check the wording, follow [Read it through](styleguide.md#read-it-through).
+them. To check the wording, follow the skill `plain-prose`.
 
 ## Run the checks
 

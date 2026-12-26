@@ -175,6 +175,9 @@ This applies to everything written here: this file, skills, the README, commit
 messages and PR bodies. The readers are agents and contributors who have not
 seen the history, and they need to act on the text.
 
+Follow skill `plain-prose` before you commit or send text that you wrote. It has the
+steps for a read-through, and examples of sentences that break the rules below.
+
 - Lead with the instruction or fact, then give the reason in one sentence.
 - A heading is for navigation and the text under it is for clarity. Readers
   skim without re-reading the heading, so the text has to make sense without
@@ -230,7 +233,7 @@ bodies, where a face carries no meaning. A subagent skips the turn prefix.
 who use helen. `wiki/` has guides, and pages for changing helen.
 
 - Read `wiki/meta/styleguide.md` before you write a page or a chapter. Before you commit
-  it, do the read-through under "Read it through" there. No test checks the wording.
+  it, follow skill `plain-prose`, because no test checks the wording.
 - When a change makes a doc stale, fix the doc in the same change (skill `docs-sync`).
 - Add each new skill, setting, option and message to the book. `tests/test_docs.py` fails
   when a skill, a setting or an option is missing.

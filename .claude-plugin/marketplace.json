@@ -16,7 +16,7 @@
     {
       "name": "docs-hygiene",
       "source": "./plugins/docs-hygiene",
-      "description": "Keeping docs and comments clear and true: correcting them with the code, auditing them, writing wiki pages, tightening prose, and explaining hard code"
+      "description": "Keeping docs and comments clear and true: correcting them with the code, auditing them, writing wiki pages, making prose plain or shorter, and explaining hard code"
     }
   ]
 }

@@ -61,22 +61,10 @@ Link from the first kind to the second, and do not copy tables between them.
 
 ## Read it through
 
-Before you commit a page, read it once as somebody who found it with a search and has
-not seen any other page. Rewrite each sentence that this reader would have to read
-twice. These are the most common problems, with examples from the first version of this
-wiki, which was rewritten on 2026-12-26:
-
-| Problem | Before | After |
-| --- | --- | --- |
-| The reader has to work out what the sentence means | A hook that nothing runs looks the same as one that has nothing to say. | `check` also reports a hook that has no entry in the settings, because Claude Code gives no error for it. |
-| "It", "both" or "the others" refers to something further up | helen touches neither. | helen does not change skills in either place. |
-| A saying stands in place of an instruction | The name of a branch proves nothing. | Do not decide from its name whether a branch was merged. |
-| A term is used before it is explained | Then the other kinds | Add rules, templates, hooks and workflows |
-| "X, and not Y" says something that X says alone | Give the command, and not a description of it. | Write the exact command. |
-| The heading is needed to understand the text | under "Network": `check` and `list` use none. | `list` and `check` do not use the network. |
-
-When you rewrite a sentence, compare the new meaning with the code. A clear sentence
-that is wrong does more harm than an unclear one.
+Follow the skill
+[`plain-prose`](../../plugins/docs-hygiene/skills/plain-prose/SKILL.md) before you commit
+a page. It has the steps for the read-through, and the most common problems with an
+example of each. [Language examples](language-examples.md) has longer ones.
 
 ## Link, and do not repeat
 
