@@ -31,14 +31,13 @@ a script that searches, merges or deletes.
 
 ## Add a lesson
 
-Add a lesson when somebody committed a mistake that a rule would have prevented.
+Follow the skill
+[`record-a-lesson`](../../plugins/agent-workflow/skills/record-a-lesson/SKILL.md). These
+rules apply only to this page:
 
-1. Write the rule in the file that people read for that type of work: `AGENTS.md`, a
-   skill, a wiki page, or the text at the top of a script.
-2. Add a row at the end of the table. Give the date, describe the mistake in one or two
-   sentences, and name the commit that corrected it.
-3. Run `factcheck check`. It fails if "Home" is empty or names a file that does not
-   exist.
+- Add the row at the end of the table, and name the commit that corrected the mistake.
+- Every lesson needs a Home. `factcheck check` fails if "Home" is empty or names a file
+  that does not exist.
 
 Do not add lessons from other repositories.
 

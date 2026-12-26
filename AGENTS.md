@@ -250,7 +250,7 @@ who use helen. `wiki/` has guides, and pages for changing helen.
   when a skill, a setting or an option is missing.
 - Read `wiki/internals/writing-a-script.md` before you change a script.
 - When somebody committed a mistake that a rule would have prevented, add it to
-  `wiki/internals/lessons-learned.md`.
+  `wiki/internals/lessons-learned.md` before you end the task (skill `record-a-lesson`).
 - Give the date with each claim about the state of the repo. The book has no dates.
 - Run `factcheck check`, as CI does. If factcheck is not installed, say in your report that
   you did not run it.

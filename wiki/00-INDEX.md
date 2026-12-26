@@ -27,6 +27,7 @@ who change helen. Two other places hold the rest of the documentation:
 | Add helen to a repository that already has skills, hooks or workflows | [guides/adopting-helen.md](guides/adopting-helen.md) |
 | Write down what is true only for your repository | [guides/writing-an-extension.md](guides/writing-an-extension.md) |
 | Correct a mistake in a file that helen wrote | [guides/changing-a-shared-file.md](guides/changing-a-shared-file.md) |
+| Keep a page of mistakes and the rules that prevent them | [guides/keeping-a-lessons-page.md](guides/keeping-a-lessons-page.md) |
 | Look up a command, a setting or a message | the book's chapters on [commands](../book/src/commands.md), [the config folder](../book/src/config.md) and [messages](../book/src/troubleshooting.md) |
 | Add a skill to helen, or move one from another repository | [internals/adding-a-skill.md](internals/adding-a-skill.md) |
 | Add a workflow, a template, a hook, a rule or a check to helen | [internals/adding-a-shared-file.md](internals/adding-a-shared-file.md) |
