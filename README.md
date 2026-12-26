@@ -203,6 +203,10 @@ Other choices, all in `[actions]`:
 | `source = "file.toml"` | takes them from a file in this repo. `helen.py --help` has its format |
 | `pins = false` | leaves the versions of actions to the repo, for example when Dependabot updates them |
 
+`after-update` in `[actions.update-flake-lock]` is a command of the repo that runs after
+each update, for files that have to follow the lock file. It does not get the token. What it
+changes goes into the same pull request, as a second commit.
+
 `auto-merge = true` in `[actions.update-flake-lock]` lets each update merge once its
 required checks pass, with nobody reading it first. It is off by default.
 
