@@ -94,6 +94,7 @@ repo that has both gets an error.
 | `skills/local/<name>/` | you | a skill only this repo has |
 | `skills/remote/<name>/` | sync | an exact copy of a shared skill |
 | `lock.json` | sync | the helen commit the copies came from, and their hashes |
+| `actions-lock.json` | actions sync | the same for the workflows, with the versions |
 | `helen.py` | sync | a copy of the tool, so the repo can check itself |
 
 `sync` links the remote and local skills into `.agents/skills/`. Extensions and
@@ -142,6 +143,46 @@ To move to helen's newest commit, run `python3 .helen/helen.py sync
 --update`. To try an edit before it lands in helen, run sync with `--from
 <your helen checkout>`; `check` fails until the edit is committed there and
 synced again.
+
+## GitHub Actions in a repo
+
+helen can also keep a repo's workflows, and the versions of the actions that they
+use. This is new, and as of 2026-12-26 no repo uses it. Add a table to the repo's
+`config.toml`:
+
+```toml
+[actions]
+workflows = ["update-flake-lock"]
+
+[actions.update-flake-lock]
+base = "main"
+```
+
+Then run `actions sync`, and commit what it writes:
+
+```console
+$ python3 .helen/helen.py actions sync
+wrote .github/workflows/update-flake-lock.yml
+pinned 2 use(s) in .github/workflows/check.yml
+synced 1 workflow(s) from helen 4e2c9c9fbd01
+left to do: the Actions secret FLAKE_LOCK_TOKEN: a fine-grained token for ...
+```
+
+- `helen.py actions list`, in a helen checkout, prints the workflows, their settings
+  and the versions.
+- `source` in `[actions]` takes the setup from somewhere else: `"owner/name"` for
+  another repo, or the path of a `.toml` file in this one. `helen.py --help` has the
+  format. A repo of another owner has to be in `trusted`, because a workflow can read
+  the repo's secrets.
+- The repo's own workflows stay as they are, except that each action gets the version
+  that the source has, at a full commit. Set `pins = false` to leave the versions to
+  the repo, for example when Dependabot updates them.
+- `helen.py check` fails when a workflow from helen was edited, or an action is not
+  pinned to a commit.
+- helen never changes a setting or a secret on GitHub. `actions sync` prints what is
+  left to do there.
+- `auto-merge = true` in `[actions.update-flake-lock]` lets each update merge once its
+  required checks pass, with nobody reading it first. It is off by default.
 
 ## What goes in a shared skill
 
