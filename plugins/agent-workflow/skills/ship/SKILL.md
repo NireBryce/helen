@@ -122,7 +122,9 @@ how commits and pull requests are written.
    - **Exit status 1:** nothing was merged. If it refuses, go back to step 5, and ask
      again. If the merge fails, tell the user, and do not try again.
    - **Exit status 3:** the pull request is merged, and a later step failed, such as
-     deleting the branch on `origin`. Do not run `land` again. Go on with step 9.
+     deleting the branch on `origin`. Do not run `land` again. Go on with step 9. If it
+     says that it cannot tell whether the pull request was merged, look at it on GitHub
+     first.
 
 9. **Report what happened**: the merge commit, what became of the branch, and each
    line under "left to do". Run those commands only when they concern your own

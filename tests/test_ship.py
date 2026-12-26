@@ -58,10 +58,10 @@ if path == "pulls/7/merge":
     if state["auto_delete"]:
         hub("update-ref", "-d", "refs/heads/" + pull["head"]["ref"])
     pull.update(state="closed", merged=True, merge_commit_sha=made)
-    if state["lose_answer"]:
-        fail("timeout")
     if state.get("break_after_merge"):
         state["broken"].append("pulls/7")
+    if state["lose_answer"]:
+        fail("timeout")
     finish({"merged": True, "sha": made})
 if path == "pulls/7":
     later = state["later"].pop(0) if state["later"] else {}
@@ -538,6 +538,14 @@ class ShipTest(unittest.TestCase):
         self.assertNotIn("refusing", result.stdout)
         self.assertIn(BRANCH, self.branches())
         self.assertTrue(self.on_origin())
+
+    def test_nobody_can_tell_whether_it_was_merged(self):
+        self.state["break_after_merge"] = self.state["lose_answer"] = True
+        result = self.land()
+        self.assertEqual(result.returncode, 3, result.stdout)
+        self.assertIn("cannot tell whether 7 was merged", result.stdout)
+        self.assertNotIn("refusing", result.stdout)
+        self.assertIn(BRANCH, self.branches())
 
     def test_what_a_refusal_and_a_failed_step_return(self):
         self.refused("run ready and ask again", "--head", "abc")   # 1
