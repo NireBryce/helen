@@ -28,7 +28,8 @@ below are for changes to helen.
 | --- | --- |
 | `plugins/<plugin>/skills/<name>/` | one shared skill: `SKILL.md`, and `scripts/` when it needs them |
 | `.agents/skills/<name>/` | a link to each shared skill, and as real directories the skills for work on helen itself, which are not synced or published |
-| `scripts/helen.py` | `list`, `add`, `sync`, `check` and `actions`; its docstring defines a repo's config folder |
+| `scripts/helen.py` | `list`, `add`, `sync`, `check`, `actions` and `templates`; its docstring defines a repo's config folder |
+| `templates/` | the templates for pull requests and issues that `helen.py templates sync` writes |
 | `actions/` | the GitHub Actions workflows that `helen.py actions sync` writes, as templates, and `pins.toml`, the version of each action |
 | `tests/` | the tests, and the checks on each skill's shape |
 
@@ -138,6 +139,13 @@ back to that repo.
 - A value from a setting is written as `@name@`. Do not put one where a shell expands it
   outside quotes.
 - Run `actionlint` on the workflow that sync writes. No test here does that.
+
+## Files in `templates/`
+
+- They use the same `#: ` lines as a workflow, and `#: path: ` for where the file goes.
+- A question that only one repository would ask is a setting there, and not a line here.
+- Write a setting that is the whole value of a key in a form without quotes
+  (`description: @description@`): it is written as JSON, so a colon in it is safe.
 
 ## Writing plainly
 
