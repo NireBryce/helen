@@ -261,6 +261,10 @@ topics = ["nix", "scripts"]
 
 - `git-guard` stops a git command that would discard uncommitted work, and asks before one
   that can lose commits, stashes or branches. It needs `jq`.
+- `session-start` tells the agent the state of the repo when a session starts: branch,
+  worktree, changes, and whether the checkout is behind `trunk`. It also turns on the git
+  hooks in `.githooks`, when the repo has that folder. For lines of its own, a repo adds an
+  executable, `.agents/hooks/session-start-extra`.
 - `hooks sync` adds the entry to `.claude/settings.json` and leaves the rest of the file
   alone. `check` fails when the entry is gone.
 - Rules go into `.claude/rules/helen/`, beside the repo's own.
