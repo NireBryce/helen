@@ -592,6 +592,11 @@ def cmd_check(args):
         managed = Managed(target, kind)
         if managed.table is not None:
             problems += managed.problems()
+        elif managed.lock.get("files"):
+            problems.append(
+                f"[{kind.name}] is gone from config.toml, and what it wrote is still "
+                f"here: put it back with `{kind.listing} = []` and run {kind.name} "
+                "sync, which removes it")
     for problem in problems:
         print(problem)
     if not problems:
@@ -733,14 +738,20 @@ def place_of(kind, name, text, origin):
     return place
 
 
+def listed_files(folder):
+    """What a folder holds, without what a computer puts there by itself."""
+    return sorted(path for path in folder.iterdir()
+                  if not path.name.startswith(".") and path.name != CACHE)
+
+
 def helen_setup(kind, checkout):
     folder = checkout / kind.folder
     if not folder.is_dir():
         sys.exit(f"this helen has no {kind.folder}/; take a newer commit with "
                  "--update")
     texts, bundles, pins = {}, {}, {}
-    for path in sorted(folder.iterdir()):
-        files = sorted(path.iterdir()) if path.is_dir() else [path]
+    for path in listed_files(folder):
+        files = listed_files(path) if path.is_dir() else [path]
         found = {(f"{path.name}/{file.name}" if path.is_dir() else path.stem):
                  file.read_text() for file in files if file.is_file()}
         bundles[path.name if path.is_dir() else path.stem] = list(found)
@@ -755,9 +766,15 @@ def helen_setup(kind, checkout):
 
 def repository_setup(kind, checkout, origin):
     """The files of another repository, and the versions that its workflows use."""
-    places = kind.find(checkout)
-    pins, texts = {}, {name: (checkout / place).read_text()
-                       for name, place in places.items()}
+    places, pins, texts = kind.find(checkout), {}, {}
+    for name, place in list(places.items()):
+        file = Path(os.path.realpath(checkout / place))
+        if not file.is_relative_to(os.path.realpath(checkout)):
+            sys.exit(f"{place} is a link out of {origin}")
+        try:
+            texts[name] = file.read_text()
+        except UnicodeDecodeError:
+            del places[name]
     for name in texts if "pins" in kind.defaults else ():
         for use in USES.finditer(texts[name]):
             if not COMMIT.fullmatch(use["ref"]):
@@ -847,6 +864,8 @@ def chosen_settings(table, defaults, given, free):
                       and item.replace("\n", "").isprintable()
                       if key in free else
                       not isinstance(item, str) or USABLE.fullmatch(item))
+            if isinstance(value, list) and not item.strip():
+                usable = False
             if not usable:
                 sys.exit(f"[{table}] {key}: {item!r} cannot be used here")
     chosen = {**defaults, **given}
@@ -1079,6 +1098,7 @@ class ClaudeSettings:
     """The settings file that a repository shares, and the hooks in it."""
 
     def __init__(self, top):
+        self.top = Path(top)
         self.path = Path(os.path.realpath(top / SETTINGS))
         if not self.path.is_relative_to(os.path.realpath(top)):
             sys.exit(f"{SETTINGS} is outside the repository, through a link")
@@ -1094,19 +1114,21 @@ class ClaudeSettings:
 
     def commands(self, place):
         """[(event, group, hook)] of the hooks that run this file."""
-        name = re.compile(re.escape("/" + place) + r"(?![\w.-])")
+        file = os.path.realpath(self.top / place)
         return [(event, group, hook)
                 for event, groups in self.data.get("hooks", {}).items()
                 for group in groups for hook in group.get("hooks", [])
-                if name.search(hook.get("command", ""))]
+                # The folder in the command can be a link to the one of the file.
+                if any(os.path.realpath(self.top / named) == file for named
+                       in re.findall(r"/(\.[\w-]+/[\w./-]+)", hook.get("command", "")))]
 
     def runs_of(self, place):
-        return [(event, group.get("matcher", ""), hook.get("timeout", 0))
+        return [(event, group.get("matcher") or "", hook.get("timeout", 0))
                 for event, group, hook in self.commands(place)]
 
     def has(self, place, event, tools):
         """Whether the file runs on the event, for each of the tools."""
-        matchers = [group.get("matcher", "") for found, group, _
+        matchers = [group.get("matcher") or "" for found, group, _
                     in self.commands(place) if found == event]
         return bool(matchers) and all(
             any(matcher in ("", "*", tool) or matches(matcher, tool)
@@ -1115,7 +1137,7 @@ class ClaudeSettings:
     def add(self, place, event, tools, seconds):
         groups = self.data.setdefault("hooks", {}).setdefault(event, [])
         group = next((group for group in groups
-                      if group.get("matcher", "") == tools), None)
+                      if (group.get("matcher") or "") == tools), None)
         if group is None:
             group = {**({"matcher": tools} if tools else {}), "hooks": []}
             groups.append(group)

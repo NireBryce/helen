@@ -197,6 +197,56 @@ class HooksTest(HooksBase):
         self.table('[hooks]\nsource = "them/theirs"\nscripts = ["guard"]\n')
         self.fails("belongs to another owner", "hooks", "sync")
 
+    def test_a_command_with_no_text(self):
+        for empty in ("", " "):
+            self.table('[hooks]\nscripts = ["git-guard"]\n[hooks.git-guard]\n'
+                       f'message-commands = ["{empty}"]\n')
+            self.fails("cannot be used", "hooks", "sync", "--from", str(ROOT))
+
+    def test_a_link_out_of_the_other_repository(self):
+        write(self.tmp / "private", "of the person\n")
+        other = self.tmp / "theirs"
+        (other / ".agents/hooks").mkdir(parents=True)
+        (other / ".agents/hooks/guard.sh").symlink_to(self.tmp / "private")
+        git(other, "init", "-q", "-b", "main")
+        git(other, "add", "-A")
+        git(other, "commit", "-qm", "x")
+        self.table('[hooks]\nsource = "me/theirs"\nscripts = ["guard"]\n')
+        self.fails("is a link out of", "hooks", "sync", "--from", str(other))
+        self.assertFalse((self.repo / ".agents/hooks").exists())
+
+    def test_files_that_are_not_text(self):
+        for place in ("hooks/.DS_Store", "hooks/guard/.DS_Store",
+                      "hooks/__pycache__/lib.pyc"):
+            path = self.source / place
+            path.parent.mkdir(exist_ok=True)
+            path.write_bytes(b"\xff\xfe")
+        self.ok("hooks", "sync", "--from", str(self.source))
+
+    def test_settings_with_no_matcher(self):
+        write(self.settings, json.dumps({"hooks": {"PreToolUse": [
+            {"matcher": None, "hooks": [{"type": "command", "command": COMMAND}]}]}}))
+        said = self.ok("hooks", "compare")
+        self.assertNotIn("guard.sh on PreToolUse", said)
+        self.assertIn("guard.sh on Stop", said)
+
+    def test_a_hook_that_runs_through_a_link_to_the_folder(self):
+        command = COMMAND.replace(".agents", ".claude")
+        write(self.settings, json.dumps({"hooks": {
+            "PreToolUse": [{"matcher": "Bash", "hooks": [
+                {"type": "command", "command": command}]}],
+            "Stop": [{"hooks": [{"type": "command", "command": command}]}]}}))
+        (self.repo / ".agents/hooks").mkdir(parents=True)
+        (self.repo / ".claude/hooks").symlink_to("../.agents/hooks")
+        self.assertNotIn("would run", self.ok("hooks", "compare"))
+
+    def test_a_table_that_is_gone(self):
+        self.sync()
+        self.table("")
+        self.ok("sync")
+        self.fails("[hooks] is gone from config.toml, and what it wrote is still here",
+                   "check")
+
     def test_a_folder_outside_the_repository(self):
         (self.tmp / "outside").mkdir()
         (self.repo / ".agents").mkdir()
