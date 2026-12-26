@@ -53,6 +53,8 @@ class UpdatePinsTest(unittest.TestCase):
         self.pins.write_text(f'# A comment.\n["some/action"]\ncommit = "{OLD}"\n'
                              'version = "v1.2.0"\n')
         self.answers = {}
+        self.answer("tj-actions/changed-files", [],
+                    [advisory("<= 45.0.7", "v46.0.1", "tj-actions/changed-files")])
         self.answer("some/action", [release("v1.2.0", 90)])
         self.tag("v1.2.0", OLD)
 
@@ -214,6 +216,11 @@ class SecurityTest(UpdatePinsTest):
                     [advisory("< 1.3.0", withdrawn_at=ago(0)),
                      advisory("< 1.3.0", name="some/action-two")])
         self.assertIn("nothing to change", self.ok("security"))
+
+    def test_when_no_advisory_can_be_found_at_all(self):
+        self.answer("tj-actions/changed-files", [])
+        self.fails("the advisories do not name", "security")
+        self.assertIn("nothing to change", self.ok("routine"))
 
     def test_no_release_fixes_it(self):
         self.answer("some/action", [release("v1.2.0", 90)], [advisory("<= 1.2.0", None)])

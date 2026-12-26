@@ -15,7 +15,8 @@ of the newest pull request that was merged there. The N days hold for both.
 
 `security` does not wait. For a pin that an advisory affects, it takes the first release
 that no advisory affects. With --also it reads the workflows of a repository too, and
-names what is affected there. It does not change them.
+names what is affected there. It does not change them. It looks up one advisory that is
+known first, because a lookup that is broken finds nothing too.
 
 Each one prints what it would change, and changes the file with --write. The age of a
 version is the time that GitHub recorded, and not the date in a commit. A version is
@@ -37,6 +38,8 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 PINS = Path(__file__).resolve().parent.parent / "actions/pins.toml"
+# An advisory that is known. When it cannot be found, an empty answer says nothing.
+KNOWN = ("tj-actions/changed-files", "v45.0.7")
 RELEASE = re.compile(r"v?(\d+)\.(\d+)\.(\d+)")
 DAY = re.compile(r"\d{4}-\d\d-\d\d")
 BOUND = re.compile(r"(>=|<=|>|<|=)\s*v?(\d+(?:\.\d+)*)")
@@ -255,6 +258,12 @@ def main():
             print(f"{name} {pin['version']} -> {change[0]}  {why}".rstrip())
             text = with_pin(text, name, *change)
     if args.lane == "security":
+        try:
+            if not Action(KNOWN[0]).affected(KNOWN[1]):
+                problems.append(f"the advisories do not name {' '.join(KNOWN)}, so this "
+                                "found nothing that can be trusted")
+        except Problem as problem:
+            problems.append(str(problem))
         for repository in args.also:
             try:
                 problems += elsewhere(repository)

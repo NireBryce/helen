@@ -39,10 +39,20 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          for lane in routine review security; do
+          for lane in routine review; do
             echo "== ${lane}"
             python3 scripts/update_pins.py "${lane}" || echo "exit $?"
           done
+          echo "== security"
+          also=()
+          for name in nixos-configs dirs-as-categories polymorph helen; do
+            also+=(--also "${GITHUB_REPOSITORY_OWNER}/${name}")
+          done
+          python3 scripts/update_pins.py security "${also[@]}" || echo "exit $?"
+          python3 -c "
+          import sys; sys.path.insert(0, 'scripts')
+          import update_pins as pins
+          print('known advisories:', pins.Action(pins.KNOWN[0]).affected(pins.KNOWN[1]))"
 
   propose:
     if: github.event_name != 'pull_request'
