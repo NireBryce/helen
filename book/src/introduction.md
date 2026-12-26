@@ -6,7 +6,8 @@ slip through. Where a page and the code disagree, trust the code._
 helen keeps files for coding agents in one repository, and copies the ones you choose
 into yours. The main kind of file is the **skill**: a `SKILL.md` with the steps for one
 type of task, which an agent loads when a task matches it. helen also has GitHub Actions
-workflows, templates for pull requests and issues, and hooks and rules for Claude Code.
+workflows, templates for pull requests and issues, hooks and rules for Claude Code, and
+scripts that check a repository.
 
 Without helen, people copy a skill into each repository by hand. A correction to one
 copy does not reach the others, and somebody who compares two copies cannot tell an
@@ -40,8 +41,9 @@ The remaining chapters are the reference:
   `config.toml`.
 - [Commands](commands.md) lists each command, its options, and the files it writes.
 - [The skills](skills.md) lists each skill with its scripts and settings.
-- [Workflows](workflows.md), [Templates](templates.md) and [Hooks and
-  rules](hooks-and-rules.md) list helen's other files with their settings.
+- [Workflows](workflows.md), [Templates](templates.md), [Hooks and
+  rules](hooks-and-rules.md) and [Checks](checks.md) list helen's other files with their
+  settings.
 - [When helen refuses](troubleshooting.md) explains each message and says what to do.
 
 ## How this book is kept accurate

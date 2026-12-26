@@ -2,10 +2,10 @@
 
 _Last modified: 2026-12-26_
 
-This guide is for correcting a mistake in a skill, workflow, template, hook or rule that
-helen wrote into your repository. Do not edit the copy: `check` fails on an edit, and
-the next `sync` refuses to run. Make the change in helen, test it in your repository,
-and then update your copy.
+This guide is for correcting a mistake in a skill, workflow, template, hook, rule or
+check that helen wrote into your repository. Do not edit the copy: `helen.py check` fails
+on an edit, and the next `sync` refuses to run. Make the change in helen, test it in your
+repository, and then update your copy.
 
 ## Contents
 

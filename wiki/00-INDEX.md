@@ -29,7 +29,7 @@ who change helen. Two other places hold the rest of the documentation:
 | Correct a mistake in a file that helen wrote | [guides/changing-a-shared-file.md](guides/changing-a-shared-file.md) |
 | Look up a command, a setting or a message | the book's chapters on [commands](../book/src/commands.md), [the config folder](../book/src/config.md) and [messages](../book/src/troubleshooting.md) |
 | Add a skill to helen, or move one from another repository | [internals/adding-a-skill.md](internals/adding-a-skill.md) |
-| Add a workflow, a template, a hook or a rule to helen | [internals/adding-a-shared-file.md](internals/adding-a-shared-file.md) |
+| Add a workflow, a template, a hook, a rule or a check to helen | [internals/adding-a-shared-file.md](internals/adding-a-shared-file.md) |
 | Understand the lines that start with `#:` | [internals/setting-lines.md](internals/setting-lines.md) |
 | Write or change a script of a skill | [internals/writing-a-script.md](internals/writing-a-script.md) |
 | Find a function in `helen.py` | [internals/how-helen-py-works.md](internals/how-helen-py-works.md) |

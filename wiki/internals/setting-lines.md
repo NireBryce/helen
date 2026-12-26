@@ -2,7 +2,7 @@
 
 _Last modified: 2026-12-26_
 
-Helen's workflows, templates, hooks and rules contain lines that start with `#: `.
+Helen's workflows, templates, hooks, rules and checks contain lines that start with `#: `.
 `helen.py` reads them when it copies the file, and leaves them out of the copy. They
 declare the settings of the file, its path, and when a hook runs. You can also use them
 in files that you list in a [TOML file of your

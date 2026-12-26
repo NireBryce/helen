@@ -23,7 +23,8 @@ SCRIPTS = sorted([*ROOT.glob("plugins/*/skills/*/scripts/*.py"),
                   *ROOT.glob(".agents/skills/move-skill-to-helen/scripts/*.py")])
 # The chapter about each kind of file, and the commands of helen.py that are not kinds.
 CHAPTERS = {"actions": "workflows.md", "templates": "templates.md",
-            "hooks": "hooks-and-rules.md", "rules": "hooks-and-rules.md"}
+            "hooks": "hooks-and-rules.md", "rules": "hooks-and-rules.md",
+            "checks": "checks.md"}
 ROW = re.compile(r"^\| (.+?) \|", re.M)
 CODE = re.compile(r"`` (.+?) ``|`((?:\\`|[^`])+)`")
 

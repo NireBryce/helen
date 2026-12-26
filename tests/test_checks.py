@@ -1,0 +1,366 @@
+"""`helen.py checks`, and each check in `checks/`, as `sync` writes it."""
+import importlib.util
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+ENV = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+
+
+class CheckCase(unittest.TestCase):
+    """A repository with a check in `.agents/checks/`. `script` is that file as a module."""
+    config = file = ""
+
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.repo = Path(os.path.realpath(temporary.name)) / "repo"
+        (self.repo / ".helen").mkdir(parents=True)
+        self.git("init", "-q", "-b", "main")
+        if self.config:
+            self.helen("sync", self.config)
+            path = self.repo / ".agents/checks" / self.file
+            specification = importlib.util.spec_from_file_location(path.stem, path)
+            self.script = importlib.util.module_from_spec(specification)
+            before, sys.dont_write_bytecode = sys.dont_write_bytecode, True
+            specification.loader.exec_module(self.script)
+            sys.dont_write_bytecode = before
+
+    def git(self, *args, env=ENV):
+        return subprocess.run(["git", "-C", str(self.repo), "-c", "user.name=t", "-c",
+                               "user.email=t@t", *args], check=True, env=env,
+                              capture_output=True, text=True).stdout.strip()
+
+    def helen(self, part, config=None, status=0):
+        if config is not None:
+            (self.repo / ".helen/config.toml").write_text("skills = []\n" + config)
+        result = subprocess.run(
+            [sys.executable, "-B", str(ROOT / "scripts/helen.py"), "checks", part, "--repo",
+             str(self.repo), *(("--from", str(ROOT)) if part != "check" else ())],
+            capture_output=True, text=True, env=ENV)
+        self.assertEqual(result.returncode, status, result.stdout + result.stderr)
+        return result.stdout + result.stderr
+
+    def write(self, name, text):
+        path = self.repo / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+        self.git("add", name)
+        return path
+
+    def run_check(self, *args, cwd=None, env=ENV):
+        result = subprocess.run([str(self.repo / ".agents/checks" / self.file), *args],
+                                cwd=cwd or self.repo, capture_output=True, text=True, env=env)
+        self.assertNotIn("Traceback", result.stderr)
+        return result.returncode, result.stdout + result.stderr
+
+
+class ChecksTest(CheckCase):
+    ALL = '[checks]\nnames = ["no-faces", "short-names", "trailers"]\n'
+
+    def test_sync_writes_them(self):
+        self.helen("sync", self.ALL)
+        folder = self.repo / ".agents/checks"
+        self.assertEqual(sorted(path.name for path in folder.iterdir()),
+                         ["check_trailers.py", "no_faces.py", "short_names.py"])
+        for path in folder.iterdir():
+            self.assertTrue(os.access(path, os.X_OK))
+            self.assertIn("Written by `helen.py checks sync`", path.read_text())
+            self.assertNotIn("#: ", path.read_text())
+
+    def test_a_check_that_is_not_listed_any_more(self):
+        self.helen("sync", self.ALL)
+        self.assertIn("removed .agents/checks/no_faces.py",
+                      self.helen("sync", '[checks]\nnames = ["trailers"]\n'))
+
+    def test_an_edited_copy(self):
+        self.helen("sync", self.ALL)
+        (self.repo / ".agents/checks/no_faces.py").write_text("")
+        self.assertIn("edited: .agents/checks/no_faces.py", self.helen("check", status=1))
+
+    def test_an_older_copy_in_another_place(self):
+        self.write("tools/no_faces.py", "")
+        self.write("tools/other.py", "")
+        for part in ("compare", "sync"):
+            said = self.helen(part, self.ALL)
+            self.assertIn("tools/no_faces.py has the name of a shared check", said)
+            self.assertNotIn("other.py", said)
+        self.assertNotIn(".agents/checks/no_faces.py has", self.helen("compare"))
+
+    def test_from_another_repository(self):
+        other = self.repo.parent / "other"
+        (other / ".agents/checks").mkdir(parents=True)
+        (other / ".agents/checks/my_check.py").write_text("#!/usr/bin/env python3\n")
+        for args in (["init", "-q"], ["add", "-A"], ["-c", "user.name=t", "-c",
+                                                     "user.email=t@t", "commit", "-qm", "one"]):
+            subprocess.run(["git", "-C", str(other), *args], check=True, env=ENV)
+        (self.repo / ".helen/config.toml").write_text(
+            'skills = []\n[checks]\nsource = "acme/other"\ntrusted = ["acme/other"]\n'
+            'names = ["my-check"]\n')
+        subprocess.run([sys.executable, "-B", str(ROOT / "scripts/helen.py"), "checks", "sync",
+                        "--repo", str(self.repo), "--from", str(other)], check=True, env=ENV,
+                       capture_output=True)
+        self.assertTrue((self.repo / ".agents/checks/my_check.py").is_file())
+
+
+class NoFacesTest(CheckCase):
+    config, file = '[checks]\nnames = ["no-faces"]\n', "no_faces.py"
+
+    def assert_one_face(self, line, face):
+        self.assertEqual(self.script.faces_in(line), [face], line)
+
+    def test_catches_kaomoji(self):
+        for face in ["(◕‿◕)", "(´・ω・`)", "ಠ_ಠ", "┻━┻", "(╥﹏╥)", "ヽ(°〇°)ﾉ"]:
+            self.assert_one_face(f"pleased {face} ok", face)
+
+    def test_catches_table_flip_as_two_tokens(self):
+        self.assertEqual(self.script.faces_in("(╯°□°)╯︵ ┻━┻"),
+                         ["(╯°□°)╯︵", "┻━┻"])
+
+    def test_catches_shrug(self):
+        self.assert_one_face("dunno ¯\\_(ツ)_/¯", "¯\\_(ツ)_/¯")
+
+    def test_catches_ascii_faces(self):
+        for face in [":)", ":-(", ";D", ":P", ":/", ":3", "^_^", "^^",
+                     ">_<", "o_O", "-_-", "T_T", "<3", "XD"]:
+            self.assert_one_face(f"done {face}", face)
+            self.assert_one_face(f"{face} done", face)
+            self.assert_one_face(f"done {face}.", face)
+
+    def test_leaves_code_and_prose_alone(self):
+        for line in [
+            "see https://example.com/a",
+            "f = x: (y)",
+            "echo ${foo:-bar}",
+            "  ];",
+            "for x in y; do:",
+            "temp 40°C and 3·4",
+            "a → b — c",
+            "arr[i:]",
+            "C:\\Users",
+            "regex [^_^]",
+            "x ^ y",
+            "version 0.0 on port 80",
+            "result = f(a);",
+        ]:
+            self.assertEqual(self.script.faces_in(line), [], line)
+
+    def test_allow_marker_skips_the_line(self):
+        self.assertEqual(self.script.faces_in(":) no-faces: allow"), [])
+
+    def test_a_message(self):
+        for text, status in (("fix: the thing (◕‿◕)\n", 1), ("fix: the thing\n# :) x\n", 0),
+                             ("🤖 Co-written by an LLM agent\n", 0)):
+            with self.subTest(text=text):
+                message = self.repo.parent / "message"
+                message.write_text(text, encoding="utf-8")
+                self.assertEqual(self.run_check("message", str(message))[0], status)
+
+    def test_the_files_that_git_tracks(self):
+        self.git("add", "-A")
+        self.assertEqual(self.run_check()[0], 0)
+        self.write("image.bin", "").write_bytes(b"\xff ^_^")
+        (self.repo / "untracked.md").write_text("^_^\n")
+        self.assertEqual(self.run_check("check")[0], 0)
+        self.write("page.md", "fine\x0cfine\nnot fine ^_^\n")
+        status, said = self.run_check("check", cwd=self.repo.parent)
+        self.assertEqual(status, 1)
+        self.assertIn("page.md:2: ^_^", said)
+
+    def test_a_file_that_is_named(self):
+        page = self.repo / "page.md"
+        page.write_text("^_^\n")
+        self.assertEqual(self.run_check("check", str(page))[0], 1)
+
+    def test_wrong_use(self):
+        self.assertEqual(self.run_check("message")[0], 2)
+
+
+class ShortNamesTest(CheckCase):
+    config = ('[checks]\nnames = ["short-names"]\n[checks.short-names]\n'
+              'baseline = "tools/baseline.json"\nexclude = ["vendor/"]\n')
+    file = "short_names.py"
+
+    def names_in(self, source):
+        return [name for _, name in self.script.find_sites(source)]
+
+    def test_catches_assignment_loop_and_comprehension_names(self):
+        source = (
+            "r = 1\n"
+            "for p in range(3):\n"
+            "    pass\n"
+            "values = [m for m in range(3)]\n"
+        )
+        self.assertEqual(sorted(self.names_in(source)), ["m", "p", "r"])  # one per name per line
+
+    def test_catches_parameters_and_lambda_parameters(self):
+        source = "def run(a, *b, c=1, **d):\n    return lambda e: e\n"
+        self.assertEqual(sorted(set(self.names_in(source))), ["a", "b", "c", "d", "e"])
+
+    def test_catches_except_names(self):
+        source = "try:\n    pass\nexcept OSError as e:\n    raise\n"
+        self.assertEqual(self.names_in(source), ["e"])
+
+    def test_catches_function_class_and_import_alias_names(self):
+        source = "import json as j\n\n\ndef f():\n    pass\n\n\nclass C:\n    pass\n"
+        self.assertEqual(sorted(self.names_in(source)), ["C", "f", "j"])
+
+    def test_ignores_underscore_and_longer_names(self):
+        source = "for _ in range(3):\n    pass\nresult = [item for item in 'ab']\n"
+        self.assertEqual(self.names_in(source), [])
+
+    def test_ignores_letters_in_strings_and_comments(self):
+        source = "# r = 1\ntext = 'p = 2'\nf'{text}'\n"
+        self.assertEqual(self.names_in(source), [])
+
+    def test_ignores_attribute_names(self):
+        source = "result = point.x + point.y\n"
+        self.assertEqual(self.names_in(source), [])
+
+    def test_catches_names_inside_f_strings(self):
+        source = "n = 2\nprint(f'{n}')\n"
+        self.assertEqual(self.names_in(source), ["n", "n"])
+
+    def test_pragma_skips_only_its_line(self):
+        source = "x = 1  # short-name: ok\ny = 2\n"
+        self.assertEqual(self.names_in(source), ["y"])
+
+    def test_reports_line_numbers(self):
+        self.assertEqual(self.script.find_sites("ok = 1\nr = 2\n"), [(2, "r")])
+
+    def test_syntax_error_propagates(self):
+        with self.assertRaises(SyntaxError):
+            self.script.find_sites("def (:\n")
+
+    def test_the_baseline_only_shrinks(self):
+        self.write("vendor/copied.py", "a = 1\n")
+        self.assertEqual(self.run_check("check")[0], 0)
+        self.write("old.py", "a = 1\nb = 2\n")
+        status, said = self.run_check("check")
+        self.assertEqual(status, 1)
+        self.assertIn("old.py: 2 one-character name(s)", said)
+        self.assertIn("old.py:2: b", self.run_check("list")[1])
+        self.assertEqual(self.run_check("list", "old.py", cwd=self.repo.parent)[0], 0)
+        (self.repo / "tools").mkdir()
+        self.assertEqual(self.run_check("update")[0], 0)
+        self.assertEqual(json.loads((self.repo / "tools/baseline.json").read_text()),
+                         {"old.py": 2})
+        self.assertEqual(self.run_check("check")[0], 0)
+        for text in ("a = 1\n", "", "a = b = c = 1\n"):
+            self.write("old.py", text)
+            self.assertEqual(self.run_check("check")[0], 1, text)
+
+    def test_in_a_git_hook_of_a_worktree(self):
+        self.git("add", "-A")
+        self.git("commit", "-qm", "one")
+        tree = self.repo.parent / "tree"
+        self.git("worktree", "add", "-q", str(tree))
+        (tree / "new.py").write_text("a = 1\n")
+        subprocess.run(["git", "-C", str(tree), "add", "new.py"], check=True, env=ENV)
+        inside = subprocess.run(["git", "-C", str(tree), "rev-parse", "--absolute-git-dir"],
+                                capture_output=True, text=True, env=ENV).stdout.strip()
+        result = subprocess.run([str(tree / ".agents/checks/short_names.py"), "check"],
+                                cwd=tree, env={**ENV, "GIT_DIR": inside},
+                                capture_output=True, text=True)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("new.py: 1 one-character", result.stderr)
+
+    def test_a_file_that_does_not_parse(self):
+        self.write("broken.py", "def (:\n")
+        self.assertIn("skipped broken.py", self.run_check("check")[1])
+
+    def test_without_settings(self):
+        self.helen("sync", '[checks]\nnames = ["short-names"]\n')
+        self.write("vendor/copied.py", "a = 1\n")
+        self.assertEqual(self.run_check("check")[0], 1)
+        self.assertEqual(self.run_check("update")[0], 0)
+        self.assertTrue((self.repo / ".agents/short-names-baseline.json").is_file())
+
+    def test_wrong_use(self):
+        self.assertEqual(self.run_check("remove")[0], 2)
+
+
+class TrailersTest(CheckCase):
+    config, file = '[checks]\nnames = ["trailers"]\n', "check_trailers.py"
+
+    def assertFlagged(self, line):
+        self.assertEqual(self.script.bad_trailers(f"subject\n\n{line}\n"),
+                         [line], line)
+
+    def assertPasses(self, line):
+        self.assertEqual(self.script.bad_trailers(f"subject\n\n{line}\n"),
+                         [], line)
+
+    def test_canonical_passes(self):
+        self.assertPasses("Co-Authored-By: Claude")
+
+    def test_model_and_email_flagged(self):
+        self.assertFlagged(
+            "Co-Authored-By: Claude Sonnet 5 <noreply@anthropic.com>")
+        self.assertFlagged(
+            "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>")
+
+    def test_email_only_flagged(self):
+        self.assertFlagged("Co-Authored-By: Claude <noreply@anthropic.com>")
+        self.assertFlagged("Co-Authored-By: Claude<noreply@anthropic.com>")
+
+    def test_model_only_flagged(self):
+        self.assertFlagged("Co-Authored-By: Claude Opus 5")
+        self.assertFlagged("Co-Authored-By: Claude Code")
+
+    def test_key_case_and_spacing_flagged(self):
+        # Git reads trailer keys case-insensitively; the canonical form
+        # is still the one spelling.
+        self.assertFlagged("Co-authored-by: Claude Sonnet 5")
+        self.assertFlagged("co-authored-by: Claude")
+        self.assertFlagged("Co-Authored-By:  Claude")
+
+    def test_other_agents_pass(self):
+        for line in ("Co-Authored-By: ZCode", "Co-Authored-By: opencode",
+                     "Co-Authored-By: A Person <user@example.com>"):
+            self.assertPasses(line)
+
+    def test_claude_prefix_of_another_name_passes(self):
+        # `Claude` must be a whole word: another agent whose name merely
+        # starts with it is not this convention's business.
+        self.assertPasses("Co-Authored-By: ClaudeBot")
+
+    def test_prose_mention_passes(self):
+        # Only a trailer-shaped line counts, not the string in a body.
+        self.assertPasses("The hook rewrites Co-Authored-By: Claude Opus 5 "
+                          "lines.")
+        self.assertPasses("  Co-Authored-By: Claude Opus 5")
+
+    def commit(self, message):
+        self.git("commit", "-q", "--allow-empty", "-m", message)
+
+    def test_a_range(self):
+        """A wrong trailer before the range is not counted."""
+        self.commit("old\n\nCo-Authored-By: Claude Opus 5 <user@example.com>")
+        self.git("branch", "base")
+        self.assertEqual(self.run_check("base..main")[0], 0)
+        self.commit("good\n\nCo-Authored-By: Claude")
+        status, said = self.run_check("base..main")
+        self.assertEqual(status, 0)
+        self.assertIn("1 commit(s)", said)
+        self.commit("bad one\n\nCo-Authored-By: Claude Opus 5 <user@example.com>")
+        status, said = self.run_check("base..main")
+        self.assertEqual(status, 1)
+        self.assertIn(self.git("rev-parse", "HEAD")[:12], said)
+        self.assertIn("bad one", said)
+        self.assertNotIn("good", said)
+        self.assertEqual(self.run_check("main")[0], 1)
+
+    def test_wrong_use(self):
+        self.commit("one")
+        self.assertEqual(self.run_check("absent..main")[0], 2)
+        self.assertEqual(self.run_check()[0], 2)
+
+
+if __name__ == "__main__":
+    unittest.main()
