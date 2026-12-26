@@ -131,7 +131,10 @@ back to that repo.
   the action's main branch, and read what changed.
 - Lines that start with `#: ` are for `helen.py` and are not written: a setting with its
   default (`#: base = ""`; an empty one has to be set), `#: if <setting>` up to `#: end`,
-  and `#: needs: ` for what a person has to do on GitHub.
+  and `#: needs: ` for what a person has to do on GitHub. `#: text name = ""` is a
+  setting that takes any text; use it only inside a block such as `pr-body: |`.
+- Before a repo switches to a workflow, read what `actions compare` prints for it. Add a
+  setting for a behavior that the repo relies on and the workflow does not have.
 - A value from a setting is written as `@name@`. Do not put one where a shell expands it
   outside quotes.
 - Run `actionlint` on the workflow that sync writes. No test here does that.

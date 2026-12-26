@@ -146,9 +146,11 @@ synced again.
 
 ## GitHub Actions in a repo
 
-helen can also keep a repo's workflows, and the versions of the actions that they
-use. This is new, and as of 2026-12-26 no repo uses it. Add a table to the repo's
-`config.toml`:
+helen can write a repo's shared workflows, and keep every action in the repo at an
+exact version. As of 2026-12-26 it has one workflow, `update-flake-lock`, and no repo
+uses it.
+
+**1. Say what you want**, in the repo's `config.toml`:
 
 ```toml
 [actions]
@@ -158,31 +160,49 @@ workflows = ["update-flake-lock"]
 base = "main"
 ```
 
-Then run `actions sync`, and commit what it writes:
+`helen.py actions list`, in a helen checkout, prints each workflow and its settings.
+
+**2. See what would change.** A repo that has workflows can rely on what they do, so
+helen compares them first and changes nothing:
 
 ```console
-$ python3 .helen/helen.py actions sync
-wrote .github/workflows/update-flake-lock.yml
-pinned 2 use(s) in .github/workflows/check.yml
-synced 1 workflow(s) from helen 4e2c9c9fbd01
-left to do: the Actions secret FLAKE_LOCK_TOKEN: a fine-grained token for ...
+$ python3 .helen/helen.py actions compare
+.github/workflows/update-flake-lock.yml would be replaced by the one from helen
+  only in this repository's:
+  - cron: 0 9 * * 1
+  - permission: contents: write (every job)
+  only in the new one:
+  + cron: 17 9 * * 1
+  + permission: contents: read (job update)
+  named in, so read whether it stays true:
+    docs/updates.md:12:`update-flake-lock.yml` runs on Mondays at 09:00
+.github/workflows/check.yml: actions/checkout v4 -> v7.0.1, another major version
+To go on, run actions sync
+with the same options and --seen 4ab2ac6d7a
 ```
 
-- `helen.py actions list`, in a helen checkout, prints the workflows, their settings
-  and the versions.
-- `source` in `[actions]` takes the setup from somewhere else: `"owner/name"` for
-  another repo, or the path of a `.toml` file in this one. `helen.py --help` has the
-  format. A repo of another owner has to be in `trusted`, because a workflow can read
-  the repo's secrets.
-- The repo's own workflows stay as they are, except that each action gets the version
-  that the source has, at a full commit. Set `pins = false` to leave the versions to
-  the repo, for example when Dependabot updates them.
-- `helen.py check` fails when a workflow from helen was edited, or an action is not
-  pinned to a commit.
-- helen never changes a setting or a secret on GitHub. `actions sync` prints what is
-  left to do there.
-- `auto-merge = true` in `[actions.update-flake-lock]` lets each update merge once its
-  required checks pass, with nobody reading it first. It is off by default.
+To keep a behavior, set it in `[actions.update-flake-lock]` and compare again.
+
+**3. Write it**, and commit the result:
+
+```sh
+python3 .helen/helen.py actions sync --seen 4ab2ac6d7a
+```
+
+It prints what is left to do on GitHub, such as adding a secret. helen never changes a
+setting or a secret itself. From then on, `helen.py check` fails when somebody edits the
+workflow, or uses an action that is not at an exact commit.
+
+Other choices, all in `[actions]`:
+
+| Setting | Does |
+| --- | --- |
+| `source = "owner/name"` | takes the workflows from another repo. One of another owner has to be in `trusted` too, because a workflow can read the repo's secrets |
+| `source = "file.toml"` | takes them from a file in this repo. `helen.py --help` has its format |
+| `pins = false` | leaves the versions of actions to the repo, for example when Dependabot updates them |
+
+`auto-merge = true` in `[actions.update-flake-lock]` lets each update merge once its
+required checks pass, with nobody reading it first. It is off by default.
 
 ## What goes in a shared skill
 

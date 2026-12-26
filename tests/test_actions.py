@@ -52,6 +52,10 @@ class ActionsBase(Base):
         write(self.folder / "config.toml",
               f'skills = {skills}\nsource = "{self.source}"\n[actions]\n{text}')
 
+    def key(self):
+        """What `actions compare` says to pass to sync."""
+        return re.search(r"--seen (\w+)", self.ok("actions", "compare"))[1]
+
     def workflow(self, name, text):
         write(self.repo / f".github/workflows/{name}.yml", text)
 
@@ -117,13 +121,13 @@ class SyncActionsTest(ActionsBase):
 
     def test_a_workflow_of_the_repository_is_not_overwritten(self):
         self.workflow("weekly", "mine\n")
-        self.fails("already there and not made by sync", "actions", "sync")
-        self.fails("the last commit does not hold", "actions", "sync", "--replace",
-                   "weekly")
-        self.assertEqual(self.path.read_text(), "mine\n")
+        self.fails("the last commit does not hold", "actions", "sync", "--seen",
+                   self.key())
         self.save()
+        self.fails("changes what this repository has", "actions", "sync")
+        self.assertEqual(self.path.read_text(), "mine\n")
         self.assertIn("git show HEAD:.github/workflows/weekly.yml",
-                      self.ok("actions", "sync", "--replace", "weekly"))
+                      self.ok("actions", "sync", "--seen", self.key()))
         self.assertIn("name: weekly", self.path.read_text())
 
     def test_an_edited_workflow(self):
@@ -180,6 +184,105 @@ class SyncActionsTest(ActionsBase):
         self.fails("uncommitted edits", "actions", "check")
 
 
+class CompareTest(ActionsBase):
+    MINE = """\
+# A comment: secrets.IGNORED
+name: weekly
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 9 * * 1' # Mondays
+permissions:
+  contents: write
+jobs:
+  old-job:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - branch: dev-branch
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: some/action@v1
+        with:
+          branch: my_branch
+          body: |
+            Read it first.
+      - env:
+          TOKEN: ${{ secrets.MY_TOKEN }}
+        run: |
+          echo "::warning title=It expires::soon"
+          gh issue create --title "x"
+"""
+
+    def setUp(self):
+        super().setUp()
+        self.path.parent.mkdir(parents=True)
+        self.path.write_text(self.MINE)
+        write(self.repo / "docs/a.md", "See `weekly.yml`, on `my_branch`.\n")
+        self.save()
+
+    def test_it_says_what_each_one_does(self):
+        said = self.ok("actions", "compare")
+        only_mine, both = said.split("only in this repository's:")[1].split(
+            "only in the new one:")
+        for behavior in ("starts on: schedule", "cron: 0 9 * * 1",
+                         "permission: contents: write (every job)",
+                         "job: old-job", "secret: MY_TOKEN",
+                         "actions/checkout fetch-depth: 0",
+                         "matrix branch: dev-branch",
+                         "some/action branch: my_branch",
+                         "some/action body: Read it first.",
+                         "message: warning: It expires",
+                         "command: gh issue create"):
+            self.assertIn(f"  - {behavior}\n", only_mine)
+        self.assertIn("  + job: one\n", both)
+        self.assertIn('  + matrix flake: ["."]\n', both)
+        # What both do is not a difference, and neither is a comment or a version.
+        for same in ("actions/checkout ref: main", "IGNORED", "v7.0.1",
+                     "uses: actions/checkout"):
+            self.assertNotIn(same, only_mine + both.split("named in")[0])
+
+    def test_it_names_the_places_that_describe_the_old_one(self):
+        said = self.ok("actions", "compare")
+        self.assertIn("docs/a.md:1:See `weekly.yml`, on `my_branch`.", said)
+
+    def test_it_changes_nothing(self):
+        self.ok("actions", "compare")
+        self.assertEqual(git(self.repo, "status", "--porcelain"), "")
+        self.assertEqual(self.path.read_text(), self.MINE)
+        self.assertFalse((self.folder / "actions-lock.json").exists())
+
+    def test_the_key_is_for_what_was_shown(self):
+        key = self.key()
+        self.path.write_text(self.MINE.replace("old-job", "new-job"))
+        self.save()
+        self.fails("changes what this repository has", "actions", "sync", "--seen",
+                   key)
+        self.ok("actions", "sync", "--seen", self.key())
+        # What sync wrote needs no key again, with the same or a newer source.
+        write(self.source / "actions/pins.toml", PINS.replace(ONE, THREE))
+        self.commit("newer")
+        self.ok("actions", "sync", "--update")
+
+    def test_nothing_to_compare(self):
+        self.path.unlink()
+        said = self.ok("actions", "compare")
+        self.assertIn("nothing that this repository has changes", said)
+        self.assertNotIn("--seen", said)
+
+    def test_dependabot_that_changes_the_same_versions(self):
+        write(self.repo / ".github/dependabot.yml",
+              "updates:\n  - package-ecosystem: github-actions\n")
+        self.assertIn("Dependabot", self.ok("actions", "compare"))
+        self.actions('workflows = ["weekly"]\npins = false\n[actions.weekly]\n'
+                     'base = "main"\n')
+        self.assertNotIn("Dependabot", self.ok("actions", "compare"))
+
+
 class PinsTest(ActionsBase):
     OWN = ("jobs:\n  a:\n    steps:\n      - uses: actions/checkout@v4\n"
            "      - uses: 'actions/checkout@v4' # old\n"
@@ -190,8 +293,14 @@ class PinsTest(ActionsBase):
     def test_the_versions_in_the_other_workflows(self):
         self.actions("workflows = []\n")
         self.workflow("check", self.OWN)
+        self.fails("changes what this repository has", "actions", "sync")
+        self.assertEqual((self.repo / ".github/workflows/check.yml").read_text(),
+                         self.OWN)
+        said = self.ok("actions", "compare")
+        self.assertIn("check.yml: actions/checkout v4 -> v7.0.1, another major "
+                      "version (2 uses)", said)
         self.assertIn("pinned 2 use(s) in .github/workflows/check.yml",
-                      self.ok("actions", "sync"))
+                      self.ok("actions", "sync", "--seen", self.key()))
         text = (self.repo / ".github/workflows/check.yml").read_text()
         self.assertEqual(text.count(f"actions/checkout@{ONE} # v7.0.1\n"), 2)
         self.assertIn("# - uses: actions/checkout@v3\n", text)
@@ -237,7 +346,9 @@ class OtherSourcesTest(ActionsBase):
             spare="name: spare\n")
         self.actions('source = "me/theirs"\nworkflows = ["check"]\n')
         self.workflow("own", "steps:\n  - uses: actions/checkout@v4\n")
-        self.ok("actions", "sync", "--from", str(other))
+        said = self.ok("actions", "compare", "--from", str(other))
+        self.ok("actions", "sync", "--from", str(other), "--seen",
+                re.search(r"--seen (\w+)", said)[1])
         text = (self.repo / ".github/workflows/check.yml").read_text()
         self.assertTrue(text.endswith(
             f"steps:\n  - uses: actions/checkout@{THREE} # v9\n"), text)
@@ -316,6 +427,25 @@ class ShippedTest(ActionsBase):
         self.assertTrue(all(re.fullmatch("[0-9a-f]{40}", ref)
                             for _, ref in self.USES.findall(text)))
         self.assertEqual(re.findall(r"@[a-z-]+@", text), [])
+
+    def test_update_flake_lock_keeps_the_names_that_a_repository_has(self):
+        text, _ = self.shipped(
+            'base = "dev"\nflakes = ["flake"]\nbranch = "update_flake_lock_action"\n'
+            'issue-title = "update-flake-lock: weekly lock PR needs attention"\n'
+            'review = """\nRead `the diff` first.\n\nThen "merge" it: $5."""\n')
+        self.assertIn("branch: update_flake_lock_action${{ strategy.job-total > 1",
+                      text)
+        self.assertIn(
+            "TITLE: 'update-flake-lock: weekly lock PR needs attention'", text)
+        self.assertIn('\n            Read `the diff` first.\n\n'
+                      '            Then "merge" it: $5.\n', text)
+        for message in ("::error title=", "::warning title=", "::notice title="):
+            self.assertIn(message, text)
+
+    def test_a_text_that_would_be_an_expression(self):
+        self.actions('workflows = ["update-flake-lock"]\n[actions.update-flake-lock]\n'
+                     'base = "dev"\nreview = "a ${{ secrets.X }}"\n')
+        self.fails("cannot be used", "actions", "sync", "--from", str(ROOT))
 
     def test_update_flake_lock_that_merges(self):
         text, said = self.shipped('base = "dev"\nauto-merge = true\n')

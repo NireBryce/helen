@@ -3,6 +3,9 @@
 #: flakes = ["."]
 #: cron = "17 9 * * 1"
 #: token = "FLAKE_LOCK_TOKEN"
+#: branch = "update-flake-lock"
+#: issue-title = "update-flake-lock needs attention"
+#: text review = ""
 #: auto-merge = false
 #: needs: the Actions secret @token@: a fine-grained token for this repository only, with "Contents" and "Pull requests" read and write, and an expiry date
 #: if auto-merge
@@ -59,15 +62,21 @@ jobs:
           fi
           expiry="$(printf '%s' "${headers}" | tr -d '\r' \
             | awk -F': ' 'tolower($1)=="github-authentication-token-expiration"{print $2}')"
-          echo "state=ok" >> "${GITHUB_OUTPUT}"
           # GitHub names no date for a token that does not expire.
-          if [[ -n "${expiry}" ]] && until="$(date -u -d "${expiry}" +%s 2>/dev/null)"; then
-            days=$(( (until - $(date -u +%s)) / 86400 ))
-            echo "@token@ expires ${expiry} (${days} days)"
-            if (( days <= 30 )); then
-              echo "state=expiring" >> "${GITHUB_OUTPUT}"
-              echo "expiry=${expiry}" >> "${GITHUB_OUTPUT}"
-            fi
+          if [[ -z "${expiry}" ]] || ! until="$(date -u -d "${expiry}" +%s 2>/dev/null)"; then
+            echo "::notice title=@token@ has no known expiry::It works, and this run cannot tell when it stops."
+            echo "state=ok" >> "${GITHUB_OUTPUT}"
+            exit 0
+          fi
+          days=$(( (until - $(date -u +%s)) / 86400 ))
+          echo "@token@ expires ${expiry} (${days} days)"
+          echo "expiry=${expiry}" >> "${GITHUB_OUTPUT}"
+          # A weekly run has four chances to say it in 30 days.
+          if (( days <= 30 )); then
+            echo "::warning title=@token@ expires in ${days} days::Replace it before ${expiry}, or the updates stop."
+            echo "state=expiring" >> "${GITHUB_OUTPUT}"
+          else
+            echo "state=ok" >> "${GITHUB_OUTPUT}"
           fi
 
   update:
@@ -90,15 +99,21 @@ jobs:
         with:
           token: ${{ secrets.@token@ }}
           base: '@base@'
-          branch: update-flake-lock${{ matrix.flake != '.' && format('-{0}', matrix.flake) || '' }}
+          # With one flake the name is the setting. With more, each but the one at
+          # the top of the repository adds its directory.
+          branch: @branch@${{ strategy.job-total > 1 && matrix.flake != '.' && format('-{0}', matrix.flake) || '' }}
           path-to-flake-dir: ${{ matrix.flake }}
-          pr-title: "chore: update ${{ matrix.flake != '.' && format('{0}/', matrix.flake) || '' }}flake.lock"
+          pr-title: "chore: update ${{ strategy.job-total > 1 && matrix.flake != '.' && format('{0}/', matrix.flake) || '' }}flake.lock"
           pr-body: |
             `nix flake update` of `${{ matrix.flake }}/flake.lock`, made by the workflow `update-flake-lock`.
 
             ```
             {{ env.GIT_COMMIT_MESSAGE }}
             ```
+#: if review
+
+            @review@
+#: end
 #: if auto-merge
 
             It merges by itself once its required checks pass.
@@ -130,9 +145,9 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           STATE: ${{ needs.token.outputs.state }}
           EXPIRY: ${{ needs.token.outputs.expiry }}
+          TITLE: '@issue-title@'
         run: |
           set -uo pipefail
-          title="update-flake-lock needs attention"
           case "${STATE}" in
             expiring) body="@token@ expires ${EXPIRY}. Replace the secret before then, or the updates stop." ;;
             missing)  body="The Actions secret @token@ does not exist, so no update can be opened. It is a fine-grained token for ${REPO} with Contents and Pull requests read and write." ;;
@@ -143,9 +158,9 @@ jobs:
 
           Run: ${RUN_URL}"
           existing="$(gh issue list --repo "${REPO}" --state open \
-            --search "\"${title}\" in:title" --limit 1 --json number --jq '.[0].number')"
+            --search "\"${TITLE}\" in:title" --limit 1 --json number --jq '.[0].number')"
           if [[ -n "${existing}" ]]; then
             gh issue comment "${existing}" --repo "${REPO}" --body "${body}"
           else
-            gh issue create --repo "${REPO}" --title "${title}" --body "${body}"
+            gh issue create --repo "${REPO}" --title "${TITLE}" --body "${body}"
           fi
