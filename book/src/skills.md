@@ -22,6 +22,7 @@ Working in a repository as an agent.
 | [`planted-defects`](../../plugins/agent-workflow/skills/planted-defects/SKILL.md) | showing that a checker still catches what it should | |
 | [`propose-issue`](../../plugins/agent-workflow/skills/propose-issue/SKILL.md) | drafting an issue for a bug found along the way, and asking before filing it | `check_draft.py`, `find_issues.py` |
 | [`ship`](../../plugins/agent-workflow/skills/ship/SKILL.md) | landing work through a pull request, one question to the user, the merge and the cleanup | `ship.py` |
+| [`suggest-features`](../../plugins/agent-workflow/skills/suggest-features/SKILL.md) | suggesting a feature whose absence cost steps, and filing it when asked | |
 | [`task-report`](../../plugins/agent-workflow/skills/task-report/SKILL.md) | keeping long evidence in a file while its task is open | |
 | [`use-a-worktree`](../../plugins/agent-workflow/skills/use-a-worktree/SKILL.md) | doing work that branches or commits in its own git worktree | `worktree.py` |
 
@@ -55,6 +56,7 @@ Some skills tell the agent to use another skill. If you copy only one of the two
 in its extension what the agent should do instead.
 
 - `ship`, `handoff` and most other skills that change files use `use-a-worktree`.
+- `suggest-features` uses `propose-issue` to file an issue.
 - `boyscouting`, `investigate-bug` and `docs-sync` use `propose-issue` for a bug that is
   not part of the task.
 - `boyscouting-all` applies the limits on a cleanup that `boyscouting` defines.
