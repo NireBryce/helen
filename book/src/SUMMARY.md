@@ -15,4 +15,5 @@
 - [Workflows](workflows.md)
 - [Templates](templates.md)
 - [Hooks and rules](hooks-and-rules.md)
+- [Checks](checks.md)
 - [When helen refuses](troubleshooting.md)

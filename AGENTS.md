@@ -29,9 +29,10 @@ below are for changes to helen.
 | --- | --- |
 | `plugins/<plugin>/skills/<name>/` | one shared skill: `SKILL.md`, and `scripts/` when it needs them |
 | `.agents/skills/<name>/` | a link to each shared skill, and as real directories the skills for work on helen itself, which are not synced or published |
-| `scripts/helen.py` | `list`, `add`, `sync`, `check`, `actions`, `templates`, `hooks` and `rules`; its docstring defines a repo's config folder |
+| `scripts/helen.py` | `list`, `add`, `sync`, `check`, `actions`, `templates`, `hooks`, `rules` and `checks`; its docstring defines a repo's config folder |
 | `hooks/<name>/` | the scripts of one Claude Code hook, which `helen.py hooks sync` writes |
 | `rules/` | the rules that `helen.py rules sync` writes |
+| `checks/` | the check scripts that `helen.py checks sync` writes |
 | `templates/` | the templates for pull requests and issues that `helen.py templates sync` writes |
 | `actions/` | the GitHub Actions workflows that `helen.py actions sync` writes, as templates, and `pins.toml`, the version of each action |
 | `scripts/update_pins.py` | finds newer versions of the actions in `pins.toml`, and checks them against security advisories; `.github/workflows/update-pins.yml` runs it each day |
@@ -161,6 +162,16 @@ back to that repo.
 - Say in a comment what the guard enforces, not what got past it.
 - A rule holds in any repository, starts with `paths:`, and is short, because Claude Code
   reads all of it for each matching file.
+
+## Files in `checks/`
+
+- A check reads the repository and changes nothing, except its own baseline when somebody runs
+  `update`. It uses only git and Python's standard library, because it runs in CI and in git
+  hooks.
+- `tests/test_checks.py` runs each one as sync writes it. Add a case that the check has to
+  find, and one that it has to leave alone.
+- Give the file a name that Python can import, with `#: path: `, because a repository's own
+  scripts can use its functions.
 
 ## Files in `templates/`
 

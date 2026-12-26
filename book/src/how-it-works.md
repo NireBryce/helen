@@ -13,7 +13,8 @@ plugins/<plugin>/skills/<name>/  ----->  .helen/skills/remote/<name>/         an
                                          .helen/skills/extensions/<name>.md   yours
                                          .helen/skills/local/<name>/          yours
 actions/workflows/, templates/,  ----->  .github/, .agents/hooks/,            filled in from
-hooks/, rules/                           .claude/rules/helen/                 your settings
+hooks/, rules/, checks/                  .agents/checks/,                     your settings
+                                         .claude/rules/helen/
 ```
 
 - A **shared skill** is a skill in helen. It contains nothing that is true for only one
@@ -24,7 +25,7 @@ hooks/, rules/                           .claude/rules/helen/                 yo
 - A **local skill** is a skill that only your repository has. helen links it next to the
   shared skills, so that agents find both, and never changes it.
 - A **setting** is a value in your `config.toml`. helen fills settings into workflows,
-  templates and hooks when it writes them. The scripts of skills read their settings
+  templates, hooks and checks when it writes them. The scripts of skills read their settings
   when they run.
 
 A skill reads the extension and the settings of the repository that the agent is
@@ -42,14 +43,14 @@ of helen that the copies came from, and a hash of each file.
   the recorded one. It needs no network and no helen checkout, because `sync` also puts
   a copy of `helen.py` in your repository.
 
-The skills have one lock file. Workflows, templates, hooks and rules each have their
+The skills have one lock file. Workflows, templates, hooks, rules and checks each have their
 own, so you can update the hooks without updating the skills. The copy of `helen.py` is
 updated together with the skills.
 
 ## Where the files come from
 
 The **source** is the repository that helen copies from. Skills come from helen's branch
-`main`. Workflows, templates, hooks and rules come from helen too, unless you name
+`main`. Workflows, templates, hooks, rules and checks come from helen too, unless you name
 another GitHub repository or a list in your own repository. [The config
 folder](config.md#sources) shows how.
 
