@@ -1,0 +1,13 @@
+[book]
+title = "helen"
+description = "How to share agent skills, workflows, templates, hooks and rules between repositories."
+language = "en"
+src = "src"
+
+# mdBook makes an empty chapter for a SUMMARY.md entry whose file is missing.
+# Off, the build fails instead. tests/test_docs.py finds one without mdBook.
+[build]
+create-missing = false
+
+[output.html]
+git-repository-url = "https://github.com/NireBryce/helen"
