@@ -34,6 +34,10 @@ the details.
 - Use different exit statuses for "found nothing" and "could not search everything". A
   search is incomplete in a shallow clone, when GitHub limits the number of results, and
   when a request fails.
+- If an empty answer means that all is well, look up something that is known to exist first.
+  A broken lookup finds nothing too (§14).
+- Use different exit statuses for "nothing was changed" and "changed, with something left to
+  do" (§15).
 - Let one command check, and a separate command publish, merge or delete. The agent can
   then ask the user between the two.
 - If the script leaves a step undone, print the command for that step.
