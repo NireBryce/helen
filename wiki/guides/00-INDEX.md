@@ -18,7 +18,7 @@ config folder](../../book/src/config.md).
 - [writing-an-extension.md](writing-an-extension.md) explains how to write what your
   repository adds to a shared skill.
 - [keeping-a-lessons-page.md](keeping-a-lessons-page.md) explains how to set up a page
-  of mistakes and the rules that prevent them, and which form to choose.
+  of mistakes and the rules that prevent them, and the form of each entry.
 - [changing-a-shared-file.md](changing-a-shared-file.md) explains how to correct a
   mistake in a file that helen wrote.
 

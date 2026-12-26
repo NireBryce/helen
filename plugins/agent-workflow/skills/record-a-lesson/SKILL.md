@@ -78,8 +78,7 @@ while it does that kind of work.
 
    If there is no fitting Home, say so in the entry.
 
-4. **Write the entry**, in the form that the page has. "How to write an entry" describes
-   the three usual forms.
+4. **Write the entry.** "How to write an entry" describes its parts.
 
 5. **Update what belongs to the page**: its table of contents, its date, and any map or
    index that lists the lessons.
@@ -92,56 +91,47 @@ while it does that kind of work.
 
 ## How to write an entry
 
-These rules apply to every form:
-
-- Say what happened in one or two sentences, with the date. Use the words of the error
-  message, because the next agent searches for them.
-- Say how you know. If you did not test something, say that (skill `fact-hygiene`).
-- Leave out the story of your session. The commits and the issue have it.
-- If the repository is public, leave out names of machines and accounts. If a guard
-  failed, say only what it enforces now, because a description of what it missed helps
-  an attacker.
-
-### A table
-
-Each lesson is one row. This form suits short lessons that need no proof.
+An entry is one line in the list of its group. This example shows all the parts:
 
 ```md
-| What happened | Rule | Home |
-| --- | --- | --- |
-| 2026-01-05: `make test \| tail` exited with 0 although a test failed. | Use `set -o pipefail` when you pipe the output of a check. | `AGENTS.md`, "Commands" |
+## Before you merge
+
+- **§7** A pipe hides a failure — Use `set -o pipefail` when you pipe the output of a check. Seen: 2026-01-05, `make test | tail` exited with 0 although a test failed. Home: `AGENTS.md`, "Commands". Enforced: none.
 ```
 
-Use the columns that the page has. Each row needs a Home, or the words that the page
-uses for "none".
+- **The number** is permanent, because other files cite it. Take the next free one. Never
+  change the number of a lesson, and never use the number of a removed lesson again.
+- **The title** names the lesson in a few words.
+- **The rule** says what to do or avoid.
+- **Seen** says what happened, in one or two sentences with the date. Use the words of the
+  error message, because the next agent searches for them.
+- **Home** names the file that states the rule. If there is none, write what the page uses
+  for that case.
+- **Enforced** names the test, check or hook that catches the mistake. If there is none,
+  write "none", which shows where a check is missing.
 
-### One section for each lesson
+**The group** is the moment at which the lesson applies, such as "Before you merge". Add a
+group if none fits.
 
-This form suits lessons about a tool, where the reader needs the message and a command.
-Give each section these parts:
+**Write the number in the Home too**, such as "Read the exit status before you merge (§7)".
+Somebody who edits the rule can then find the reason for it.
 
-1. The error or the surprising output, copied into a code block.
-2. The rule. Start with the general fact about the tool, and use your case as the
-   evidence.
-3. A command or an example that shows it. Run it before you write it down.
-4. How you checked it, with the date and the version of the tool.
+**Add an article** if the reader needs more than a few sentences, for example the output of
+a command or an example that shows the behavior. Name the file `<number>-<title>.md`, start
+it with `# <number>. <title>`, and link the title of the entry to it. Put these parts into
+it: the output as it was printed, the rule, a command that you ran, and how you checked it,
+with the date and the version of the tool. Keep "Seen" in the entry to one short sentence,
+or leave it out if the other entries of the page have none.
 
-The heading names the topic, such as "Running the linter without a network".
+These rules apply to the entry and to the article:
 
-### A numbered index with an article for each lesson
+- Say how you know. If you did not test something, say that (skill `fact-hygiene`).
+- Leave out the story of your session. The commits and the issue have it.
+- If the repository is public, leave out names of machines and accounts. If a guard failed,
+  say only what it enforces now, because a description of what it missed helps an attacker.
 
-This form suits a repository with many lessons that other files refer to by number.
-
-1. Take the next free number. Never change the number of an old lesson, because other
-   files refer to it.
-2. Write the article in a file of its own. Say what was assumed, what was true, how it
-   was found and what to do instead.
-3. Add one line to the index, in the group for the moment at which the lesson applies,
-   such as "Before you say that a change works". The line has the rule, the Home, and
-   what enforces the rule. If only text does, write "none": that shows where a check is
-   missing.
-4. Write the number in the Home too, so that somebody who edits the rule can find the
-   reason for it.
+**If the page has another form**, such as a table, follow that form. Do not change the form
+of a page unless the user asks for it.
 
 ## Changing and removing a lesson
 
@@ -156,6 +146,6 @@ This form suits a repository with many lessons that other files refer to by numb
 - **You cannot reproduce what happened.** Write the entry with "likely" and say what you
   did not test, or leave it out if it is only a guess.
 - **A check says that a Home does not exist.** The file was renamed. Correct the entry.
-- **The page is too long to read.** Do not shorten entries in the same change. Suggest
-  another form to the user; helen's guide describes [how to choose one and how to change
-  it](https://github.com/NireBryce/helen/blob/main/wiki/guides/keeping-a-lessons-page.md).
+- **The page has another form, and the user wants to change it.** helen's guide describes
+  [how to change the form of a
+  page](https://github.com/NireBryce/helen/blob/main/wiki/guides/keeping-a-lessons-page.md#change-the-form-of-a-page).
