@@ -1,0 +1,1044 @@
+"""The hook `git-guard`, as `helen.py hooks sync` writes it, against throwaway git
+repositories. It needs bash, git and jq, and skips without them."""
+import json
+import os
+import pathlib
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+TOOLS = all(map(shutil.which, ("bash", "git", "jq")))
+# A person's git config can sign commits, and would then wait for an approval.
+os.environ["GIT_CONFIG_GLOBAL"] = os.devnull
+os.environ["GIT_CONFIG_NOSYSTEM"] = "1"
+# The module writes the hook here, so that the tests read what a repository gets.
+REPO = pathlib.Path(tempfile.mkdtemp(prefix="git-guard-tests-"))
+HOOKS = REPO / ".agents/hooks"
+CONFIG = """\
+skills = []
+[hooks]
+scripts = ["git-guard"]
+[hooks.git-guard]
+trunks = "main experimental"
+message-commands = ["just agent commit"]
+"""
+
+
+def setUpModule():
+    if not TOOLS:
+        raise unittest.SkipTest("needs bash, git and jq")
+    git(REPO, "init", "-q")
+    (REPO / ".helen").mkdir()
+    (REPO / ".helen/config.toml").write_text(CONFIG)
+    subprocess.run([sys.executable, str(ROOT / "scripts/helen.py"), "hooks", "sync",
+                    "--from", str(ROOT), "--repo", str(REPO)], check=True,
+                   capture_output=True)
+
+
+def tearDownModule():
+    shutil.rmtree(REPO, ignore_errors=True)
+
+
+def hook_env():
+    """The environment, without what makes the hook answer for another harness."""
+    return {name: value for name, value in os.environ.items()
+            if name not in ("ZCODE_PROJECT_DIR", "GUARD_ASK_ENFORCED")}
+
+
+def run_guard(script, payload):
+    """What the hook answers to this input, or None."""
+    proc = subprocess.run(
+        ["bash", str(script)], input=json.dumps(payload).encode(),
+        capture_output=True, timeout=60, env=hook_env())
+    if proc.returncode != 0:
+        raise AssertionError(
+            f"{script.name} exited {proc.returncode} -- a guard that errors "
+            f"is a guard that does not run. stderr:\n"
+            f"{proc.stderr.decode(errors='replace')}")
+    out = proc.stdout.decode()
+    return json.loads(out) if out.strip() else None
+
+
+def run_hook_raw(script, payload, env=None, cwd=None):
+    """Run a hook; return (returncode, stdout text)."""
+    returncode, stdout, _ = run_hook_with_stderr(script, payload, env, cwd)
+    return returncode, stdout
+
+
+def run_hook_with_stderr(script, payload, env=None, cwd=None):
+    """Run a hook; return (returncode, stdout text, stderr text)."""
+    proc = subprocess.run(
+        ["bash", str(script)], input=json.dumps(payload).encode(),
+        capture_output=True, timeout=60, env=env, cwd=cwd)
+    return proc.returncode, proc.stdout.decode(), proc.stderr.decode()
+
+
+def make_repo(prefix="guard-repo-"):
+    """A throwaway git repo with one commit; caller removes it."""
+    repo = pathlib.Path(tempfile.mkdtemp(prefix=prefix))
+    git(repo, "-c", "init.defaultBranch=main", "init", "-q")
+    (repo / "tracked.txt").write_text("a\n")
+    git(repo, "add", "tracked.txt")
+    git(repo, "-c", "user.email=t@t", "-c", "user.name=t", "commit",
+        "-q", "-m", "init")
+    return repo
+
+
+def git(repo, *args):
+    return subprocess.run(["git", "-C", str(repo), *args], check=True,
+                          capture_output=True, text=True).stdout
+
+
+def bash_payload(command, cwd=None):
+    return {"tool_name": "Bash", "tool_input": {"command": command},
+            "cwd": str(cwd or REPO)}
+
+
+def model_context(out):
+    """What reaches the model: hookSpecificOutput.additionalContext.
+    systemMessage is shown only to the human, so a warning or ask that
+    lives only there never reaches the agent."""
+    hso = (out or {}).get("hookSpecificOutput", {})
+    return hso.get("additionalContext", "") if hso.get(
+        "hookEventName") == "PreToolUse" else ""
+
+
+class GuardCase(unittest.TestCase):
+    def assertAsk(self, script, command, needle=None, cwd=None):
+        out = run_guard(script, bash_payload(command, cwd))
+        decision = (out or {}).get("hookSpecificOutput", {}).get(
+            "permissionDecision")
+        self.assertEqual(
+            decision, "ask",
+            f"{script.name} did not ask for confirmation on: {command!r}\n"
+            f"stdout was: {out}")
+        if needle:
+            text = " ".join(filter(None, [
+                (out or {}).get("systemMessage", ""),
+                (out or {}).get("hookSpecificOutput", {}).get(
+                    "permissionDecisionReason", "")]))
+            self.assertIn(needle, text)
+        return out
+
+    def assertDeny(self, script, command, needle=None, cwd=None):
+        out = run_guard(script, bash_payload(command, cwd))
+        hso = (out or {}).get("hookSpecificOutput", {})
+        self.assertEqual(
+            hso.get("permissionDecision"), "deny",
+            f"{script.name} did not deny: {command!r}\nstdout was: {out}")
+        # A deny travels with a systemMessage so the human sees it too.
+        self.assertTrue((out or {}).get("systemMessage"))
+        if needle:
+            self.assertIn(needle, hso.get("permissionDecisionReason", ""))
+        return out
+
+    def assertPass(self, script, command, cwd=None):
+        out = run_guard(script, bash_payload(command, cwd))
+        decision = (out or {}).get("hookSpecificOutput", {}).get(
+            "permissionDecision")
+        self.assertIsNone(
+            decision,
+            f"{script.name} flagged a command that should pass: "
+            f"{command!r}\nstdout was: {out}")
+
+    def assertZcodeDeny(self, script, command, needle=None, cwd=None):
+        """The same guard as ZCode runs it, where an ask is a deny. The reason has
+        to be in additionalContext, which is what reaches the agent there."""
+        rc, raw = run_hook_raw(script, zcode_payload(bash_payload(command, cwd)),
+                               zcode_env())
+        self.assertEqual(rc, 0)
+        out = json.loads(raw) if raw.strip() else None
+        hso = (out or {}).get("hookSpecificOutput", {})
+        self.assertEqual(
+            hso.get("permissionDecision"), "deny",
+            f"{script.name} did not deny under ZCode: {command!r}\n"
+            f"stdout was: {out}")
+        self.assertTrue((out or {}).get("systemMessage"))
+        if needle:
+            self.assertIn(needle, hso.get("permissionDecisionReason", ""))
+        self.assertTrue(model_context(out),
+                        f"{script.name} deny carries no additionalContext")
+        return out
+
+
+def zcode_payload(payload):
+    """A hook payload as ZCode builds it: its camelCase event fields ride
+    along beside the snake_case ones."""
+    return {**payload, "hookEventName": payload.get("hook_event_name",
+                                                    "PreToolUse"),
+            "transcriptPath": "/tmp/zcode-transcript.jsonl"}
+
+
+def zcode_env():
+    """The environment as ZCode presents it to a hook: ZCODE_PROJECT_DIR set."""
+    env = hook_env()
+    env["ZCODE_PROJECT_DIR"] = str(REPO)
+    return env
+
+
+class GitGuardPreToolUse(GuardCase):
+    script = HOOKS / "git-guard-pretooluse.sh"
+
+    def test_ask_reaches_the_model(self):
+        out = self.assertAsk(self.script, "git push --force origin x")
+        self.assertIn("force push", model_context(out))
+
+    def test_force_push_trips(self):
+        self.assertAsk(self.script, "git push -f origin main")
+
+    def test_force_long_form_trips(self):
+        self.assertAsk(self.script, "git push --force origin experimental")
+
+    def test_force_with_lease_passes(self):
+        self.assertPass(self.script, "git push --force-with-lease origin main")
+
+    def test_push_delete_trips(self):
+        self.assertAsk(self.script, "git push origin --delete some-branch")
+
+    def test_push_colon_refspec_trips(self):
+        self.assertAsk(self.script, "git push origin :some-branch")
+
+    def test_push_mirror_trips(self):
+        self.assertAsk(self.script, "git push --mirror origin")
+
+    # Tier 1: reset --hard / checkout . / clean -f / forced checkout+switch
+    # decide on `git status --porcelain` in the target repo, not the string.
+
+    STATE_CHECKED = ("git reset --hard", "git reset --hard HEAD",
+                     "git checkout .", "git checkout -- .",
+                     "git checkout -f main", "git switch --discard-changes main",
+                     "git clean -fd")
+
+    def repo(self):
+        repo = make_repo("git-guard-")
+        self.addCleanup(shutil.rmtree, repo, ignore_errors=True)
+        return repo
+
+    def test_the_shell_rm_is_not_a_git_command(self):
+        # `rm` where a program name goes is the shell's, not `git rm`, so a
+        # force flag on it is no git op to check.
+        repo = self.repo()
+        for cmd in ("rm -rf /tmp/x",
+                    "find /tmp/x -mindepth 1 -exec rm -rf {} +",
+                    "gh pr view 1 --json state\nfind /tmp/x -exec rm -rf {} +",
+                    "ls /tmp && rm -f /tmp/x",
+                    "xargs rm -f < list.txt",
+                    "sudo rm -rf /tmp/x"):
+            self.assertIsNone(run_guard(self.script, bash_payload(cmd, repo)),
+                              cmd)
+
+    def test_a_git_rm_spelled_without_git_still_asks(self):
+        # A word before `rm` that is not a program launcher may be git
+        # through a variable or alias, so it is still checked.
+        repo = self.repo()
+        for cmd in ('"$g" rm -f tracked.txt', "$GIT rm -rf ."):
+            self.assertAsk(self.script, cmd, cwd=repo)
+
+    def test_clean_tree_allows_silently(self):
+        # The ship skill's `reset --hard origin/experimental` recovery after
+        # `git branch <b>` has nothing to lose on a clean tree.
+        repo = self.repo()
+        for cmd in self.STATE_CHECKED:
+            self.assertIsNone(run_guard(self.script, bash_payload(cmd, repo)),
+                              cmd)
+
+    def test_dirty_tracked_denies_with_paths(self):
+        repo = self.repo()
+        (repo / "tracked.txt").write_text("changed\n")
+        for cmd in self.STATE_CHECKED[:-1]:
+            out = self.assertDeny(self.script, cmd, "tracked.txt", cwd=repo)
+            self.assertIn("Ask the user",
+                          out["hookSpecificOutput"]["permissionDecisionReason"])
+
+    def test_many_dirty_paths_still_denies(self):
+        # The path listing is cut to 21 lines by `head`. With enough output
+        # (long names, over ~4KB) head exits while grep is still writing,
+        # grep takes SIGPIPE, and under `set -eo pipefail` the hook exited 141
+        # instead of answering. A handful of short paths never reached it.
+        repo = self.repo()
+        names = [f"dirty-{index:03d}-" + "x" * 90 + ".txt" for index in range(120)]
+        for dirty_name in names:
+            (repo / dirty_name).write_text("a\n")
+        git(repo, "add", ".")
+        git(repo, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q",
+            "-m", "many files")
+        for dirty_name in names:
+            (repo / dirty_name).write_text("b\n")
+        for _ in range(3):  # the race is timing-dependent; the data is not
+            out = self.assertDeny(self.script, "git reset --hard",
+                                  "(120 dirty paths in all)", cwd=repo)
+            reason = out["hookSpecificOutput"]["permissionDecisionReason"]
+            self.assertIn("dirty-000-", reason)       # the listing's start
+            self.assertNotIn("dirty-119-", reason)    # cut at 21 lines
+
+    def test_untracked_only(self):
+        # reset --hard leaves untracked files alone (-uno); clean deletes
+        # exactly them.
+        repo = self.repo()
+        (repo / "scratch.txt").write_text("x\n")
+        self.assertIsNone(run_guard(self.script,
+                                    bash_payload("git reset --hard", repo)))
+        self.assertDeny(self.script, "git clean -fd", "scratch.txt", cwd=repo)
+
+    def test_clean_ignores_tracked_changes(self):
+        repo = self.repo()
+        (repo / "tracked.txt").write_text("changed\n")
+        self.assertIsNone(run_guard(self.script,
+                                    bash_payload("git clean -f", repo)))
+
+    def test_clean_x_counts_ignored(self):
+        repo = self.repo()
+        (repo / ".gitignore").write_text("result\n")
+        git(repo, "add", ".gitignore")
+        git(repo, "-c", "user.email=t@t", "-c", "user.name=t", "commit",
+            "-q", "-m", "ignore")
+        (repo / "result").write_text("x\n")
+        self.assertIsNone(run_guard(self.script,
+                                    bash_payload("git clean -fd", repo)))
+        self.assertDeny(self.script, "git clean -fdx", "result", cwd=repo)
+
+    def test_git_C_and_cd_pick_the_repo(self):
+        # The payload cwd is clean; the command targets the dirty repo.
+        clean, dirty = self.repo(), self.repo()
+        (dirty / "tracked.txt").write_text("changed\n")
+        self.assertDeny(self.script, f"git -C {dirty} reset --hard", cwd=clean)
+        self.assertDeny(self.script, f"cd {dirty} && git reset --hard",
+                        cwd=clean)
+        self.assertIsNone(run_guard(self.script, bash_payload(
+            f"git -C {clean} reset --hard", dirty)))
+
+    def test_unmodeled_shapes_never_allow_silently(self):
+        # Shapes outside the plain cd/git grammar: the target repo is
+        # unknown, and unknown is not clean, so each must at least ask.
+        # The dirty repo's path holds a space, so `cd '<path>'` is one of
+        # the shapes the bare-cd regex can't read.
+        clean, dirty = self.repo(), self.repo()
+        (dirty / "tracked.txt").write_text("changed\n")
+        spaced = dirty.parent / f"{dirty.name} sp"
+        dirty.rename(spaced)
+        self.addCleanup(shutil.rmtree, spaced, ignore_errors=True)
+        for cmd in (
+            f"(cd '{spaced}' && git reset --hard)",
+            f"{{ cd '{spaced}'; git reset --hard; }}",
+            f"cd '{spaced}' && git reset --hard",
+            f"git --git-dir='{spaced}/.git' --work-tree='{spaced}' reset --hard",
+            f"git -c core.x=y -C '{spaced}' reset --hard",
+            f"git -C='{spaced}' reset --hard",
+            f"pushd '{spaced}'; git reset --hard",
+            "bash -c 'git reset --hard'",
+            f"sh -c \"cd '{spaced}' && git reset --hard\"",
+            f"GIT_DIR='{spaced}/.git' git reset --hard",
+            # More shapes outside the grammar.
+            f"cd '{spaced}' & git reset --hard",
+            f"if true; then cd '{spaced}' && git reset --hard; fi",
+            f"if cd '{spaced}'; then git reset --hard; fi",
+            f"for x in 1; do cd '{spaced}'; git reset --hard; done",
+            f"cd '{spaced}'; \\git reset --hard",
+            f"cd '{spaced}'; /usr/bin/git reset --hard",
+            f"g=git; cd '{spaced}'; $g reset --hard",
+            f"cd '{spaced}'; $(which git) reset --hard",
+            f"alias g=git; cd '{spaced}'; g reset --hard",
+            # A shell-option line is plain, but it does not make a later
+            # unreadable cd readable, and a set that carries more than
+            # option flags is outside the grammar.
+            f"set -e\ncd '{spaced}'\ngit reset --hard",
+            f"set -e $(cd '{spaced}'); git reset --hard",
+            f"set -- '{spaced}'; cd \"$1\"; git reset --hard",
+        ):
+            out = run_guard(self.script, bash_payload(cmd, clean))
+            decision = (out or {}).get("hookSpecificOutput", {}).get(
+                "permissionDecision")
+            self.assertIn(decision, ("ask", "deny"),
+                          f"allowed silently: {cmd!r}\nstdout was: {out}")
+        # git takes a unique prefix of --hard; the dirty tree must still deny.
+        self.assertDeny(self.script, "git reset --har", "tracked.txt",
+                        cwd=spaced)
+
+    def test_plain_shapes_on_clean_tree_still_pass(self):
+        # The whitelist must not tax the flows it exists to allow.
+        repo = self.repo()
+        for cmd in ("git reset --hard origin/experimental",
+                    f"cd {repo} && git reset --hard",
+                    "git fetch origin && git reset --hard origin/experimental",
+                    f"git -C {repo} checkout -- .",
+                    "git status --short\ngit reset --hard HEAD~0",
+                    # `set -e` comes first in a multi-step
+                    # command; a shell-option line does not move the repo
+                    "set -e\ngit reset --hard origin/experimental",
+                    f"set -euo pipefail\ncd {repo}\ngit reset --hard",
+                    "set -o pipefail; git status; git checkout -- .",
+                    "set -e && set +x && git reset --hard"):
+            self.assertIsNone(run_guard(self.script, bash_payload(cmd, repo)),
+                              cmd)
+
+    def test_unresolvable_dir_asks(self):
+        # `cd "$W"` can't be resolved without running the shell: unknown is
+        # not clean, so it falls back to the ask.
+        self.assertAsk(self.script, 'cd "$W" && git reset --hard',
+                       "git status --short", cwd=self.repo())
+
+    def test_a_leading_assignment_is_followed(self):
+        # shell_vars.py: a plain path the command assigns at its start is
+        # the repo the shell uses, so the guard checks that repo.
+        clean, dirty = self.repo(), self.repo()
+        (dirty / "tracked.txt").write_text("changed\n")
+        for cmd in (f"set -e\nrepo={clean}\ngit -C \"$repo\" checkout -- .",
+                    f"repo={clean}; git -C $repo reset --hard",
+                    f"top={clean.parent}\nrepo=$top/{clean.name}\n"
+                    f"git -C ${{repo}} clean -fd"):
+            self.assertIsNone(run_guard(self.script, bash_payload(cmd, dirty)),
+                              cmd)
+        self.assertDeny(self.script,
+                        f"repo={dirty}\ngit -C \"$repo\" reset --hard",
+                        "tracked.txt", cwd=clean)
+
+    def test_an_assignment_that_is_not_certain_still_asks(self):
+        # Each shape leaves the variable's value open (rebound, assigned
+        # later, uppercase, single-quoted use, a heredoc), so the
+        # command's repo stays unknown and the guard asks or denies.
+        clean, dirty = self.repo(), self.repo()
+        (dirty / "tracked.txt").write_text("changed\n")
+        for cmd in (
+                f"repo={clean}; repo={dirty}x; git -C $repo reset --hard",
+                f"repo={clean}; for repo in {dirty}; do git -C $repo reset --hard; done",
+                f"cd {clean}; repo={clean}; git -C $repo reset --hard",
+                f"REPO={clean}; git -C $REPO reset --hard",
+                f"repo={clean}; bash -c 'git -C $repo reset --hard'",
+                f"repo={clean}; bash <<'EOF'\ngit -C $repo reset --hard\nEOF",
+                f"repo={clean}; unset repo; git -C $repo reset --hard",
+                f"repo=$(echo {clean}); git -C $repo reset --hard",
+                f"repo={clean} git -C $repo reset --hard"):
+            out = run_guard(self.script, bash_payload(cmd, dirty))
+            decision = (out or {}).get("hookSpecificOutput", {}).get(
+                "permissionDecision")
+            self.assertIn(decision, ("ask", "deny"),
+                          f"allowed silently: {cmd!r}\nstdout was: {out}")
+
+    def test_a_commit_message_quoting_a_discarding_command_passes(self):
+        # heredoc_data.py: the body of a heredoc only a commit-message
+        # reader reads is a message. A commit's tree is dirty, so reading
+        # the message as a command would deny the commit.
+        repo = self.repo()
+        (repo / "tracked.txt").write_text("changed\n")
+        message = "fix: stop asking\n\nThe guard asked on git reset --hard and git checkout -- .\n"
+        for opener in ("just agent commit -- tracked.txt <<'EOF'",
+                       "git commit -F - -- tracked.txt <<'EOF'",
+                       "git -C . commit --file=- <<\"EOF\"",
+                       "just agent commit -- tracked.txt <<'EOF' || exit 1"):
+            cmd = f"{opener}\n{message}EOF"
+            self.assertIsNone(run_guard(self.script, bash_payload(cmd, repo)),
+                              cmd)
+
+    def test_a_heredoc_that_may_run_still_denies(self):
+        # A heredoc that feeds anything but a message reader, or a reader
+        # line with more on it, is read as before.
+        repo = self.repo()
+        (repo / "tracked.txt").write_text("changed\n")
+        body = "git reset --hard\n"
+        for opener in ("bash <<'EOF'",
+                       "python3 - <<'EOF'",
+                       "just agent commit -- x <<'EOF' | bash",
+                       "cat <<'EOF' | bash",
+                       "git commit -F - <<'EOF'; bash <<'MORE'",
+                       "git commit -m x <<'EOF'"):
+            cmd = f"{opener}\n{body}EOF"
+            out = run_guard(self.script, bash_payload(cmd, repo))
+            decision = (out or {}).get("hookSpecificOutput", {}).get(
+                "permissionDecision")
+            self.assertIn(decision, ("ask", "deny"),
+                          f"allowed silently: {cmd!r}\nstdout was: {out}")
+        # After a message heredoc ends, the next line is a command again.
+        self.assertDeny(self.script,
+                        "just agent commit -- x <<'EOF'\nmsg\nEOF\n"
+                        "git reset --hard", "tracked.txt", cwd=repo)
+
+    def test_not_a_repo_asks(self):
+        directory = pathlib.Path(tempfile.mkdtemp(prefix="git-guard-norepo-"))
+        self.addCleanup(shutil.rmtree, directory, ignore_errors=True)
+        self.assertAsk(self.script, "git reset --hard", cwd=directory)
+
+    def test_deny_outranks_ask(self):
+        repo = self.repo()
+        (repo / "tracked.txt").write_text("changed\n")
+        self.assertDeny(self.script,
+                        "git reset --hard && git push -f origin x", cwd=repo)
+
+    def test_clean_tree_still_asks_for_other_patterns(self):
+        # Allowing the reset must not swallow a force push later in the line.
+        self.assertAsk(self.script,
+                       "git reset --hard && git push -f origin x",
+                       cwd=self.repo())
+
+    def test_inherited_git_dir_ignored(self):
+        # An inherited GIT_DIR retargets git. The hook
+        # clears it, so the status is the target repo's, not GIT_DIR's.
+        clean, dirty = self.repo(), self.repo()
+        (dirty / "tracked.txt").write_text("changed\n")
+        env = {**os.environ, "GIT_DIR": str(clean / ".git")}
+        rc, out = run_hook_raw(self.script,
+                               bash_payload("git reset --hard", dirty), env)
+        self.assertEqual(rc, 0)
+        self.assertEqual(json.loads(out)["hookSpecificOutput"]
+                         ["permissionDecision"], "deny")
+
+    def test_inherited_git_dir_on_clean_tree_asks(self):
+        # The command inherits GIT_DIR and acts on the repo it names, so a
+        # clean status elsewhere doesn't verify it.
+        repo = self.repo()
+        for var in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"):
+            env = {**os.environ, var: str(repo / ".git")}
+            rc, out = run_hook_raw(self.script,
+                                   bash_payload("git reset --hard", repo), env)
+            self.assertEqual(rc, 0)
+            self.assertEqual(json.loads(out)["hookSpecificOutput"]
+                             ["permissionDecision"], "ask", var)
+            # Commands with nothing to discard stay silent.
+            rc, out = run_hook_raw(self.script,
+                                   bash_payload("git status", repo), env)
+            self.assertEqual((rc, out.strip()), (0, ""), var)
+
+    # Path-scoped tier 1: checkout [<tree-ish>] [--] <paths>, rm -f.
+
+    def dirty_repo(self):
+        """Repo with tracked.txt modified and a clean second file, other.txt."""
+        repo = self.repo()
+        (repo / "other.txt").write_text("o\n")
+        git(repo, "add", "other.txt")
+        git(repo, "-c", "user.email=t@t", "-c", "user.name=t", "commit",
+            "-q", "-m", "other")
+        (repo / "tracked.txt").write_text("changed\n")
+        return repo
+
+    def test_checkout_paths_on_dirty_path_denies(self):
+        repo = self.dirty_repo()
+        for cmd in ("git checkout -- tracked.txt",
+                    "git checkout HEAD -- tracked.txt",
+                    "git checkout HEAD tracked.txt",
+                    "git checkout tracked.txt other.txt",
+                    "git checkout --theirs tracked.txt",
+                    "git checkout -- ./", "git checkout -- :/",
+                    "git checkout main .", "git checkout main -- .",
+                    "git rm -f tracked.txt", "git rm -rf .",
+                    "git rm --force -- tracked.txt"):
+            self.assertDeny(self.script, cmd, "tracked.txt", cwd=repo)
+
+    def test_checkout_paths_on_clean_path_passes(self):
+        # Another file being dirty doesn't block discarding a clean one.
+        repo = self.dirty_repo()
+        for cmd in ("git checkout -- other.txt",
+                    "git checkout HEAD -- other.txt",
+                    "git checkout main other.txt",
+                    "git rm -f other.txt"):
+            self.assertIsNone(run_guard(self.script, bash_payload(cmd, repo)),
+                              cmd)
+
+    def test_checkout_paths_unplain_pathspec_checks_whole_tree(self):
+        repo = self.dirty_repo()
+        self.assertDeny(self.script, "git checkout -- *", "tracked.txt",
+                        cwd=repo)
+        # Clean tree: still not a silent allow, since `*` is outside the
+        # plain grammar.
+        self.assertAsk(self.script, "git checkout -- *", cwd=self.repo())
+
+    def test_checkout_from_treeish_counts_overwritten_untracked(self):
+        # An untracked file that exists in the tree-ish is overwritten; one
+        # that doesn't is left alone.
+        repo = self.repo()
+        git(repo, "checkout", "-q", "-b", "side")
+        (repo / "new.txt").write_text("side\n")
+        git(repo, "add", "new.txt")
+        git(repo, "-c", "user.email=t@t", "-c", "user.name=t", "commit",
+            "-q", "-m", "side")
+        git(repo, "checkout", "-q", "main")
+        (repo / "new.txt").write_text("mine\n")
+        self.assertDeny(self.script, "git checkout side -- new.txt",
+                        "new.txt", cwd=repo)
+        self.assertDeny(self.script, "git checkout side .", "new.txt", cwd=repo)
+        self.assertIsNone(run_guard(self.script, bash_payload(
+            "git checkout side -- tracked.txt", repo)))
+
+    def test_branch_reset_existing_asks(self):
+        repo = self.repo()
+        git(repo, "branch", "other")
+        for cmd in ("git checkout -B other", "git checkout -B other main",
+                    "git switch -C other", "git switch --force-create other",
+                    f"git -C {repo} switch -C other"):
+            self.assertAsk(self.script, cmd, "already exists", cwd=repo)
+        for cmd in ("git checkout -B fresh", "git switch -C fresh main"):
+            self.assertIsNone(run_guard(self.script, bash_payload(cmd, repo)),
+                              cmd)
+        # Repo unknown: can't tell, so ask.
+        self.assertAsk(self.script, 'cd "$W" && git checkout -B fresh', cwd=repo)
+
+    def test_everyday_commands_untouched(self):
+        # Even with a dirty tree, these lose nothing and must stay silent.
+        repo = self.dirty_repo()
+        for cmd in ("git checkout main", "git checkout -b x",
+                    "git checkout -b y origin/experimental",
+                    "git switch -c z", "git stash", "git stash -u",
+                    "git stash push -m wip", "git stash pop",
+                    "git rm --cached tracked.txt", "git rm -r --cached .",
+                    "git rm other.txt", "git status", "git checkout -",
+                    "git branch -d x", "git read-tree HEAD",
+                    "git commit -m 'checkout a b'",
+                    "git log --grep checkout main other"):
+            self.assertIsNone(run_guard(self.script, bash_payload(cmd, repo)),
+                              cmd)
+
+    def test_pathspec_from_file_targets_whole_tree(self):
+        # Either spelling: the whole tree is checked, and the option's value
+        # (here naming the clean other.txt, or a branch) is neither a
+        # pathspec nor a tree-ish.
+        repo = self.dirty_repo()
+        (repo / "list.txt").write_text("other.txt\n")
+        for cmd in ("git checkout --pathspec-from-file=list.txt",
+                    "git checkout --pathspec-from-file list.txt",
+                    "git checkout --pathspec-from-file other.txt",
+                    "git checkout --pathspec-from-file main",
+                    "git checkout HEAD --pathspec-from-file=list.txt",
+                    "git rm -f --pathspec-from-file=list.txt",
+                    "git rm -f --pathspec-from-file other.txt"):
+            self.assertDeny(self.script, cmd, "tracked.txt", cwd=repo)
+        for cmd in ("git restore --pathspec-from-file=list.txt",
+                    "git restore --pathspec-from-file list.txt",
+                    "git restore --staged --pathspec-from-file=list.txt"):
+            self.assertAsk(self.script, cmd, cwd=repo)
+        clean_repo = self.repo()
+        (clean_repo / "list.txt").write_text("tracked.txt\n")
+        for cmd in ("git checkout --pathspec-from-file=list.txt",
+                    "git checkout --pathspec-from-file list.txt",
+                    "git rm -f --pathspec-from-file list.txt"):
+            self.assertIsNone(run_guard(self.script, bash_payload(cmd, clean_repo)),
+                              cmd)
+
+    def test_checkout_from_treeish_counts_overwritten_ignored(self):
+        # An ignored file that exists in the tree-ish is overwritten too;
+        # one that doesn't is left alone.
+        repo = self.repo()
+        (repo / ".gitignore").write_text("gen.txt\n*.log\n")
+        git(repo, "add", ".gitignore")
+        git(repo, "-c", "user.email=t@t", "-c", "user.name=t", "commit",
+            "-q", "-m", "ignore")
+        git(repo, "checkout", "-q", "-b", "side")
+        (repo / "gen.txt").write_text("side\n")
+        git(repo, "add", "-f", "gen.txt")
+        git(repo, "-c", "user.email=t@t", "-c", "user.name=t", "commit",
+            "-q", "-m", "side")
+        git(repo, "checkout", "-q", "main")
+        (repo / "junk.log").write_text("x\n")
+        self.assertIsNone(run_guard(self.script, bash_payload(
+            "git checkout side .", repo)))
+        (repo / "gen.txt").write_text("mine\n")
+        self.assertDeny(self.script, "git checkout side -- gen.txt",
+                        "gen.txt", cwd=repo)
+        self.assertDeny(self.script, "git checkout side .", "gen.txt", cwd=repo)
+        self.assertIsNone(run_guard(self.script, bash_payload(
+            "git checkout side -- tracked.txt", repo)))
+
+    def test_checkout_single_word_not_a_commit_is_a_path(self):
+        repo = self.dirty_repo()
+        (repo / "sub").mkdir()
+        (repo / "sub" / "a.txt").write_text("a\n")
+        git(repo, "add", "sub")
+        git(repo, "-c", "user.email=t@t", "-c", "user.name=t", "commit",
+            "-q", "-m", "sub")
+        (repo / "sub" / "a.txt").write_text("changed\n")
+        for cmd, needle in (("git checkout tracked.txt", "tracked.txt"),
+                            ("git checkout sub", "sub/a.txt"),
+                            ("git checkout ./", "tracked.txt"),
+                            ("git checkout :/", "tracked.txt"),
+                            ("git checkout *.txt", "tracked.txt")):
+            self.assertDeny(self.script, cmd, needle, cwd=repo)
+        # A clean path, or a word that resolves as a commit, passes.
+        for cmd in ("git checkout other.txt", "git checkout main",
+                    "git checkout HEAD~0", "git checkout -"):
+            self.assertIsNone(run_guard(self.script, bash_payload(cmd, repo)),
+                              cmd)
+        # A glob is outside the plain grammar: never a silent allow.
+        self.assertAsk(self.script, "git checkout *.txt", cwd=self.repo())
+        # Repo unknown: can't tell a branch from a path.
+        self.assertAsk(self.script, 'cd "$W" && git checkout main', cwd=repo)
+
+    def test_status_runs_without_fsmonitor(self):
+        # A repo-configured fsmonitor program never runs from the guard.
+        repo = self.repo()
+        marker = repo.parent / f"{repo.name}-fsmonitor-ran"
+        hook = repo.parent / f"{repo.name}-fsmonitor.sh"
+        hook.write_text(f"#!/bin/sh\ntouch {marker}\nexit 1\n")
+        hook.chmod(0o755)
+        self.addCleanup(lambda: hook.unlink(missing_ok=True))
+        self.addCleanup(lambda: marker.unlink(missing_ok=True))
+        git(repo, "config", "core.fsmonitor", str(hook))
+        git(repo, "status", "--porcelain")
+        self.assertTrue(marker.exists(), "fixture: fsmonitor not invoked")
+        marker.unlink()
+        for cmd in ("git reset --hard", "git checkout tracked.txt",
+                    "git checkout main -- tracked.txt", "git rm -f tracked.txt",
+                    "git checkout -B other"):
+            run_guard(self.script, bash_payload(cmd, repo))
+            self.assertFalse(marker.exists(), cmd)
+
+    def test_rm_f_is_not_clean_f(self):
+        # The op is read from git's subcommand position, not from a word.
+        repo = self.repo()
+        (repo / "clean.txt").write_text("c\n")
+        git(repo, "add", "clean.txt")
+        git(repo, "-c", "user.email=t@t", "-c", "user.name=t", "commit",
+            "-q", "-m", "clean")
+        self.assertIsNone(run_guard(self.script, bash_payload(
+            "git rm -f clean.txt", repo)))
+        (repo / "scratch.txt").write_text("x\n")
+        self.assertIsNone(run_guard(self.script, bash_payload(
+            "git rm -f clean.txt", repo)))
+        self.assertDeny(self.script, "git clean -f", "scratch.txt", cwd=repo)
+        (repo / "clean.txt").write_text("changed\n")
+        self.assertDeny(self.script, "git rm -f clean.txt", "clean.txt",
+                        cwd=repo)
+
+    def test_branch_force_existing_asks(self):
+        repo = self.repo()
+        git(repo, "branch", "other")
+        for cmd in ("git branch -f other", "git branch -f other main",
+                    "git branch --force other HEAD", "git branch -M main other",
+                    "git branch -C other", "git branch -m -f main other"):
+            self.assertAsk(self.script, cmd, "already exists", cwd=repo)
+        self.assertAsk(self.script, "git branch -d -f other", cwd=repo)
+        for cmd in ("git branch -f fresh", "git branch -M fresh",
+                    "git branch -m other2", "git branch fresh2",
+                    "git branch -d other"):
+            self.assertIsNone(run_guard(self.script, bash_payload(cmd, repo)),
+                              cmd)
+
+    def test_read_tree_update_asks(self):
+        repo = self.repo()
+        for cmd in ("git read-tree -u --reset HEAD", "git read-tree -m -u HEAD",
+                    "git read-tree -mu HEAD"):
+            self.assertAsk(self.script, cmd, "read-tree -u", cwd=repo)
+        for cmd in ("git read-tree HEAD", "git read-tree -m HEAD"):
+            self.assertIsNone(run_guard(self.script, bash_payload(cmd, repo)),
+                              cmd)
+
+    def test_stash_then_drop_asks(self):
+        # stash -u alone only moves work into a stash; dropping it is what
+        # loses it, and that already asks.
+        self.assertAsk(self.script, "git stash -u && git stash drop")
+
+    def test_branch_capital_d_trips(self):
+        self.assertAsk(self.script, "git branch -D stale-branch")
+
+    def test_branch_lowercase_d_passes(self):
+        # The ship skill's routine post-merge cleanup.
+        self.assertPass(self.script, "git branch -d merged-branch")
+
+    def test_stash_drop_trips(self):
+        self.assertAsk(self.script, "git stash drop stash@{0}")
+
+    def test_restore_dot_trips(self):
+        # The modern spelling of `checkout -- .`.
+        self.assertAsk(self.script, "git restore .")
+
+    def test_restore_worktree_flag_trips(self):
+        self.assertAsk(self.script, "git restore --worktree .")
+        self.assertAsk(self.script, "git restore -w some-file.txt")
+
+    def test_restore_staged_dot_asks(self):
+        # `--staged .` only unstages. The hook reads the whole command and not each
+        # part of it, and one ask too many is the safe direction.
+        self.assertAsk(self.script, "git restore --staged .")
+
+    def test_restore_staged_single_file_passes(self):
+        # No dot target: content-preserving and narrow, same granularity
+        # as `checkout -- <file>`.
+        self.assertPass(self.script, "git restore --staged some-file.txt")
+
+    def test_restore_combined_line_asks(self):
+        # A `--staged` earlier in the line must not suppress a destructive
+        # restore later in it. The dot-target regex is segment-scoped
+        # ([^;|&]*), so the second restore's bare dot is still visible.
+        self.assertAsk(self.script,
+                       "git restore --staged file1 && git restore .")
+        self.assertAsk(self.script, "git restore . && echo --staged")
+
+    def test_restore_single_file_passes(self):
+        # Same granularity as checkout: single-file restores pass, exactly
+        # like `git checkout -- <file>` does; a bare-dot target or an
+        # explicit --worktree/-w flag is what asks.
+        self.assertPass(self.script, "git restore some-file.txt")
+
+    def test_worktree_remove_force_trips(self):
+        self.assertAsk(self.script, "git worktree remove --force /tmp/wt-x")
+
+    def test_worktree_remove_plain_passes(self):
+        self.assertPass(self.script, "git worktree remove /tmp/wt-x")
+
+    def test_path_containing_guard_words_passes(self):
+        # `restore` and `remove` are anchored to a following space/EOL so
+        # they are read as verbs, never as path fragments.
+        self.assertPass(self.script,
+                        "git add docs/restore-notes/remove-me/restore-root/"
+                        "README.md && git commit -m x")
+
+    def test_ask_travels_with_systemMessage(self):
+        # permissionDecision "ask" is a silent no-op under an auto permission mode, while
+        # systemMessage always reaches the transcript. Pin that both
+        # travel together on a destructive-git ask.
+        out = self.assertAsk(self.script, "git push -f origin main")
+        self.assertIn("DESTRUCTIVE GIT COMMAND",
+                      (out or {}).get("systemMessage", ""))
+
+    def test_benign_commands_pass(self):
+        for cmd in ("git status -sb", "git add -A", "git log --oneline -5",
+                    "just build"):
+            self.assertPass(self.script, cmd)
+
+    # A harness that takes an ask for a yes, such as ZCode: each ask is a deny,
+    # except the two routine steps.
+
+    def test_zcode_hardens_must_hold_asks_to_deny(self):
+        repo = self.repo()
+        git(repo, "branch", "other")
+        for cmd in ("git push -f origin main",
+                    "git push --mirror origin",
+                    "git branch -D stale-branch",
+                    "git stash drop stash@{0}",
+                    "git restore .",
+                    "git read-tree -u --reset HEAD",
+                    "git checkout -B other",
+                    'cd "$W" && git reset --hard'):
+            out = self.assertZcodeDeny(self.script, cmd, cwd=repo)
+            self.assertIn(
+                "run it by hand",
+                out["hookSpecificOutput"]["permissionDecisionReason"], cmd)
+
+    def test_ask_capability_overrides_the_sniffing(self):
+        # An adapter exports GUARD_ASK_ENFORCED; it wins over payload
+        # sniffing in both directions.
+        cmd = "git push -f origin main"
+        env = {name: entry for name, entry in zcode_env().items() if name != "ZCODE_PROJECT_DIR"}
+        for value, want in (("0", "deny"), ("1", "ask")):
+            for payload in (bash_payload(cmd), zcode_payload(bash_payload(cmd))):
+                rc, raw = run_hook_raw(self.script, payload,
+                                       {**env, "GUARD_ASK_ENFORCED": value})
+                self.assertEqual(rc, 0)
+                got = json.loads(raw)["hookSpecificOutput"]["permissionDecision"]
+                self.assertEqual(got, want, f"{value} {payload.keys()}")
+
+    def test_zcode_keeps_the_routine_two_as_ask(self):
+        # ship's post-merge cleanup and use-a-worktree's teardown have a
+        # routine documented flow: under ZCode they stay advisory, the
+        # reason still reaching the model as context.
+        for cmd in ("git push origin --delete some-branch",
+                    "git worktree remove --force /tmp/wt-x"):
+            rc, raw = run_hook_raw(self.script, zcode_payload(bash_payload(cmd)),
+                                   zcode_env())
+            self.assertEqual(rc, 0)
+            out = json.loads(raw)
+            hso = out["hookSpecificOutput"]
+            self.assertEqual(hso["permissionDecision"], "ask", cmd)
+            self.assertIn("DESTRUCTIVE GIT COMMAND", out["systemMessage"])
+            self.assertTrue(model_context(out), cmd)
+
+    def test_zcode_routine_exception_needs_a_single_command(self):
+        for cmd in ("git push origin --delete foo && git branch -D bar",
+                    "git push origin --delete foo; git reset --hard origin/x",
+                    "git push origin --delete experimental",
+                    "git push origin :main",
+                    "git push origin --delete 'main'",
+                    'git push origin --delete "experimental"',
+                    "git worktree remove --force /tmp/wt-x && git stash clear"):
+            self.assertZcodeDeny(self.script, cmd)
+
+    def test_inherited_zcode_env_does_not_flip_claude_code(self):
+        # A Claude Code session started from a ZCode terminal inherits
+        # ZCODE_PROJECT_DIR; its snake_case payload keeps asks as asks.
+        rc, raw = run_hook_raw(self.script,
+                               bash_payload("git branch -D stale-branch"),
+                               zcode_env())
+        self.assertEqual(json.loads(raw)["hookSpecificOutput"]
+                         ["permissionDecision"], "ask")
+
+    def test_zcode_tier1_deny_unchanged(self):
+        # What the state of the tree decides stays a deny.
+        repo = self.repo()
+        (repo / "tracked.txt").write_text("changed\n")
+        rc, raw = run_hook_raw(self.script,
+                               zcode_payload(bash_payload("git reset --hard", repo)),
+                               zcode_env())
+        self.assertEqual(rc, 0)
+        self.assertEqual(json.loads(raw)["hookSpecificOutput"]
+                         ["permissionDecision"], "deny")
+
+    def test_benign_commands_pass(self):
+        for cmd in ("git status -sb", "git add -A", "git log --oneline -5",
+                    "just build"):
+            self.assertPass(self.script, cmd)
+
+
+def path_without_jq():
+    """A PATH holding symlinks to every tool the hooks use except jq --
+    jq usually shares a directory with the rest (/run/current-system/sw/
+    bin), so dropping a whole directory from PATH can't isolate it."""
+    directory = pathlib.Path(tempfile.mkdtemp(prefix="nojq-"))
+    for tool in ("bash", "cat", "git", "grep", "sed", "awk", "head", "wc",
+                 "env", "dirname", "hostname", "uname", "python3"):
+        found = shutil.which(tool)
+        if found:
+            (directory / tool).symlink_to(found)
+    return directory
+
+
+class MissingJq(unittest.TestCase):
+    def test_it_says_that_it_did_not_check(self):
+        directory = path_without_jq()
+        self.addCleanup(shutil.rmtree, directory, ignore_errors=True)
+        returncode, out = run_hook_raw(
+            HOOKS / "git-guard-pretooluse.sh", bash_payload("git reset --hard"),
+            {**os.environ, "PATH": str(directory)})
+        self.assertEqual(returncode, 0)
+        self.assertIn("jq not on PATH", json.loads(out)["systemMessage"])
+
+
+class ShellVars(unittest.TestCase):
+    """shell_vars.py, which git-guard uses to follow a path the command
+    assigns at its start. Wrong output there makes the guard check the
+    wrong repo, so every uncertain shape must come back unchanged."""
+
+    @classmethod
+    def setUpClass(cls):
+        sys.path.insert(0, str(HOOKS))
+        try:
+            import shell_vars
+        finally:
+            sys.path.remove(str(HOOKS))
+        cls.mod = shell_vars
+
+    def test_resolves_a_leading_assignment(self):
+        self.assertEqual(
+            self.mod.resolve('set -e\nrepo=/a/b\ngit -C "$repo" status'),
+            "set -e\ngit -C /a/b status")
+        self.assertEqual(
+            self.mod.resolve("top=/a; repo=$top/b && git -C ${repo} status"),
+            "git -C /a/b status")
+
+    def test_a_reference_inside_a_longer_double_quoted_word_keeps_quotes(self):
+        self.assertEqual(self.mod.resolve('repo=/a; echo "in $repo now"'),
+                         'echo "in /a now"')
+
+    def test_leading_tilde_expands(self):
+        home = os.path.expanduser("~")
+        self.assertEqual(self.mod.resolve("repo=~/x; git -C $repo status"),
+                         f"git -C {home}/x status")
+
+    def test_uncertain_shapes_come_back_unchanged(self):
+        for command in (
+                "git status",
+                "cd /x; repo=/a; git -C $repo status",
+                "REPO=/a; git -C $REPO status",
+                "repo=/a git -C $repo status",
+                "repo=$(pwd); git -C $repo status",
+                "repo='/a'; git -C $repo status",
+                "repo=/a/*; git -C $repo status",
+                "repo=$other/a; git -C $repo status",
+                "repo=/a~b; git -C $repo status",
+                "repo=/a; repo=/b; x=1; repo=/c; read repo; git -C $repo status",
+                "repo=/a; unset repo; git -C $repo status",
+                "repo=/a; export repo=/b; git -C $repo status",
+                "repo=/a; for repo in /b; do git -C $repo status; done",
+                "repo=/a; echo ${repo:=/b}; git -C $repo status",
+                "repo=/a; eval 'repo=/b'; git -C $repo status",
+                "repo=/a; bash <<'EOF'\ngit -C $repo status\nEOF",
+                "repo=/a; echo `pwd`; git -C $repo status",
+                "repo=/a; printf -v repo %s /b; git -C $repo status",
+                "repo=/a; mapfile -t repo < f; git -C $repo status",
+                "repo=/a; readarray repo < f; git -C $repo status",
+                "repo=/a; getopts ab repo; git -C $repo status",
+                "repo=/a; (( repo = 1 )); git -C $repo status",
+                "repo=/a; let 'repo = 1'; git -C $repo status",
+                "repo=/a; wait -p repo; git -C $repo status",
+                "repo=/a; coproc repo { true; }; git -C $repo status",
+                "repo=/a; . ./f.sh; git -C $repo status",
+                "repo=/a; if true; then . ./f.sh; fi; git -C $repo status",
+                "repo=/a || git -C $repo status"):
+            self.assertEqual(self.mod.resolve(command), command, command)
+
+    def test_single_quotes_and_escapes_are_not_substituted(self):
+        self.assertEqual(
+            self.mod.resolve("repo=/a; bash -c 'git -C $repo status'; echo \\$repo"),
+            "bash -c 'git -C $repo status'; echo \\$repo")
+
+    def test_reads_stdin_and_writes_stdout(self):
+        result = subprocess.run([sys.executable, str(HOOKS / "shell_vars.py")],
+                                input="repo=/a; git -C $repo status",
+                                capture_output=True, text=True, check=True)
+        self.assertEqual(result.stdout, "git -C /a status")
+
+
+class HeredocData(unittest.TestCase):
+    """heredoc_data.py, which git-guard uses to skip commit-message
+    heredoc bodies. Anything it is unsure of must come back unchanged."""
+
+    @classmethod
+    def setUpClass(cls):
+        sys.path.insert(0, str(HOOKS))
+        try:
+            import heredoc_data
+        finally:
+            sys.path.remove(str(HOOKS))
+        cls.mod = heredoc_data
+
+    def test_strips_a_message_body_and_its_terminator(self):
+        self.assertEqual(
+            self.mod.strip("just agent commit -- a b <<'EOF'\nline one\n"
+                           "line two\nEOF\ngit status"),
+            "just agent commit -- a b <<'EOF'\ngit status")
+        self.assertEqual(
+            self.mod.strip('git commit -F - <<-"END"\n\tbody\n\tEND'),
+            'git commit -F - <<-"END"')
+
+    def test_a_trailing_exit_on_failure_is_allowed(self):
+        # `|| exit N` after the delimiter only stops the call when the
+        # commit fails; the body still feeds the commit alone.
+        for opener in ("just agent commit -- a <<'EOF' || exit 1",
+                       "git commit -F - <<'EOF' || exit",
+                       "just agent commit -- a <<'EOF'  ||  exit 7"):
+            self.assertEqual(self.mod.strip(opener + "\nbody\nEOF"), opener,
+                             opener)
+
+    def test_other_heredocs_come_back_unchanged(self):
+        for command in (
+                "bash <<'EOF'\nbody\nEOF",
+                "python3 - <<'EOF'\nbody\nEOF",
+                "cat > file <<'EOF'\nbody\nEOF",
+                "git commit -m x <<'EOF'\nbody\nEOF",
+                "just agent commit -- x <<'EOF' | bash\nbody\nEOF",
+                "just agent commit -- $(pwd) <<'EOF'\nbody\nEOF",
+                "true; just agent commit -- x <<'EOF'\nbody\nEOF",
+                "just agent commit <<'EOF' <<'TWO'\nbody\nEOF\nTWO",
+                "just agent commit -- x <<'EOF'\nno terminator",
+                "just agent commit -- x <<'EOF'\n\tbody\n\tEOF",
+                "just agent commit -- x <<EOF\nbody\nEOF",
+                "git commit -F - <<-END\n\tbody\n\tEND",
+                "just agent commit -- x <<'EOF' || bash\nbody\nEOF",
+                "just agent commit -- x <<'EOF' || exit 1; bash\nbody\nEOF"):
+            self.assertEqual(self.mod.strip(command), command, command)
+
+    def test_reads_stdin_and_writes_stdout(self):
+        result = subprocess.run(
+            [sys.executable, str(HOOKS / "heredoc_data.py")],
+            input="just agent commit -- x <<'EOF'\nbody\nEOF",
+            capture_output=True, text=True, check=True)
+        self.assertEqual(result.stdout, "just agent commit -- x <<'EOF'")
+
+
+class Settings(GuardCase):
+    def test_a_trunk_is_never_a_routine_step(self):
+        for branch in ("main", "experimental"):
+            self.assertZcodeDeny(HOOKS / "git-guard-pretooluse.sh",
+                                 f"git push origin --delete {branch}")
+
+
+if __name__ == "__main__":
+    unittest.main()

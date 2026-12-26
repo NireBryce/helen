@@ -28,7 +28,9 @@ below are for changes to helen.
 | --- | --- |
 | `plugins/<plugin>/skills/<name>/` | one shared skill: `SKILL.md`, and `scripts/` when it needs them |
 | `.agents/skills/<name>/` | a link to each shared skill, and as real directories the skills for work on helen itself, which are not synced or published |
-| `scripts/helen.py` | `list`, `add`, `sync`, `check`, `actions` and `templates`; its docstring defines a repo's config folder |
+| `scripts/helen.py` | `list`, `add`, `sync`, `check`, `actions`, `templates`, `hooks` and `rules`; its docstring defines a repo's config folder |
+| `hooks/<name>/` | the scripts of one Claude Code hook, which `helen.py hooks sync` writes |
+| `rules/` | the rules that `helen.py rules sync` writes |
 | `templates/` | the templates for pull requests and issues that `helen.py templates sync` writes |
 | `actions/` | the GitHub Actions workflows that `helen.py actions sync` writes, as templates, and `pins.toml`, the version of each action |
 | `tests/` | the tests, and the checks on each skill's shape |
@@ -139,6 +141,18 @@ back to that repo.
 - A value from a setting is written as `@name@`. Do not put one where a shell expands it
   outside quotes.
 - Run `actionlint` on the workflow that sync writes. No test here does that.
+
+## Files in `hooks/` and `rules/`
+
+- A hook runs on the user's computer without a question, in each repository that lists it.
+  Read a change to one as you would read a change to a program with their rights.
+- `#: on: PreToolUse Bash 30` says when a script runs: the event, the tools, and the limit
+  in seconds. A script beside it that has no such line is a helper.
+- A guard that fails has to say so. `tests/test_git_guard.py` runs the script as sync
+  writes it. When you change what the guard decides, add the case there first.
+- Say in a comment what the guard enforces, not what got past it.
+- A rule holds in any repository, starts with `paths:`, and is short, because Claude Code
+  reads all of it for each matching file.
 
 ## Files in `templates/`
 
