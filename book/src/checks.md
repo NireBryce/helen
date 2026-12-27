@@ -65,8 +65,7 @@ become smaller. After you rename some of them, `check` fails until you run `upda
 ## `step-refs`
 
 `step_refs.py` fails when a Markdown file names a step of a skill that the skill does not
-have, such as `ship` step 12. When a skill gets other steps, the text that refers to them does
-not change. This happens above all with a skill from helen, whose steps change in another
+have. When a skill gets other steps, the text that refers to them does not change. This happens above all with a skill from helen, whose steps change in another
 repository. Run the check after each `sync`.
 
 It reads a step after or before the name of a skill in backticks. In an extension, it also
