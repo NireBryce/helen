@@ -257,17 +257,18 @@ class RepoStatusTest(unittest.TestCase):
     # ---- docs
 
     def test_docs_whose_files_changed(self):
-        self.config("[repo-status]\ndrift-commits = 2\n")
-        (self.repo / "tool.py").write_text("0")
-        self.page("# Page\n\n_Last modified: 2020-01-01_\n\nSee `tool.py`.\n")
-        for number in range(2):
-            (self.repo / "tool.py").write_text(str(number + 1))
-            git(self.repo, "commit", "-qam", "change")
+        for name in ("one.py", "two.py"):
+            (self.repo / name).write_text("0")
+        self.page("# Page\n\n_Last modified: 2020-01-01_\n\nSee `one.py` and `two.py`.\n")
+        git(self.repo, "commit", "-qm", "page")
+        for name in ("one.py", "two.py"):
+            (self.repo / name).write_text("1")
+        git(self.repo, "commit", "-qam", "change")
         said = self.run_()
         self.assertIn("1 doc may be out of date", said)
         self.assertIn("wiki/page.md", said)
         self.assertEqual(self.run_("--brief"), "")
-        self.config("[repo-status]\ndrift-commits = 3\n")
+        self.config("[repo-status]\ndrift-score = 3\n")
         self.assertIn("nothing is due", self.run_())
 
     # ---- the rest

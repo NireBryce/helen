@@ -54,10 +54,10 @@ against the source.
    python3 <skill>/scripts/doc_partition.py --repo <repo> --agents 5
    ```
 
-   The first ranks docs by how often the files that they cite changed since the doc did. Audit
-   the top of that list first. The second gives every doc exactly one owner, in groups of about
-   the same length, and fails when it cannot. A page `X.md` stays with `X-for-agents.md` and
-   `X-history.md`.
+   The first ranks docs by the files that they cite and that changed since the doc did. A file
+   that few docs cite counts for more. Audit the top of that list first. The second gives
+   every doc exactly one owner, in groups of about the same length, and fails when it cannot.
+   A page `X.md` stays with `X-for-agents.md` and `X-history.md`.
 
    **Check that no doc is missing from the groups.** By default, the scripts read only the
    Markdown files at the top, in `docs/`, `doc/` and `wiki/`, the rules and skills in
