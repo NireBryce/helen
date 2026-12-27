@@ -644,7 +644,7 @@ class GitGuardPreToolUse(GuardCase):
         self.commit(repo, "b\n")
         self.commit(repo, "c\n")
         for cmd in ("git reset --hard HEAD~2", "git reset --hard HEAD~1",
-                    f"git -C {repo} reset -q --hard HEAD~2",
+                    f"git -C {repo} reset -q --hard HEAD~2", "git reset --hard HEAD~2 --",
                     "git reset HEAD~2 && git reset --hard",
                     "git reset --soft HEAD~2; git checkout -f"):
             with self.subTest(cmd):
@@ -685,6 +685,86 @@ class GitGuardPreToolUse(GuardCase):
         # `HEAD~1` is counted from the branch that is checked out by then.
         self.assertAsk(self.script, "git switch feature && git reset --hard HEAD~1",
                        "feature", cwd=repo)
+
+    def test_a_dot_is_the_folder_that_the_command_runs_in(self):
+        repo = self.repo()
+        (repo / "sub").mkdir()
+        (repo / "sub/inner.txt").write_text("a\n")
+        git(repo, "add", "-A")
+        self.commit(repo, "b\n")
+        (repo / "tracked.txt").write_text("changed\n")
+        for cmd in ("cd sub && git checkout .", "git -C sub checkout -- ."):
+            with self.subTest(cmd):
+                self.assertPass(self.script, cmd, cwd=repo)
+        self.assertDeny(self.script, "cd sub && git checkout . ../tracked.txt",
+                        "tracked.txt", cwd=repo)
+        (repo / "sub/inner.txt").write_text("changed\n")
+        self.assertDeny(self.script, "cd sub && git checkout .", "sub/inner.txt", cwd=repo)
+
+    def test_clean_counts_only_what_it_would_delete(self):
+        repo = self.repo()
+        (repo / ".gitignore").write_text("*.log\nbuild/\n")
+        git(repo, "add", ".gitignore")
+        self.commit(repo, "b\n")
+        (repo / "mine.txt").write_text("x\n")
+        (repo / "new").mkdir()
+        (repo / "new/one.txt").write_text("x\n")
+        # -X deletes only ignored files, and there are none.
+        self.assertPass(self.script, "git clean -fdX", cwd=repo)
+        (repo / "build").mkdir()
+        (repo / "build/out").write_text("x\n")
+        (repo / "a.log").write_text("x\n")
+        for cmd, named, others in (
+                ("git clean -fdX", ["build/", "a.log"], ["mine.txt"]),
+                ("git clean -fd new", ["new/"], ["mine.txt"]),
+                ("git clean -fdx -- build", ["build/"], ["mine.txt", "a.log"]),
+                ("git clean -fd", ["new/", "mine.txt"], ["a.log"]),
+                ("git clean -fd -e new", ["mine.txt"], []),
+                ("git clean -fdx", ["new/", "mine.txt", "a.log", "build/"], [])):
+            with self.subTest(cmd):
+                reason = self.assertDeny(self.script, cmd, cwd=repo)[
+                    "hookSpecificOutput"]["permissionDecisionReason"]
+                for name in named:
+                    self.assertIn(f" {name}\n", reason)
+                for name in others:
+                    self.assertNotIn(name, reason)
+        self.assertPass(self.script, "git clean -fd build", cwd=repo)
+
+    def test_mv_with_force_counts_what_it_overwrites(self):
+        repo = self.repo()
+        for name in ("other.txt", "sub/tracked.txt"):
+            (repo / name).parent.mkdir(exist_ok=True)
+            (repo / name).write_text("a\n")
+        git(repo, "add", "-A")
+        self.commit(repo, "b\n")
+        for cmd in ("git mv -f tracked.txt other.txt", "git mv --force tracked.txt sub"):
+            with self.subTest(cmd):
+                self.assertPass(self.script, cmd, cwd=repo)
+        # What moves keeps its changes.
+        (repo / "tracked.txt").write_text("changed\n")
+        self.assertPass(self.script, "git mv -f tracked.txt other.txt", cwd=repo)
+        (repo / "other.txt").write_text("changed\n")
+        (repo / "sub/tracked.txt").write_text("changed\n")
+        (repo / "new.txt").write_text("x\n")
+        for cmd, name in (("git mv -f tracked.txt other.txt", "other.txt"),
+                          ("git mv -fv tracked.txt new.txt", "new.txt"),
+                          ("git mv --force tracked.txt sub/", "sub/tracked.txt")):
+            with self.subTest(cmd):
+                self.assertDeny(self.script, cmd, name, cwd=repo)
+        for cmd in ("git mv tracked.txt other.txt", "git mv -n -f tracked.txt other.txt"):
+            with self.subTest(cmd):
+                self.assertPass(self.script, cmd, cwd=repo)
+
+    def test_update_ref_of_a_branch_that_exists_asks(self):
+        repo = self.repo()
+        git(repo, "branch", "there")
+        for cmd in ("git update-ref refs/heads/there HEAD",
+                    "git update-ref -m why refs/heads/there HEAD"):
+            with self.subTest(cmd):
+                self.assertAsk(self.script, cmd, "there", cwd=repo)
+        for cmd in ("git update-ref refs/heads/new HEAD", "git update-ref refs/keep/x HEAD"):
+            with self.subTest(cmd):
+                self.assertPass(self.script, cmd, cwd=repo)
 
     def test_checkout_index_with_force_counts_as_a_discard(self):
         repo = self.repo()
