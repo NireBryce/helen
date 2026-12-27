@@ -173,6 +173,13 @@ class Partition(Fixture):
                               where["wiki/cold-history.md"]}), 1)
         self.assertEqual(where["wiki/README.md"], where["wiki/hot.md"])
 
+    def test_a_link_to_a_page_in_another_folder(self):
+        (self.r / "wiki/homelab/agents.md").symlink_to("../../AGENTS.md")
+        git(self.r, "add", "-A")
+        unit, = [unit["files"] for unit in doc_partition.partition(self.r, 3)[1]
+                 if "AGENTS.md" in unit["files"]]
+        self.assertEqual(unit, ["AGENTS.md", "wiki/homelab/agents.md"])
+
     def test_selfcheck_catches_dropped_and_duplicated(self):
         docs, us, groups = doc_partition.partition(self.r, 3)
         victim = next(group for group in groups if "AGENTS.md" in group["files"])

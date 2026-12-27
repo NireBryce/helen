@@ -64,7 +64,8 @@ BETWEEN = r"[^\w\n]{1,12}"
 EXPIRES = re.compile(rf"\b(?:expires|expiry|valid until)\b{BETWEEN}{DATE}\b", re.I)
 # Code in a line that holds words, such as an example of a label with its date.
 CODE_WITH_WORDS = re.compile(r"`[^`\n]*[A-Za-z][^`\n]*`")
-FENCE = re.compile(r"^ {0,3}(```|~~~)")
+# The rest of the line has no backtick. With one it is inline code, as in ```x```.
+FENCE = re.compile(r"^ {0,3}(`{3,}(?!.*`)|~{3,})")
 NETWORK_SECONDS = 5         # for the one question that --brief asks
 
 
@@ -172,7 +173,8 @@ class Status:
                 raise NotChecked(f"cannot read {path.name}: {error}") from None
             if lock.get("commit") and lock.get("source", "helen") == "helen":
                 updated = lock.get("updated") or self.git(
-                    "log", "-1", "--format=%cs", "--", str(path)).strip()
+                    "log", "-1", "--no-show-signature", "--format=%cs", "--",
+                    str(path)).strip()
                 days = self.days_since(updated)
                 if days is None:
                     raise NotChecked(f"{path.name} has no date, and is in no commit")
@@ -229,8 +231,10 @@ class Status:
             fence = ""
             for number, line in enumerate(path.read_text(errors="replace").split("\n"), 1):
                 mark = FENCE.match(line)
-                if mark and fence in ("", mark[1]):
-                    fence = "" if fence else mark[1]
+                if mark and not fence:
+                    fence = mark[1]
+                elif mark and mark[1].startswith(fence) and line.strip() == mark[1]:
+                    fence = ""
                 elif not fence:
                     yield name, number, CODE_WITH_WORDS.sub("", line)
 

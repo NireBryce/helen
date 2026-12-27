@@ -89,8 +89,9 @@ KEEPERS = [
 ]
 
 HEADING = re.compile(r'^(##+) (.+)$', re.M)
-# A block of code, to its end or to the end of the page. A `##` in it is a comment.
-CODE_BLOCK = re.compile(r'^ {0,3}(`{3,}|~{3,}).*?(?:^ {0,3}\1[`~]*[ \t]*$|\Z)', re.M | re.S)
+# A block of code, to its end or to the end of the page. A `##` in it is a comment. With
+# another backtick on its first line it is inline code, as in ```x```.
+CODE_BLOCK = re.compile(r'^ {0,3}(`{3,}(?![^\n]*`)|~{3,}).*?(?:^ {0,3}\1[`~]*[ \t]*$|\Z)', re.M | re.S)
 
 
 def read_settings(top):

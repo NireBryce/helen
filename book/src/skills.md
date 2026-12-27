@@ -97,7 +97,7 @@ that is not listed here has no settings.
 | `protected` | `[]` | branches that are never deleted, in addition to `main`, `master`, `base` and the default branch |
 | `method` | `"auto"` | how to merge: `"merge"`, `"rebase"`, `"squash"` or `"auto"`. `"auto"` rebases a single commit, and uses a merge commit for several. It also uses a merge commit if another open pull request is based on this one or has its commits |
 | `checks` | `true` | set it to `false` if the repository has no CI checks |
-| `remove-worktree` | `false` | set it to `true` to remove the branch's worktree after the merge |
+| `remove-worktree` | `false` | set it to `true` to remove the branch's worktree after the merge, with the files in it that git ignores |
 
 ### `[handoff]`
 

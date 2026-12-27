@@ -389,6 +389,24 @@ class ShipTest(unittest.TestCase):
         fields, _ = self.opened("--title", "feat: both")
         self.assertEqual(fields["title"], "feat: both")
 
+    def test_open_with_a_git_that_shows_signatures(self):
+        """The check of a signature is printed before what the format asks for."""
+        gpg = self.base / "gpg"
+        gpg.write_text(
+            '#!/bin/sh\ncase "$*" in\n'
+            '*--verify*) echo "gpg: Good signature" >&2 ;;\n'
+            '*) printf -- "-----BEGIN PGP SIGNATURE-----\\n\\nx\\n'
+            '-----END PGP SIGNATURE-----\\n"\n'
+            '   printf "\\n[GNUPG:] SIG_CREATED \\n" >&2 ;;\nesac\n')
+        gpg.chmod(0o755)
+        for key, value in (("gpg.program", str(gpg)), ("log.showSignature", "true")):
+            self.git("config", key, value)
+        self.new_branch("a thing")
+        self.git("commit", "-q", "--amend", "-S", "--no-edit")
+        self.assertIn("Good signature", self.git("log", "-1", "--format=%s"))
+        fields, _ = self.opened()
+        self.assertEqual(fields["title"], "a thing")
+
     def test_open_to_another_base(self):
         self.git("push", "-q", "origin", f"{BRANCH}:refs/heads/below")
         self.git("switch", "-q", "-c", "feat/new", BRANCH)
@@ -850,6 +868,13 @@ class ShipTest(unittest.TestCase):
         self.assertEqual([line.split()[1] for line in closed],
                          ["issues/1", "issues/5"])
         self.assertIn("Resolved by #7, merged into `main` as", self.log)
+
+    def test_inline_code_in_three_backticks_does_not_hide_a_keyword(self):
+        self.state["pull"]["body"] = "```make``` works.\n\nCloses #1\n\n```Closes #4```"
+        self.state["issues"] = {number: {"state": "open"} for number in "14"}
+        self.landed()
+        self.assertEqual([line.split()[1] for line in self.log.splitlines()
+                          if line.startswith("PATCH")], ["issues/1"])
 
     def test_a_lone_backtick_does_not_hide_a_keyword(self):
         self.state["pull"]["body"] = (

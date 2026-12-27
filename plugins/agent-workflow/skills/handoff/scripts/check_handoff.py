@@ -49,7 +49,8 @@ DEFAULTS = {"repo": "", "base": "", "protected": [],
 LONG_NOTE = 60
 SHOWN = 20
 SLUG = r"[A-Za-z0-9][\w.-]*/[\w.-]+"
-FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
+# The rest of the line has no backtick. With one it is inline code, as in ```x```.
+FENCE = re.compile(r"^ {0,3}(`{3,}(?!.*`)|~{3,})")
 HEADING = re.compile(r"^ {0,3}(#{1,6})\s+(.*?)\s*#*\s*$")
 
 

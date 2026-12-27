@@ -138,5 +138,6 @@ def last_modified(root, rel):
     match = DATE.search(text)
     if match:
         return match.group(1), "line"
-    commit_date = git(root, "log", "-1", "--format=%cs", "--", rel).strip()
+    commit_date = git(root, "log", "-1", "--no-show-signature", "--format=%cs", "--",
+                      rel).strip()
     return (commit_date or None), "git"

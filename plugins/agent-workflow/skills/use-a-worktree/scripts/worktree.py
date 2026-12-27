@@ -46,8 +46,9 @@ removable when it has no uncommitted changes and one of these holds:
   - fresh: it has no commits ahead and was never pushed.
 A branch with no commits ahead is also kept until it has been untouched for
 --min-age minutes (default 60), because another session's new worktree looks
-the same as an abandoned one until its first commit. Without --yes, prune
-deletes nothing. With --yes it runs `git worktree remove` without --force,
+the same as an abandoned one until its first commit. Files that git ignores
+do not count as changes, and go with the worktree, so prune names them.
+Without --yes, prune deletes nothing. With --yes it runs `git worktree remove` without --force,
 then `git branch -D`: -d tests for a merge into HEAD or the upstream, and
 refuses a branch that landed by rebase.
 
@@ -74,6 +75,7 @@ from urllib.parse import quote
 
 CONFIG_PATHS = (".helen/config.toml", ".agents/.helen/config.toml")
 ALWAYS_PROTECTED = {"main", "master"}
+IGNORED_SHOWN = 5
 LOCAL_GIT_VARIABLES = {
     "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR",
     "GIT_PREFIX", "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES"}
@@ -222,7 +224,8 @@ def patch_id(commit):
 
 def trunk_patch_ids(base, depth):
     ids = set()
-    for commit in git("log", "--format=%H", f"-{depth}", base).splitlines():
+    for commit in git("log", "--no-show-signature", "--format=%H", f"-{depth}",
+                      base).splitlines():
         patch = patch_id(commit)
         if patch:
             ids.add(patch)
@@ -337,6 +340,16 @@ def verdict(worktree, landed, min_age, protected):
     return ok, desc
 
 
+def ignored_files(path):
+    """What git ignores in a worktree, in a few words. `git worktree remove` deletes it
+    without a question, and a file such as `.env` is in no commit."""
+    names = [line[3:] for line in git("status", "--porcelain", "--ignored",
+                                      cwd=path).split("\n")
+             if line.startswith("!! ")]
+    more = len(names) - IGNORED_SHOWN
+    return ", ".join(names[:IGNORED_SHOWN]) + (f", and {more} more" if more > 0 else "")
+
+
 def cmd_prune(args):
     settings = read_settings()
     root = root_of(args, settings)
@@ -362,6 +375,9 @@ def cmd_prune(args):
                      else "the worktree this runs in"))
             continue
         ok, desc = verdict(worktree, landed, args.min_age, protected)
+        ignored = ignored_files(worktree["path"]) if ok else ""
+        if ignored:
+            desc += f"; its ignored files go too: {ignored}"
         print(f"{'remove' if ok else 'keep  '}  {worktree['path']}  {desc}",
               flush=True)
         if ok:

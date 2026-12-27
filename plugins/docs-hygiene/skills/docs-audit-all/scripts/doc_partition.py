@@ -16,6 +16,7 @@ Exit status: 0; 1 when a doc is in no group or in two, or on a refusal; 2 on usa
 Python 3.11+, standard library only.
 """
 import argparse
+import os
 import re
 import sys
 from pathlib import Path
@@ -51,8 +52,8 @@ def units(root, docs):
     for doc_name in docs:
         doc_path = root / doc_name
         if doc_path.is_symlink():
-            union(doc_name, (Path(doc_name).parent / doc_path.readlink()).as_posix()
-                  if not doc_path.readlink().is_absolute() else doc_name)
+            # From the top, without the `..` of a link to another folder.
+            union(doc_name, os.path.normpath(Path(doc_name).parent / doc_path.readlink()))
         stem = doc_name[:-3] if doc_name.endswith(".md") else doc_name
         for suffix in SUFFIXES:
             if stem.endswith(suffix):

@@ -133,6 +133,13 @@ class CheckDraftTest(unittest.TestCase):
         result = self.with_line("```\ncode\n```\nthem/theirs#12")
         self.assertIn("line 8: them/theirs#12", result.stdout)
 
+    def test_inline_code_in_three_backticks_is_not_a_fence(self):
+        result = self.with_line("```make test``` fails.\n\nthem/theirs#12")
+        self.assertIn("line 7: them/theirs#12", result.stdout)
+        # Four backticks open a block that three do not close.
+        result = self.with_line("````md\n```\nthem/theirs#12\n````")
+        self.assertEqual(result.returncode, 0, result.stdout)
+
     def test_allow_accepts_one_reference(self):
         line = "them/theirs#12 and @someone"
         self.assertEqual(self.with_line(line, "--allow", "them/theirs#12")

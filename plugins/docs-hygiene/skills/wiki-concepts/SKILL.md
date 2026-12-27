@@ -56,7 +56,7 @@ Anchor: `literal text found in one Where file`
 
 - `Introduced` is when the repository got the concept. Take it from git, and not from today: it
   is the date in the first line that this prints:
-  `git -C <repo> log -S'<anchor>' --reverse --format='%ad %h' --date=short`.
+  `git -C <repo> log -S'<anchor>' --reverse --format='%cs %h'`.
 - `Anchor` is text that names the concept itself, so that it disappears when the concept is
   renamed or removed.
 - Do not copy a count or a value from the `Where` files (skill `fact-hygiene`).

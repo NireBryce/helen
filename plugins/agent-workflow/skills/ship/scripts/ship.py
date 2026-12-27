@@ -80,7 +80,8 @@ Settings come from the [ship] table of `.helen/config.toml` or
                    `master` and the default branch always are
   method           "auto" (as above), "merge", "rebase" or "squash"
   checks           false for a repository that runs no checks; default: true
-  remove-worktree  true to remove the branch's linked worktree; default: false
+  remove-worktree  true to remove the branch's linked worktree, with the ignored
+                   files in it; default: false
 
 It uses `gh api` only, because some environments refuse the other `gh`
 commands. --repo is any directory in a checkout of the repository (default: the
@@ -139,8 +140,9 @@ CLOSES = re.compile(r"(?<![\w/-])(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?"
 INLINE_CODE = (r"(?<![`\\])(?P<ticks>`+)(?!`)"
                r"(?:(?!\n[ \t]*(?:\n|#{1,6}[ \t]|[-*+][ \t]|\d+[.)][ \t]|[>|]"
                r"|```|~~~)).)+?(?<!`)(?P=ticks)(?!`)")
-# GitHub acts on no keyword in a comment or in code.
-UNREAD = re.compile(r"<!--.*?-->|^ {0,3}(```+|~~~+).*?(?:^ {0,3}\1|\Z)|"
+# GitHub acts on no keyword in a comment or in code. A line such as ```x``` starts no
+# block of code.
+UNREAD = re.compile(r"<!--.*?-->|^ {0,3}(```+(?![^\n]*`)|~~~+).*?(?:^ {0,3}\1|\Z)|"
                     + INLINE_CODE, re.S | re.M)
 # Other skills' scripts have a copy of `visible` and of what it uses. helen's
 # tests/test_copies.py fails when they differ.
@@ -346,7 +348,7 @@ def open_pull(repository, args):
         if result.returncode:
             return refuse(f"cannot fetch {name}: {reason(result)}")
     tip = f"refs/remotes/origin/{promoted}" if promoted else "HEAD"
-    subjects = git("log", "--format=%s",
+    subjects = git("log", "--no-show-signature", "--format=%s",
                    f"refs/remotes/origin/{base}..{tip}").stdout.splitlines()
     if not subjects:
         return refuse(f"{branch} has no commit that {base} lacks")

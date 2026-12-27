@@ -137,6 +137,11 @@ class CheckHandoffTest(unittest.TestCase):
             "## Next\n\nText.", "## Next\n\n```sh\n# run this\n```"))
         self.assertEqual(result.returncode, 0, result.stdout)
 
+    def test_inline_code_in_three_backticks_is_not_a_code_block(self):
+        result = self.check(NOTE.replace("## Why\n\nText.",
+                                         "## Why\n\n```make test``` failed."))
+        self.assertEqual(result.returncode, 0, result.stdout)
+
     def test_a_repositorys_own_settings(self):
         self.git("update-ref", "refs/remotes/origin/trunk", "main")
         self.config('repo = "me/other"\nbase = "trunk"\nprotected = ["main"]\n'

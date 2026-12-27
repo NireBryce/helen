@@ -435,6 +435,14 @@ class StepRefsTest(CheckCase):
             found, = self.finds(text + "\n")
             self.assertIn("no step 3", found)
 
+    def test_code_blocks(self):
+        wrong = "See `ship` step 3.\n"
+        for text, count in ((f"```\n{wrong}```\n", 0), (f"````\n```\n{wrong}````\n", 0),
+                            (f"```\nx\n```\n{wrong}", 1),
+                            (f"```make``` runs.\n\n{wrong}", 1)):
+            with self.subTest(text):
+                self.assertEqual(len(self.finds(text)), count)
+
     def test_a_name_with_markup(self):
         for text in ("**`ship`** step {}", "[`ship`](../a/SKILL.md) step {}",
                      "[`ship`](../a/SKILL.md), step {}", "step {} of [`ship`](../a/SKILL.md)",
