@@ -183,6 +183,8 @@ CONFIG_DIRS = (".helen", ".agents/.helen")
 DEFAULT_SOURCE = "https://github.com/NireBryce/helen"
 SKILL_NAME = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
 CACHE = "__pycache__"
+# Set for each table by `sync --all`, which has printed the note about the commit already.
+NOTED = "HELEN_NOTED"
 
 
 def git(*args, cwd=None):
@@ -382,7 +384,7 @@ def local_source(path):
     if git("status", "--porcelain", cwd=checkout):
         return checkout, None
     commit = git("rev-parse", "HEAD", cwd=checkout)
-    if git("remote", cwd=checkout) and not git(
+    if NOTED not in os.environ and git("remote", cwd=checkout) and not git(
             "for-each-ref", "--contains", commit, "refs/remotes", cwd=checkout):
         print(f"note: {commit[:12]} is in no remote branch that {checkout} knows. Push it "
               "before you commit the copies, or the next sync fails for everybody else")
@@ -462,7 +464,8 @@ def sync_kinds(target, args):
         if args.source_dir and isinstance(tables[name], dict) \
                 and tables[name].get("source", "helen") == "helen":
             command += ["--from", args.source_dir]
-        done = subprocess.run(command, stderr=subprocess.STDOUT)
+        done = subprocess.run(command, stderr=subprocess.STDOUT,
+                              env={**os.environ, NOTED: "1"})
         if done.returncode:
             refused.append(name)
     if refused:

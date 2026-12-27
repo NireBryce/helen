@@ -217,6 +217,15 @@ class HooksTest(HooksBase):
                       self.ok("hooks", "sync", "--update"))
         self.assertNotIn("read what changed", self.ok("hooks", "sync"))
 
+    def test_sync_all_says_once_that_a_commit_is_not_pushed(self):
+        git(self.tmp, "clone", "-q", str(self.source), "fork")
+        write(self.tmp / "fork/new", "x\n")
+        git(self.tmp / "fork", "add", ".")
+        git(self.tmp / "fork", "commit", "-qm", "only here")
+        said = self.ok("sync", "--all", "--from", str(self.tmp / "fork"))
+        self.assertIn("synced 1 hook(s)", said)
+        self.assertEqual(said.count("is in no remote branch"), 1)
+
     def test_compare_names_a_file_that_goes(self):
         self.sync()
         self.table("[hooks]\nscripts = []\n")
