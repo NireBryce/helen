@@ -1745,7 +1745,7 @@ def write_files(plan):
         path.parent.mkdir(parents=True, exist_ok=True)
         if path.is_symlink():
             # Writing through it would change the file that it leads to, which can be
-            # outside the repository.
+            # outside the repository (§21).
             link = os.readlink(path)
             path.unlink()
         if not path.is_file() or path.read_text() != text:

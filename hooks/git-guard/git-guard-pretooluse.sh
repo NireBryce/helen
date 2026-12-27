@@ -24,9 +24,10 @@
 #    would overwrite too. `clean` counts what it deletes, the others tracked changes.
 #    `--ours` and `--theirs`, for `checkout` and `restore`, do not count a path that a
 #    rebase, merge, cherry-pick or revert left in conflict.
-#    The status is from before the command. So the files of a stash that the same command
-#    restores first, with `stash pop` or `stash branch`, count as changes too, and a
-#    `reset` after a `switch` is about the commits of the other branch.
+#    The status is from before the command (§22 in helen's lessons). So the files of a
+#    stash that the same command restores first, with `stash pop` or `stash branch`,
+#    count as changes too, and a `reset` after a `switch` is about the commits of the
+#    other branch.
 #    The repository is the payload's `cwd`, moved by each `cd <dir>` before the git
 #    command, then by `git -C <dir>`. The status runs without GIT_DIR, GIT_WORK_TREE
 #    and GIT_INDEX_FILE, with core.fsmonitor off so that it runs no program that the
@@ -37,10 +38,9 @@
 #    remote branch, push --mirror, branch -D, filter-branch and filter-repo, stash drop
 #    and clear, `restore .` and `restore --worktree` also in a clean tree, read-tree -u,
 #    worktree remove --force, `reflog expire` and `delete`, `gc --prune=<when>`,
-#    `update-ref -d`, and `checkout -B`, `switch -C`,
-#    `branch -f` or a forced `branch -M|-C` onto a branch that exists. Each has a
-#    routine use and no status that settles it. The systemMessage reaches the person
-#    in every permission mode.
+#    `update-ref -d`, and `checkout -B`, `switch -C`, `branch -f` or a forced
+#    `branch -M|-C` onto a branch that exists. Each has a routine use and no status that
+#    settles it. The systemMessage reaches the person in every permission mode.
 #
 #    A harness can take an ask for a yes. There, each of these is a deny, except two
 #    steps that skills run as cleanup: deleting a remote branch that is not one of the
