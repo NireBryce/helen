@@ -13,10 +13,9 @@ through, especially when the underlying model changes.
 
 Agent skills that work in any repo, with the scripts they run.
 
-helen exists primarily because of the philosophy of
-[@NireBryce](https://github.com/NireBryce): local agent skills and memory are an
-antifeature compared to storing them in the repo. There, the agents and people who
-contribute can use them, instead of creating their own or guessing.
+helen comes from how [@NireBryce](https://github.com/NireBryce) works with repos: agent
+skills and memory go in the repo, and not in one person's local setup. The agents and
+people who contribute can then use them, instead of creating their own or guessing.
 
 A skill is a `SKILL.md` file that a coding agent loads when a task matches it. helen's
 skills are developed for use across several repos. Each repo keeps only what is specific

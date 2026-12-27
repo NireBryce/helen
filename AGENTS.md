@@ -65,7 +65,7 @@ Read it before moving another.
   is running, so the trailer records only what it knows.
 - **Refer to the person as "the user"** in prose. A name in prose claims who
   runs this repo, which is false for a fork. The introduction of `README.md` is the
-  exception: the user asked for their name there, with their reason for helen.
+  exception: the user asked for their name there, with how they work with their repos.
 
 ## What belongs in a shared skill
 
