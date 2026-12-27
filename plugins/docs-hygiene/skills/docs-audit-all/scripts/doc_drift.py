@@ -32,6 +32,7 @@ from pathlib import Path
 sys.dont_write_bytecode = True      # a copy of a skill holds no other files
 import docscope  # noqa: E402
 
+
 def change_log(root):
     """{path: {commit: date}} for every file that git ever had."""
     # No path has a NUL, so a line that starts with one is a commit. quotePath=off,
@@ -97,8 +98,8 @@ def main(argv=None):
     for row in rows[:args.top]:
         mark = "" if row["src"] == "line" else "*"
         top = ", ".join(f"{path} ({count})" for path, count in row["top"])
-        print(f"{row['score']:>6.2f} {row['commits']:>7} {row['cited']:>5}  {row['date'] + mark:<12} "
-              f"{row['doc']}  [{top}]")
+        print(f"{row['score']:>6.2f} {row['commits']:>7} {row['cited']:>5}  "
+              f"{row['date'] + mark:<12} {row['doc']}  [{top}]")
     print(f"\n{min(args.top, len(rows))} of {len(rows)} docs; * = date from last "
           "git commit (no `_Last modified:_` line); *.md changes not counted.")
     return 0
