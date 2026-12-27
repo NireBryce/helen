@@ -13,8 +13,8 @@ It changes nothing. Something is due when one of these is true:
     passed or comes within `expires-days`;
   - a pull request is open for `pull-days` or longer. Its title is not printed, because
     anybody can write one;
-  - a doc cites files that changed in `drift-commits` commits or more since the doc was
-    changed. This needs the skill `docs-audit-all`, which has the script that counts them.
+  - files that a doc cites changed after the doc, and its score is `drift-score` or more.
+    This needs the skill `docs-audit-all`, whose script doc_drift.py says what the score is.
 
 An entry leaves the list when somebody deals with it, so there is no date of the last
 review to keep.
@@ -33,7 +33,7 @@ Settings come from the [repo-status] table of `.helen/config.toml` or
   helen-days    days until the files from helen are due; default: 7
   pull-days     days until an open pull request is due; default: 7
   expires-days  how many days before it expires something is due; default: 21
-  drift-commits how many commits make a doc due; default: 20
+  drift-score   the score that makes a doc due; default: 2
   dates         labels, each with its days; default: ["Last checked: 90"]
   exclude       starts of paths that are not read; default: none
   command       how to get the whole list here, for the line of --brief; default: this
@@ -55,7 +55,7 @@ import tomllib
 from pathlib import Path
 
 CONFIG_FOLDERS = (".helen", ".agents/.helen")
-DEFAULTS = {"helen-days": 7, "pull-days": 7, "expires-days": 21, "drift-commits": 20,
+DEFAULTS = {"helen-days": 7, "pull-days": 7, "expires-days": 21, "drift-score": 2,
             "dates": ["Last checked: 90"], "exclude": [], "command": ""}
 HELEN = "https://github.com/NireBryce/helen"
 DATE = r"(\d{4}-\d{2}-\d{2})"
@@ -303,13 +303,12 @@ class Status:
         except ValueError:
             raise NotChecked(f"{script.name}: {failure(result)}") from None
         self.looked_at.append(f"{len(docs)} docs")
-        limit = self.settings["drift-commits"]
-        changed = [doc for doc in docs if doc["commits"] >= limit]
+        limit = self.settings["drift-score"]
+        changed = [doc for doc in docs if doc["score"] >= limit]
         if changed:
             # It has no number of days, so it comes last.
             self.due.append((float("-inf"), f"{plural(len(changed), 'doc')} may be out of "
-                             f"date: files that they cite changed in {limit} commits or more "
-                             "since. The first: "
+                             "date: files that they cite changed since. The first: "
                              + ", ".join(doc["doc"] for doc in changed[:3])))
 
     # ---- the answer

@@ -100,12 +100,43 @@ class Drift(Fixture):
         self.assertEqual(rows[".agents/rules/r.md"]["date"], "2026-01-01")
         self.assertEqual(rows[".agents/rules/r.md"]["commits"], 1)  # link target resolved
 
+    def test_a_file_that_many_docs_cite_counts_for_less(self):
+        rows = {row["doc"]: row for row in doc_drift.rank(self.r)}
+        # Two docs cite one.nix, wiki/hot.md and the rule.
+        self.assertEqual(rows["wiki/hot.md"]["score"], 0.5)
+        write(self.r, "src/a/two.nix", "2\n")
+        git(self.r, "commit", "-qam", "change two", date="2026-02-02")
+        for day in (3, 4, 5):
+            write(self.r, "src/a/one.nix", f"{day}\n")
+            git(self.r, "commit", "-qam", "change one", date=f"2026-02-0{day}")
+        first, second = doc_drift.rank(self.r)[:2]
+        self.assertEqual((first["doc"], first["score"], first["commits"]),
+                         ("wiki/cold.md", 1, 1))
+        self.assertEqual((second["score"], second["commits"]), (0.5, 4))
+
+    def test_a_commit_that_changed_the_doc_too_does_not_count(self):
+        write(self.r, "src/a/two.nix", "2\n")
+        write(self.r, "wiki/cold.md", "_Last modified: 2026-01-10_\n\nNew: `src/a/two.nix`.\n")
+        git(self.r, "commit", "-qam", "both", date="2026-02-02")
+        rows = {row["doc"]: row for row in doc_drift.rank(self.r)}
+        self.assertEqual(rows["wiki/cold.md"]["score"], 0)
+
+    def test_a_directory_does_not_count(self):
+        write(self.r, "wiki/folder.md", "_Last modified: 2026-01-10_\n\nSee `src/a/`.\n")
+        git(self.r, "add", "-A")
+        git(self.r, "commit", "-qm", "folder", date="2026-01-11")
+        rows = {row["doc"]: row for row in doc_drift.rank(self.r)}
+        self.assertEqual((rows["wiki/folder.md"]["score"], rows["wiki/folder.md"]["cited"]),
+                         (0, 0))
+
     def test_a_path_that_starts_like_the_mark_of_a_commit(self):
         write(self.r, "@types/app/one.d.ts", "1\n")
         write(self.r, "wiki/types.md",
               "_Last modified: 2026-01-10_\n\nSee `@types/app/one.d.ts`.\n")
         git(self.r, "add", "-A")
-        git(self.r, "commit", "-qm", "types", date="2026-02-02")
+        git(self.r, "commit", "-qm", "types", date="2026-01-11")
+        write(self.r, "@types/app/one.d.ts", "2\n")
+        git(self.r, "commit", "-qam", "change it", date="2026-02-02")
         rows = {row["doc"]: row for row in doc_drift.rank(self.r)}
         self.assertEqual(rows["wiki/types.md"]["top"],
                          [("@types/app/one.d.ts", 1)])
@@ -115,7 +146,9 @@ class Drift(Fixture):
         write(self.r, "wiki/letters.md",
               "_Last modified: 2026-01-10_\n\nSee `src/\u00fc/one.nix`.\n")
         git(self.r, "add", "-A")
-        git(self.r, "commit", "-qm", "letters", date="2026-02-02")
+        git(self.r, "commit", "-qm", "letters", date="2026-01-11")
+        write(self.r, "src/\u00fc/one.nix", "2\n")
+        git(self.r, "commit", "-qam", "change it", date="2026-02-02")
         rows = {row["doc"]: row for row in doc_drift.rank(self.r)}
         self.assertEqual(rows["wiki/letters.md"]["top"], [("src/\u00fc/one.nix", 1)])
 
