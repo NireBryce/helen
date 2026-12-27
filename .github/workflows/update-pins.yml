@@ -9,6 +9,10 @@
 #   security  the first release that fixes an advisory. It does not wait, and a person
 #             merges it
 #
+# The lane `own` opens none. It fails when helen's own workflows, such as this one, are not
+# at the pinned versions, because PINS_TOKEN cannot change a workflow. A person then runs
+# `python3 scripts/update_pins.py own --write`, and opens a pull request.
+#
 # A repository that uses helen gets the new versions with its next sync.
 #
 # It needs the Actions secret PINS_TOKEN: a fine-grained token for this repository only,
@@ -39,7 +43,7 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          for lane in routine review; do
+          for lane in routine review own; do
             echo "== ${lane}"
             python3 scripts/update_pins.py "${lane}" || echo "exit $?"
           done
@@ -62,7 +66,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        lane: [routine, review, security]
+        lane: [routine, review, security, own]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -82,7 +86,9 @@ jobs:
               also+=(--also "${GITHUB_REPOSITORY_OWNER}/${name}")
             done
           fi
-          python3 scripts/update_pins.py "${LANE}" --days 10 --write "${also[@]}" | tee found.txt
+          write=(--write)
+          if [[ "${LANE}" == own ]]; then write=(); fi
+          python3 scripts/update_pins.py "${LANE}" --days 10 "${write[@]}" "${also[@]}" | tee found.txt
           status=${PIPESTATUS[0]}
           {
             echo "status=${status}"

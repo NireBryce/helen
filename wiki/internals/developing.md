@@ -28,19 +28,20 @@ still says `OK`.
 
 ## Run the tests
 
-CI runs the tests with this command, which takes several minutes:
+CI runs the test files in parallel, with this command:
+
+```sh
+printf '%s\n' tests/test_*.py | xargs -n 1 -P "$(nproc)" python3 -m unittest
+```
+
+Its exit status is not 0 if a test in any file failed. This command runs the same tests one
+after the other, which takes several minutes:
 
 ```sh
 python3 -m unittest discover -t . -s tests
 ```
 
-To run the test files in parallel, use this command:
-
-```sh
-ls tests/test_*.py | xargs -n 1 -P "$(nproc)" python3 -m unittest
-```
-
-Its exit status is not 0 if a test in any file failed. To run a single file, name it:
+To run a single file, name it:
 `python3 -m unittest tests.test_helen`.
 
 ## What the tests cover
@@ -71,7 +72,8 @@ runs the tests with two versions of Python, and factcheck on the docs.
 
 `.github/workflows/update-pins.yml` runs each day. It opens pull requests that change
 `actions/pins.toml`, using `scripts/update_pins.py`. The comment at the top of the
-workflow says which of them need a person's approval.
+workflow says which of them need a person's approval. It also fails when helen's own
+workflows are not at the versions in `actions/pins.toml`.
 
 CI does not check the workflows that helen writes into other repositories. After you
 change one, [check it with `actionlint`](adding-a-shared-file.md#check-it).
