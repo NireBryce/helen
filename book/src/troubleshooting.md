@@ -1,5 +1,11 @@
 # When helen refuses
 
+<!-- block:llm-notice -- from .agents/blocks/llm-notice.md; edit it there -->
+
+_An LLM (Claude, through Claude Code) wrote this page. The maintainer checks it, but mistakes can slip through._
+
+<!-- /block:llm-notice -->
+
 helen refuses a command that could lose your work, and then changes no files. `check`
 prints one line for each problem. This page lists the messages. `…` stands for a part
 that varies, such as a file name.

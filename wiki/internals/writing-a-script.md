@@ -2,6 +2,12 @@
 
 _Last modified: 2026-12-27_
 
+<!-- block:llm-notice -- from .agents/blocks/llm-notice.md; edit it there -->
+
+_An LLM (Claude, through Claude Code) wrote this page. The maintainer checks it, but mistakes can slip through._
+
+<!-- /block:llm-notice -->
+
 This page has the rules for scripts in the `scripts/` folder of a skill. Many of them
 prevent a mistake that was made in helen; [lessons-learned.md](lessons-learned.md) has
 the details.

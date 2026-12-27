@@ -2,6 +2,12 @@
 
 _Last modified: 2026-12-26_
 
+<!-- block:llm-notice -- from .agents/blocks/llm-notice.md; edit it there -->
+
+_An LLM (Claude, through Claude Code) wrote this page. The maintainer checks it, but mistakes can slip through._
+
+<!-- /block:llm-notice -->
+
 These pages are for people and agents who change helen. Read
 [`AGENTS.md`](../../AGENTS.md) first: it has the rules that apply to every change.
 

@@ -1,5 +1,11 @@
 # The config folder
 
+<!-- block:llm-notice -- from .agents/blocks/llm-notice.md; edit it there -->
+
+_An LLM (Claude, through Claude Code) wrote this page. The maintainer checks it, but mistakes can slip through._
+
+<!-- /block:llm-notice -->
+
 helen's files in your repository are in one folder, `.helen/`. You can use
 `.agents/.helen/` instead. If both have a `config.toml`, helen stops with an error.
 

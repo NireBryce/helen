@@ -1,5 +1,11 @@
 # How it works
 
+<!-- block:llm-notice -- from .agents/blocks/llm-notice.md; edit it there -->
+
+_An LLM (Claude, through Claude Code) wrote this page. The maintainer checks it, but mistakes can slip through._
+
+<!-- /block:llm-notice -->
+
 helen is a git repository with files to share and one script, `scripts/helen.py`. The
 script copies the files you choose into your repository, and later checks that nobody
 edited the copies. It runs only when you call it.

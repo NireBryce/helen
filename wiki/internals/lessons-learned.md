@@ -2,6 +2,12 @@
 
 _Last modified: 2026-12-27_
 
+<!-- block:llm-notice -- from .agents/blocks/llm-notice.md; edit it there -->
+
+_An LLM (Claude, through Claude Code) wrote this page. The maintainer checks it, but mistakes can slip through._
+
+<!-- /block:llm-notice -->
+
 This page lists mistakes that were made in helen, with a rule that prevents each one. The
 lessons are grouped by the moment at which they apply, so read the group for the work that
 you are about to do.

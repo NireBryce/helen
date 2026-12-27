@@ -64,7 +64,8 @@ Read it before moving another.
   and no email (`Co-Authored-By: Claude`). An agent cannot verify which model
   is running, so the trailer records only what it knows.
 - **Refer to the person as "the user"** in prose. A name in prose claims who
-  runs this repo, which is false for a fork.
+  runs this repo, which is false for a fork. The introduction of `README.md` is the
+  exception: the user asked for their name there, with their reason for helen.
 
 ## What belongs in a shared skill
 

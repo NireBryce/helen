@@ -2,6 +2,12 @@
 
 _Last modified: 2026-12-27_
 
+<!-- block:llm-notice -- from .agents/blocks/llm-notice.md; edit it there -->
+
+_An LLM (Claude, through Claude Code) wrote this page. The maintainer checks it, but mistakes can slip through._
+
+<!-- /block:llm-notice -->
+
 This page says which functions of `scripts/helen.py` do what, so that you can find the
 code to change. The text at the top of the file describes the behavior of each command.
 The script is a single file because `sync` copies it into other repositories.

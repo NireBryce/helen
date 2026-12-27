@@ -1,5 +1,11 @@
 # Workflows
 
+<!-- block:llm-notice -- from .agents/blocks/llm-notice.md; edit it there -->
+
+_An LLM (Claude, through Claude Code) wrote this page. The maintainer checks it, but mistakes can slip through._
+
+<!-- /block:llm-notice -->
+
 `helen.py actions` writes GitHub Actions workflows into `.github/workflows/`. It also
 sets each action that your workflows use to a fixed commit.
 

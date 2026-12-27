@@ -1,5 +1,11 @@
 # Hooks and rules
 
+<!-- block:llm-notice -- from .agents/blocks/llm-notice.md; edit it there -->
+
+_An LLM (Claude, through Claude Code) wrote this page. The maintainer checks it, but mistakes can slip through._
+
+<!-- /block:llm-notice -->
+
 helen has hooks and rules for Claude Code. A **hook** is a script that Claude Code runs
 at a certain moment, for example before each shell command. A **rule** is a page that
 Claude Code reads when it opens a file that matches a pattern.

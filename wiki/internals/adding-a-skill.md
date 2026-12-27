@@ -2,6 +2,12 @@
 
 _Last modified: 2026-12-27_
 
+<!-- block:llm-notice -- from .agents/blocks/llm-notice.md; edit it there -->
+
+_An LLM (Claude, through Claude Code) wrote this page. The maintainer checks it, but mistakes can slip through._
+
+<!-- /block:llm-notice -->
+
 Add a skill to helen when more than one repository would use it. This page lists the
 files to create or change. [`AGENTS.md`](../../AGENTS.md) has the rules for the text of
 a skill, under "What belongs in a shared skill" and "Writing a skill".

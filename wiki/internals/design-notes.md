@@ -2,6 +2,12 @@
 
 _Last modified: 2026-12-26_
 
+<!-- block:llm-notice -- from .agents/blocks/llm-notice.md; edit it there -->
+
+_An LLM (Claude, through Claude Code) wrote this page. The maintainer checks it, but mistakes can slip through._
+
+<!-- /block:llm-notice -->
+
 This page gives the reasons for decisions in helen's design. Read the section about a
 mechanism before you change it. The commit in parentheses introduced the decision.
 

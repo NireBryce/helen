@@ -1,5 +1,11 @@
 # Sharing hooks, rules and templates
 
+<!-- block:llm-notice -- from .agents/blocks/llm-notice.md; edit it there -->
+
+_An LLM (Claude, through Claude Code) wrote this page. The maintainer checks it, but mistakes can slip through._
+
+<!-- /block:llm-notice -->
+
 helen also has files that are not skills: GitHub Actions workflows, templates for pull
 requests and issues, hooks and rules for Claude Code, and scripts that check a
 repository. This chapter adds a hook, a rule and a template to a repository that already

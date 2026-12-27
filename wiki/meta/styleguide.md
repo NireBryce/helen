@@ -2,6 +2,12 @@
 
 _Last modified: 2026-12-27_
 
+<!-- block:llm-notice -- from .agents/blocks/llm-notice.md; edit it there -->
+
+_An LLM (Claude, through Claude Code) wrote this page. The maintainer checks it, but mistakes can slip through._
+
+<!-- /block:llm-notice -->
+
 This page says where to put a page of the wiki or the book, what it has to contain, and
 how to check its wording. The rules for wording are in [`AGENTS.md`](../../AGENTS.md),
 under "Writing plainly".
@@ -11,6 +17,7 @@ under "Writing plainly".
 - [Where a page goes](#where-a-page-goes)
 - [Parts of a wiki page](#parts-of-a-wiki-page)
 - [Parts of a chapter](#parts-of-a-chapter)
+- [The notice](#the-notice)
 - [Read it through](#read-it-through)
 - [Link, and do not repeat](#link-and-do-not-repeat)
 - [Facts](#facts)
@@ -37,27 +44,45 @@ shows a `README.md` when somebody opens a folder. In links, use `00-INDEX.md`.
 1. The title.
 2. `_Last modified: YYYY-MM-DD_`, with the date of the last change to the content. Do
    not change it for a corrected typo.
-3. An introduction that says what the page is for.
-4. `## Contents`, written by `factcheck fix-contents <page>`. The two pages in
+3. The notice that an LLM wrote the page ("The notice").
+4. An introduction that says what the page is for.
+5. `## Contents`, written by `factcheck fix-contents <page>`. The two pages in
    `concepts/` do not have it.
-5. The sections.
-6. A line `See also:` that links back to the index.
+6. The sections.
+7. A line `See also:` that links back to the index.
 
 Use lower case and hyphens in file names. Add the page to the index of its folder.
 
-If a page has 1,000 words or more, split it, or start it with a section `## Quick facts`
-for readers who are in the middle of a task.
+If a page has 1,000 words or more without the notice, split it, or start it with a
+section `## Quick facts` for readers who are in the middle of a task.
 
 ## Parts of a chapter
 
 Add a new chapter to `SUMMARY.md`. A chapter has no date line and no table of contents,
-because mdBook builds the contents of the book from `SUMMARY.md`.
+because mdBook builds the contents of the book from `SUMMARY.md`. The notice comes after its
+title.
 
 Do not write dates in a chapter. They tell a reader about the past, and a manual
 describes how helen works.
 
 The first chapters teach by example. The chapters under "Reference" list everything.
 Link from the first kind to the second, and do not copy tables between them.
+
+## The notice
+
+The README, each chapter and each wiki page say at the top that an LLM wrote them. The text
+is in `.agents/blocks/`: `llm-notice.md` for pages, and `llm-notice-full.md` for the README.
+To add it to a page, write these two lines, and run `factcheck fix-blocks <page>`:
+
+```md
+<!-- block:llm-notice -- from .agents/blocks/llm-notice.md; edit it there -->
+<!-- /block:llm-notice -->
+```
+
+To change the text, edit the file in `.agents/blocks/`, and run `factcheck fix-blocks` on
+all pages. `tests/test_docs.py` finds a page without the notice, and `factcheck check` finds
+one with another text. Skills, rules and templates do not have it, because other repositories
+copy them, and an agent reads them again for each task.
 
 ## Read it through
 

@@ -1,5 +1,11 @@
 # Templates
 
+<!-- block:llm-notice -- from .agents/blocks/llm-notice.md; edit it there -->
+
+_An LLM (Claude, through Claude Code) wrote this page. The maintainer checks it, but mistakes can slip through._
+
+<!-- /block:llm-notice -->
+
 `helen.py templates` writes the template for the description of a pull request, and the
 forms for issues.
 

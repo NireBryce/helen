@@ -1,5 +1,11 @@
 # The skills
 
+<!-- block:llm-notice -- from .agents/blocks/llm-notice.md; edit it there -->
+
+_An LLM (Claude, through Claude Code) wrote this page. The maintainer checks it, but mistakes can slip through._
+
+<!-- /block:llm-notice -->
+
 This page lists helen's skills by plugin, and the settings that their scripts read. To
 use a skill, add its name to `skills` in [`config.toml`](config.md), or install its
 plugin. The link in each row leads to the skill itself, which has the steps.

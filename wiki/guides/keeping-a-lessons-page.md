@@ -2,6 +2,12 @@
 
 _Last modified: 2026-12-27_
 
+<!-- block:llm-notice -- from .agents/blocks/llm-notice.md; edit it there -->
+
+_An LLM (Claude, through Claude Code) wrote this page. The maintainer checks it, but mistakes can slip through._
+
+<!-- /block:llm-notice -->
+
 A lessons page lists mistakes that were made in a repository, with a rule that prevents
 each one. This guide explains the form of the page, how to set it up, and how to check it. The
 skill [`record-a-lesson`](../../plugins/agent-workflow/skills/record-a-lesson/SKILL.md)

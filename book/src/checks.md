@@ -1,5 +1,11 @@
 # Checks
 
+<!-- block:llm-notice -- from .agents/blocks/llm-notice.md; edit it there -->
+
+_An LLM (Claude, through Claude Code) wrote this page. The maintainer checks it, but mistakes can slip through._
+
+<!-- /block:llm-notice -->
+
 A **check** is a script that fails when something in your repository breaks a rule. helen
 writes the checks that you list into `.agents/checks/`:
 
