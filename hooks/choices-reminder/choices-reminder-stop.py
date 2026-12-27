@@ -82,7 +82,8 @@ def changes_something(block):
     command = (block.get("input") or {}).get("command")
     return block.get("name") in EDIT_TOOLS or (
         block.get("name") == "Bash" and isinstance(command, str)
-        and bool(CHANGES.search(command)))
+        # A backslash at the end of a line joins it to the next one.
+        and bool(CHANGES.search(command.replace("\\\n", " "))))
 
 
 def main():

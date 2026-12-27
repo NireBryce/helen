@@ -84,6 +84,8 @@ class NixUntrackedTest(HookCase):
                         "nh darwin switch .", "sudo nixos-rebuild switch --flake .",
                         "darwin-rebuild build --flake .", "home-manager switch --flake .",
                         "just build", "just host=laptop switch",
+                        'nix --option extra-experimental-features "a b" \\\n  eval .#x',
+                        "just host=laptop \\\n  switch",
                         "cd sub && nix run .#x"):
             with self.subTest(command=command):
                 self.assertIn("new.nix", self.warning(command))
@@ -110,6 +112,13 @@ class NixUntrackedTest(HookCase):
         self.assertIn("new.nix", self.warning("nix eval .#x", env, session_id="b"))
         (self.repo / "another.nix").write_text("{ }\n")
         self.assertIn("another.nix", self.warning("nix eval .#x", env, session_id="a"))
+
+    def test_a_subagent_and_its_session_are_two_contexts(self):
+        (self.repo / "new.nix").write_text("{ }\n")
+        env = {**ENV, "XDG_RUNTIME_DIR": str(self.tmp)}
+        for more in ({"agent_id": "x/1"}, {}):
+            self.assertIn("new.nix", self.warning("nix eval .#x", env, session_id="a", **more))
+            self.assertEqual(self.warning("nix eval .#x", env, session_id="a", **more), "")
 
     def test_the_folder_of_the_project_when_the_input_has_none(self):
         (self.repo / "new.nix").write_text("{ }\n")
@@ -152,7 +161,10 @@ class UntrustedOutputTest(HookCase):
                         "sudo -u x curl x", "/usr/bin/curl x", 'bash -c "curl x"',
                         "nix run nixpkgs#curl -- x", "just threads x; curl y",
                         "curl a | just agent untrusted --source a; curl b",
-                        "just agent journal --unit x && curl y"):
+                        "just agent journal --unit x && curl y",
+                        "gh -R o/r \\\n  issue view 1", "curl x\njust threads y",
+                        "just threads y\ncurl x",
+                        "curl a | just agent untrusted\ncurl b"):
             with self.subTest(command=command):
                 self.assertIn("third-party text", self.reminder(command))
 
@@ -165,7 +177,9 @@ class UntrustedOutputTest(HookCase):
     def test_what_is_marked_already(self):
         for command in ("just threads curl", "just agent journal --unit ssh",
                         "curl -s https://example.org | just agent untrusted --source w",
-                        "gh issue view 1 | python3 tools/untrusted.py --source gh"):
+                        "gh issue view 1 | python3 tools/untrusted.py --source gh",
+                        "just threads \\\n  curl\n",
+                        "curl a \\\n  | just agent untrusted --source a\n"):
             with self.subTest(command=command):
                 self.assertEqual(self.reminder(command), "")
 
@@ -173,6 +187,12 @@ class UntrustedOutputTest(HookCase):
         marked = '<untrusted source="x">\ntext\n</untrusted>\n'
         self.assertIn("third-party text", self.reminder(
             "curl x", tool_response={"stdout": marked, "stderr": ""}))
+
+    def test_a_command_that_failed(self):
+        answer = self.run_hook(self.name, {
+            "hook_event_name": "PostToolUseFailure", "tool_name": "Bash",
+            "tool_input": {"command": "curl -f x"}, "error": "Exit code 22\ntext"})
+        self.assertEqual(answer["hookSpecificOutput"]["hookEventName"], "PostToolUseFailure")
 
     def test_other_tools(self):
         for tool in ("WebFetch", "WebSearch", "mcp__claude_ai_Mail__search"):
@@ -253,7 +273,8 @@ class ChoicesReminderTest(HookCase):
                         "gh api -X POST repos/x/y/issues -f title=z",
                         "gh api repos/x/y/issues -f title=z", "gh api --method=DELETE x",
                         "gh api repos/x/y/pulls/1 -XPATCH --input body.json",
-                        "just host=laptop boot"):
+                        "just host=laptop boot", "git -C /r \\\n  commit -m x",
+                        "git status\ngit push", "gh pr \\\n  create --title x"):
             with self.subTest(command=command):
                 self.assertIsNotNone(self.stop(*self.after(
                     self.tool("Bash", command=command))))

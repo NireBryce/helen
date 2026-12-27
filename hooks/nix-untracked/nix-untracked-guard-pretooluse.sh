@@ -8,7 +8,8 @@
 # hook warns before a command that evaluates the flake while such a .nix file exists.
 #
 # It only warns, because an untracked file can be on purpose, and the command does no harm.
-# It says it once in a session for the same files. When a file is added or removed, it says
+# It says it once in a session for the same files, and once in each subagent, which does not
+# see what the session was told. When a file is added or removed, it says
 # it again. The state is a file in XDG_RUNTIME_DIR, or in /tmp.
 #
 # It reads the text of the command. `nix eval`, `build`, `run`, `develop`, `profile` and
@@ -29,9 +30,10 @@ fi
 recipes="@recipes@"
 input=$(cat)
 command=$(jq -r '.tool_input.command // empty' <<<"$input")
+command=${command//\\$'\n'/ }     # a command over several lines is one line for grep
 
 # Options can come before the subcommand of `nix`, and `name=value` before a recipe.
-nix_re='\bnix([[:space:]]+-[^[:space:]]+([[:space:]]+[^-[:space:]][^[:space:]]*){0,2})*[[:space:]]+(eval|build|run|develop|profile|flake)\b'
+nix_re='\bnix([[:space:]]+-[^[:space:]]+([[:space:]]+[^-[:space:]][^[:space:]]*){0,3})*[[:space:]]+(eval|build|run|develop|profile|flake)\b'
 nh_re='\bnh[[:space:]]+(os|home|darwin|d)\b|\b(nixos-rebuild|darwin-rebuild|home-manager)[[:space:]]+[a-z-]'
 just_re="\\bjust([[:space:]]+[A-Za-z_][A-Za-z0-9_-]*=[^[:space:]]*)*[[:space:]]+(${recipes// /|})([^[:alnum:]_-]|\$)"
 grep -qE "$nix_re|$nh_re|$just_re" <<<"$command" || exit 0
@@ -43,7 +45,7 @@ root=$(git -C "$cwd" rev-parse --show-toplevel 2>/dev/null) || exit 0
 untracked=$(git -C "$root" ls-files --others --exclude-standard -- '*.nix')
 [ -n "$untracked" ] || exit 0
 
-session=$(jq -r '.session_id // empty' <<<"$input")
+session=$(jq -r 'if .session_id then [.session_id, .agent_id // empty] | join("-") else empty end' <<<"$input")
 session=${session//[^A-Za-z0-9_-]/}
 if [ -n "$session" ]; then
     state="${XDG_RUNTIME_DIR:-/tmp}/nix-untracked-guard-$session"
