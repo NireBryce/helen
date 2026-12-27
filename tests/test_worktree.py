@@ -1,8 +1,9 @@
-"""use-a-worktree's worktree.py in throwaway repos with a bare
-`origin` and a fake `gh` on PATH that records no PR unless told to. prune
-is checked for what it removes AND what it must leave: dirty, unlanded,
-pushed-but-empty, too fresh, protected, outside the root, the experimental
-checkout, the worktree it runs in."""
+"""use-a-worktree's worktree.py, in throwaway repositories with a bare `origin` and a
+stand-in for `gh` that knows no pull request unless a test adds one.
+
+The tests of `prune` cover what it removes, and what it has to keep: a worktree with
+changes, with commits that did not land, pushed without a commit, too new, on a protected
+branch, outside the root, and the one that it runs in."""
 
 import json
 import os
@@ -434,8 +435,11 @@ class Scratch(Base):
         commit(path, "planted")
         (path / "base").write_text("edited again\n")
         (path / "untracked.txt").write_text("x\n")
+        git(path, "init", "-q", "nested")
+        (path / "nested/file").write_text("x\n")
         result = self.run_("reset", str(path))
         self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse((path / "nested").exists())
         self.assertEqual(git(path, "rev-parse", "HEAD"), start)
         self.assertEqual(git(path, "status", "--porcelain", "--ignored"), "")
 

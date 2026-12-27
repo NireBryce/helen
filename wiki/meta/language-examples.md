@@ -26,6 +26,7 @@ Copy both passages without changes, and say in one line what changed.
 - [A reason that describes the feature](#a-reason-that-describes-the-feature)
 - [A table cell that finishes its column header](#a-table-cell-that-finishes-its-column-header)
 - [A problem stated as if the tool still has it](#a-problem-stated-as-if-the-tool-still-has-it)
+
 ## Quick facts
 
 - Say directly what happens and why.

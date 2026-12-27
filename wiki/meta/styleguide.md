@@ -1,6 +1,6 @@
 # Style guide for the docs
 
-_Last modified: 2026-12-26_
+_Last modified: 2026-12-27_
 
 This page says where to put a page of the wiki or the book, what it has to contain, and
 how to check its wording. The rules for wording are in [`AGENTS.md`](../../AGENTS.md),
@@ -73,10 +73,10 @@ readers need them there. Each has a check that finds a difference:
 
 | Repeated fact | Check |
 | --- | --- |
-| the settings of scripts, workflows, templates and hooks, in the book | `tests/test_docs.py` compares the names and the defaults, but not the descriptions |
+| the settings of scripts, workflows, templates, hooks and checks, in the book | `tests/test_docs.py` compares the names and the defaults, but not the descriptions |
 | the messages of `helen.py`, in the book | `tests/test_docs.py` compares the text |
 | the output of commands, in the book | `tests/test_book.py` compares the output |
-| the definitions in `concepts/` | `tests/test_docs.py` looks for the term in the code |
+| the definitions in `concepts/` | `tests/test_docs.py` looks for the `Anchor` of each entry in the files under `Where` |
 
 Before you repeat another fact, add a check for it.
 

@@ -42,7 +42,7 @@ A trim that loses one of these reads better and is worse.
 ## Steps
 
 1. **Run the repository's checks on its docs before you edit**, and keep the
-   output. After the trim, a finding that is not in it is yours.
+   output. After the trim, a finding that is not in this output comes from your edit.
 
 2. **Rank the files** with `wc -w`, and start with the largest. Rewrite the worst
    ones, and make small edits where the text is tight already.
@@ -60,8 +60,8 @@ A trim that loses one of these reads better and is worse.
    still in the text and that you edited.
 
 7. **Read the diff once more, sentence by sentence**, and look for a claim that
-   changed its meaning. A check shows that links and names hold, and not that the
-   meaning did.
+   changed its meaning. A check can show that links and names are still right, and not
+   that the meaning is still the same.
 
 Say how far you got: "the doc checks pass" says nothing about whether the text is
 true.
@@ -121,14 +121,14 @@ change in the diff.
 
 ## How far to go
 
-Measure facts for each sentence, and not words. Text that is built from real
-incidents, such as a lessons page or a hard rule, keeps its content; trim its story
-and its introduction. A skill can be terser than a page that people read for the
-explanation.
+Judge a text by how many facts each sentence gives, and not by its number of words.
+Text that is built from real incidents, such as a lessons page or a hard rule, keeps
+its content; trim its story and its introduction. A skill can be terser than a page
+that people read for the explanation.
 
 When a page has a version for people and a short one for agents, trim each for its
-own reader. Do not move a fact from the first to the second to make the first
-shorter, because it leaves a hole in the explanation.
+own reader. Do not make the page for people shorter by moving a fact from it to the one
+for agents, because its explanation is then incomplete.
 
 ## If something fails
 

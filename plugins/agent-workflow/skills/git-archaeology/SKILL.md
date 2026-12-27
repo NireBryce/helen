@@ -85,19 +85,22 @@ history you search, which can differ from the one the session started in.
 | --- | --- |
 | one file's history, through its renames | `git log --follow -- <path>` |
 | a line that moved within one file, or a pattern | `git log --all -G '<regex>'` |
-| when a file was deleted or renamed away | `git log --all --diff-filter=D -- '*<filename>'` |
+| when a file was deleted or renamed away | `git log --all --no-renames --diff-filter=D -- '*<filename>'` |
 | a file as it was at a commit | `git show <hash>:<path>` |
 | who last wrote each line, through moves | `git blame -w -C <path>` |
 
 In a pathspec, `*` also matches `/`, so `'*<filename>'` finds the file in every
 directory it was in. It does not find the file under an earlier filename; use
-`--follow` for that. The `:(glob)` form stops `*` at one directory.
+`--follow` for that. The `:(glob)` form stops `*` at one directory. Without
+`--no-renames`, git shows a move to another directory as a rename, and
+`--diff-filter=D` leaves it out.
 
 ## If something fails
 
-- **Nothing is found.** The text was never there word for word. Go back to step
-  2 and choose another line.
-- **The script says the clone is shallow.** The older commits are not on this
+- **Nothing is found.** The text was never in one line, word for word, on a
+  branch that this clone has. Go back to step 2 and choose another line.
+- **The script says the clone is shallow.** With exit status 3, it found nothing, and
+  the text can be in a commit that is missing. The older commits are not on this
   machine, so an empty result proves nothing, and a commit marked `history
   starts here` did not add the text. Run `git -C <repo> fetch --unshallow`,
   then search again.

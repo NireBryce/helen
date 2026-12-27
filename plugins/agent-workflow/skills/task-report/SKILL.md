@@ -51,7 +51,7 @@ Without one, ask the user where the report goes. `<reports>` is that folder.
      when to delete the report.
    - Use the sections Question, Method, Results, Conclusions and Caveats. Put the
      criteria before the results, so that a reader can see that they were not chosen to
-     fit.
+     fit the results.
    - Write for a reader who has no access to the chat. Use full dates, write "the user"
      and no name, and point at the file or command that holds a fact instead of copying
      its value.

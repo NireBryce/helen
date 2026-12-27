@@ -50,6 +50,14 @@ class HistoryCandidatesTest(unittest.TestCase):
         self.assertNotIn("How it runs", said)
         self.assertIn("1 candidate sections", said)
 
+    def test_a_comment_in_a_code_block_is_not_a_heading(self):
+        for fence in ("```", "~~~~"):
+            self.page("wiki/code.md", f"## Setup\n\n{fence}sh\n## retired: superseded\nls\n"
+                      f"{fence}\n\n## After (historical)\n\nIt ran.\n")
+            said = self.listed()
+            self.assertIn("After (historical)", said)
+            self.assertNotIn("     retired: superseded", said)
+
     def test_the_highest_score_comes_first(self):
         self.page("wiki/one.md", "## One\n\nIt used to run.\n")
         self.page("wiki/two.md", "## Two (historical)\n\nIt ran.\n")

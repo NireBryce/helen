@@ -134,12 +134,18 @@ class FindChangeTest(unittest.TestCase):
                         f"file://{self.repo}", str(clone)], check=True,
                        env=ENV)
         result = self.find(repo=clone)
-        self.assertEqual(result.returncode, 1)
+        self.assertEqual(result.returncode, 3)
         self.assertIn("this clone is shallow", result.stderr)
         self.assertIn("in the history this clone has", result.stderr)
         result = self.find(text="kept line", repo=clone)
         self.assertIn("history starts here  kept (+1)  later", result.stdout)
         self.assertIn("this clone is shallow", result.stderr)
+
+    def test_a_file_whose_changes_git_does_not_show(self):
+        self.commit("start", **{".gitattributes": "conf -diff\n"})
+        self.commit("add it", conf=WITH)
+        self.assertEqual([row.split("  ")[0] for row in self.rows()],
+                         ["2026-02-03 added"])
 
     def test_nothing_found_and_refusals(self):
         self.commit("start", conf="x\n")

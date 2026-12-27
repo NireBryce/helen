@@ -1,6 +1,6 @@
 # How `helen.py` works
 
-_Last modified: 2026-12-26_
+_Last modified: 2026-12-27_
 
 This page says which functions of `scripts/helen.py` do what, so that you can find the
 code to change. The text at the top of the file describes the behavior of each command.
@@ -22,19 +22,22 @@ The script is a single file because `sync` copies it into other repositories.
 `main` reads the command line. It also removes the environment variables that git sets
 for a hook, because they would make each `git` command act on the wrong repository.
 
-`list`, `add`, `sync` and `check` handle the skills. `actions`, `templates`, `hooks`,
-`rules` and `checks` share one set of functions. The table `KINDS` has a `Kind` object for
-each of them, with its table name, its folder in helen, the path of its copies, and a
-function that finds such files in another repository. To support a new type of file, add
-a `Kind`.
+`list`, `add`, `sync` and `check` handle the skills. `check` also checks the other files,
+and `sync --all` also updates them. `actions`, `templates`, `hooks`, `rules` and `checks`
+share one set of functions. The table `KINDS` has a `Kind` object for each of them, with
+its table name, its folder in helen, the path of its copies, and a function that finds such
+files in another repository. To support a new type of file, add a `Kind`, and describe it
+in the book, because `tests/test_docs.py` fails without that.
 
 ## Reading a repository
 
 A `Target` object represents the repository that helen works on. It reads `config.toml`
 and `lock.json`.
 
-- `written_files` returns the files that `sync` wrote, with their hashes.
-- `edited` compares those hashes with the lock file.
+- `written_files` returns the files that are in `skills/remote/`, and the copy of
+  `helen.py`, with their hashes.
+- `edited` compares those hashes with the lock file. It finds files that were changed,
+  removed or added.
 - `links` returns the links that should exist in `.agents/skills/`.
 - `unseen` returns a message if Claude Code would not find some of the skills.
 
@@ -45,12 +48,14 @@ checks, and its lock file.
 
 `cmd_sync` calls `sync`, which does the following:
 
-1. It refuses if a skill is both shared and local, or if somebody edited a copy.
+1. It refuses if a skill is both shared and local, or, without `--force`, if somebody
+   edited a copy.
 2. `check_links_free` refuses if something else is at the path of a link.
 3. `fetch` clones helen at the commit in the lock file, or at the newest commit for
    `--update`. For `--from`, `local_source` uses the checkout that the user named.
-4. It refuses if helen does not have a listed skill, or if a skill contains a symlink.
-5. It deletes `skills/remote/`, and copies the skills and `helen.py`.
+4. `wanted_skills` refuses if helen does not have a listed skill, or if a skill contains a
+   symlink.
+5. `replace_copies` deletes `skills/remote/`, and copies the skills and `helen.py`.
 6. It writes the lock file, and `write_links` updates the links.
 
 For `--all`, `cmd_sync` then calls `sync_kinds`. It runs the `helen.py` that `sync` has just
@@ -77,10 +82,11 @@ of each file. It calls a different function for each form of `source`:
 | `"owner/name"` | `repository_setup` |
 | `"path/to/file.toml"` | `written_setup` |
 
-`cmd_write` refuses if somebody edited a copy, if `--seen` has the wrong key, or if git
-could not restore a file that would be replaced. It then writes the files and the lock
-file. For workflows, `pin_own_workflows` also sets the versions of the actions in the
-repository's own workflows.
+`cmd_write` refuses if somebody edited a copy (without `--force`), if `--seen` has the
+wrong key, or if git could not restore a file that would be replaced. The last two are in
+`check_allowed`. It then calls `remove_unlisted`, `write_files` and `write_lock`. For
+workflows, `pin_own_workflows` also sets the versions of the actions in the repository's
+own workflows, unless `pins` is `false`.
 
 ## Filling in the settings
 
@@ -102,6 +108,10 @@ comment that names the source of the file.
 
 It then runs `git grep` to find lines in the repository that mention the replaced file.
 
+After that, `cmd_compare` prints the versions that would change in the repository's own
+workflows, the entries that would be added to the settings of Claude Code, and `Plan.notes`,
+such as a rule of the repository that has the name of a shared one.
+
 `Plan.key` returns the key for `--seen`, a hash of the old and the new content. It
 returns an empty string if no confirmation is needed.
 
@@ -114,6 +124,7 @@ of the file, and does not write the file if nothing changed.
 ## Checking
 
 `cmd_check` collects a list of problems and prints them. It gets the problems with
-the other files from `Managed.problems`.
+the other files from `Managed.problems`. `cmd_verify` is the `check` of a single table,
+such as `hooks check`.
 
 See also: [developing helen](developing.md) · [changing helen](00-INDEX.md)

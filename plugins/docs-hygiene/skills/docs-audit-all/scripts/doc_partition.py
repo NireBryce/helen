@@ -33,7 +33,8 @@ def words(root, rel):
 
 
 def units(root, docs):
-    """[{files, words}]: files that must stay together (sibling sets, symlink + target)."""
+    """[{files}]: the files that have to stay together, which are a page with its short
+    version and its history, and a link with the page that it points at."""
     root = Path(root)
     parent = {doc_name: doc_name for doc_name in docs}
 
@@ -85,33 +86,35 @@ def area(root, rel, areas):
 
 def partition(root, group_count):
     docs, areas = docscope.docs(root), docscope.read_settings(root)["areas"]
-    us = units(root, docs)
-    for unit in us:
+    all_units = units(root, docs)
+    for unit in all_units:
         unit["words"] = sum(words(root, file_name) for file_name in unit["files"])
         unit["area"] = area(root, unit["files"][0], areas)
-    target = sum(unit["words"] for unit in us) / group_count
+    target = sum(unit["words"] for unit in all_units) / group_count
     groups = [dict(words=0, files=[], areas=set()) for _ in range(group_count)]
-    for unit in sorted(us, key=lambda unit: (-unit["words"], unit["files"][0])):
+    for unit in sorted(all_units, key=lambda unit: (-unit["words"], unit["files"][0])):
         same = [group for group in groups if unit["area"] in group["areas"]
                 and group["words"] + unit["words"] <= target * 1.15]
         group = min(same or groups, key=lambda group: group["words"])
         group["words"] += unit["words"]
         group["files"] += unit["files"]
         group["areas"].add(unit["area"])
-    return docs, us, groups
+    return docs, all_units, groups
 
 
-def verify(docs, groups, us=None):
+def verify(docs, groups, all_units=None):
     """List of problems; empty means every doc is in exactly one group."""
     seen, problems = {}, []
     for group_index, group in enumerate(groups):
         for file_name in group["files"]:
             if file_name in seen:
-                problems.append(f"{file_name}: assigned twice (groups {seen[file_name]} and {group_index})")
+                problems.append(f"{file_name}: assigned twice (groups {seen[file_name]} "
+                                f"and {group_index})")
             seen[file_name] = group_index
     problems += [f"{doc}: unassigned" for doc in docs if doc not in seen]
-    problems += [f"{file_name}: not an in-scope doc" for file_name in seen if file_name not in set(docs)]
-    for unit in us or []:
+    problems += [f"{file_name}: not an in-scope doc"
+                 for file_name in seen if file_name not in docs]
+    for unit in all_units or []:
         if len({seen.get(file_name) for file_name in unit["files"]}) > 1:
             problems.append(f"unit split across groups: {unit['files']}")
     return problems
@@ -125,13 +128,13 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if args.agents < 1:
         parser.error("--agents takes a number above 0")
-    docs, us, groups = partition(docscope.top_of(args.repo), args.agents)
+    docs, all_units, groups = partition(docscope.top_of(args.repo), args.agents)
     for group_number, group in enumerate(groups, 1):
         print(f"group {group_number}: {group['words']} words, {len(group['files'])} files "
               f"(areas: {', '.join(sorted(group['areas'])) or '-'})")
         for file_name in sorted(group["files"]):
             print(f"  {file_name}")
-    problems = verify(docs, groups, us)
+    problems = verify(docs, groups, all_units)
     for problem in problems:
         print(f"SELF-CHECK FAILED: {problem}", file=sys.stderr)
     print(f"\n{len(docs)} docs, {sum(group['words'] for group in groups)} words, "

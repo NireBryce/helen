@@ -1,6 +1,6 @@
 # Adding a workflow, template, hook, rule or check
 
-_Last modified: 2026-12-26_
+_Last modified: 2026-12-27_
 
 This page gives the steps for adding a file that `helen.py` writes into other
 repositories, and for adding a setting to one. [`AGENTS.md`](../../AGENTS.md) has more
@@ -58,8 +58,10 @@ hyphens.
 - Choose a default that keeps the current behavior. Otherwise the next update changes
   every repository that uses the file.
 - Use an ordinary setting if the value can reach a shell. helen then refuses characters
-  that have a special meaning there. Use a `text` setting only for comments and other
-  text that no shell reads.
+  that have a special meaning there. Use a `text` setting only where no shell expands the
+  value, such as in a comment, or in a heredoc whose end word is in quotes. The setting
+  `after-update` of `update-flake-lock` is an exception, because its value is a command to
+  run.
 - In YAML, write the placeholder `@name@` as the whole value and without quotes, as in
   `description: @description@`. helen then adds the quotes, and a colon in the value is
   safe.
@@ -78,7 +80,7 @@ If the file replaces one that a repository has, run that repository's own tests 
 one, in a copy of the repository. For a script, also do the comparison in step 6 of
 `move-skill-to-helen`.
 
-Check for private names as in its step 7.
+Check every new or changed file for private names, as in step 7 of `move-skill-to-helen`.
 
 In the pull request, say what you tested. "The tests pass" does not mean that a workflow
 ran on GitHub, or that Claude Code ran a hook.

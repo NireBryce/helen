@@ -12,7 +12,8 @@
 # it again. The state is a file in XDG_RUNTIME_DIR, or in /tmp.
 #
 # It reads the text of the command. `nix eval`, `build`, `run`, `develop`, `profile` and
-# `flake`, `nh`, and `just` with one of the `recipes` count. `echo nix eval` counts too:
+# `flake`, `nh os`, `home` and `darwin`, `nixos-rebuild`, `darwin-rebuild`, `home-manager`,
+# and `just` with one of the `recipes` count. `echo nix eval` counts too:
 # one warning too many does no harm. `nix fmt` and `nix shell` do not count, because they
 # do not evaluate the flake of this repository.
 #
@@ -31,7 +32,7 @@ command=$(jq -r '.tool_input.command // empty' <<<"$input")
 
 # Options can come before the subcommand of `nix`, and `name=value` before a recipe.
 nix_re='\bnix([[:space:]]+-[^[:space:]]+([[:space:]]+[^-[:space:]][^[:space:]]*){0,2})*[[:space:]]+(eval|build|run|develop|profile|flake)\b'
-nh_re='\bnh[[:space:]]+(os|home|d)\b'
+nh_re='\bnh[[:space:]]+(os|home|darwin|d)\b|\b(nixos-rebuild|darwin-rebuild|home-manager)[[:space:]]+[a-z-]'
 just_re="\\bjust([[:space:]]+[A-Za-z_][A-Za-z0-9_-]*=[^[:space:]]*)*[[:space:]]+(${recipes// /|})([^[:alnum:]_-]|\$)"
 grep -qE "$nix_re|$nh_re|$just_re" <<<"$command" || exit 0
 

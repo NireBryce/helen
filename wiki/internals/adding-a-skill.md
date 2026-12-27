@@ -1,6 +1,6 @@
 # Adding a skill
 
-_Last modified: 2026-12-26_
+_Last modified: 2026-12-27_
 
 Add a skill to helen when more than one repository would use it. This page lists the
 files to create or change. [`AGENTS.md`](../../AGENTS.md) has the rules for the text of
@@ -49,7 +49,8 @@ that they use. To add a plugin:
 1. Create `plugins/<plugin>/.claude-plugin/plugin.json`.
 2. Add an entry to `.claude-plugin/marketplace.json`, with the same name and
    description.
-3. Run `claude plugin validate`.
+3. Run `claude plugin validate .`, and `claude plugin validate plugins/<plugin>`. Both warn
+   that there is no version, which is fine because helen has no releases.
 4. Add a section for the plugin to `book/src/skills.md`, and a row to the table in
    `README.md`.
 

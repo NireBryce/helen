@@ -1,6 +1,6 @@
 # Lessons learned
 
-_Last modified: 2026-12-26_
+_Last modified: 2026-12-27_
 
 This page lists mistakes that were made in helen, with a rule that prevents each one. The
 lessons are grouped by the moment at which they apply, so read the group for the work that
@@ -27,6 +27,8 @@ you are about to do.
 - **§9** Git adds the time of day to a date — Add a time to each date that you pass to git. Seen: 2026-12-25, `concepts.py suggest` missed commits from the first day of its range, because git added the current time to the date (7b4333f). Home: `wiki/internals/writing-a-script.md`. Enforced: `tests/test_concepts.py`, for that script.
 - **§14** An empty answer can come from a broken lookup — Look up something that is known to exist first, and stop if it is not found. Seen: 2026-12-26, `update_pins.py` found no security advisories, and nothing showed that the lookup could find one (c74f74c). Home: `wiki/internals/writing-a-script.md`. Enforced: `tests/test_update_pins.py`, for that script.
 - **§15** A failed step after a merge is not a refusal — Use different exit statuses for "nothing was changed" and "changed, with something left to do". Seen: 2026-12-26, `ship.py land` returned 1 for a pull request that it had merged, because it could not delete the branch. A loop over six pull requests stopped there (dd54aeb). Home: `wiki/internals/writing-a-script.md`. Enforced: `tests/test_ship.py`.
+- **§17** argparse keeps only the last value — Collect every value of an option that somebody can give twice, with `action="append"`. Seen: 2026-12-27, `helen.py check --repo one --repo two` read only the second repository and printed `ok`, although the first one had a problem (1e04407). Home: `wiki/internals/writing-a-script.md`. Enforced: `tests/test_helen.py`, for that command.
+- **§18** A push can succeed and change nothing — Ask `origin` after a push that deletes a branch. Seen: 2026-12-27, `ship.py land` reported a deletion because `git push` exited with 0. A proxy can answer a push without passing it on (1e04407). Home: `wiki/internals/writing-a-script.md`. Enforced: `tests/test_ship.py`.
 
 ## Before you change `helen.py`
 
@@ -35,13 +37,13 @@ you are about to do.
 
 ## Before you write a test
 
-- **§10** A slow CI runner needs more time — Give a test that expects success a long time limit. Seen: 2026-12-25, a test of `ship.py ready` had a time limit of 0.6 seconds, and failed on a slow CI runner (31525ab). Home: `tests/test_ship.py`. Enforced: none.
+- **§10** A slow CI runner needs more time — Give a test that expects success a long time limit. Seen: 2026-12-25, a test of `ship.py ready` had a time limit of 0.6 seconds, and failed on a slow CI runner (31525ab). Home: `wiki/internals/developing.md`. Enforced: none.
 
 ## Before you write docs or a skill
 
 - **§11** Step numbers are cited in other files — Keep the number of a step once another file cites it, and search for citations when you move a skill. Seen: 2026-12-25, after a skill moved to helen, other files still named its old step numbers, which now belonged to different steps (d7b4c7b). Home: `AGENTS.md`; `.agents/skills/move-skill-to-helen/SKILL.md`. Enforced: none. `step_refs.py`, in the skill `move-skill-to-helen`, lists the citations.
 - **§12** A doc can describe a command that nobody ran — Run a command before you write what it does. Seen: 2026-12-26, the README said that `helen.py --help` describes the format of a source file. The command prints only the first paragraph of that description (59f6748). Home: `wiki/meta/styleguide.md`. Enforced: none.
-- **§13** No check judges the wording — Follow the skill `plain-prose` before you commit text that you wrote. Seen: 2026-12-26, the first version of the book and the wiki was committed without a read-through for "Writing plainly", and had to be rewritten. Home: `AGENTS.md`; `plugins/docs-hygiene/skills/plain-prose/SKILL.md`. Enforced: none.
+- **§13** No check judges the wording — Follow the skill `plain-prose` before you commit text that you wrote. Seen: 2026-12-26, the first version of the book and the wiki was committed without a read-through for "Writing plainly", and had to be rewritten (f0a6a22). Home: `AGENTS.md`; `plugins/docs-hygiene/skills/plain-prose/SKILL.md`. Enforced: none.
 - **§16** Another session can write the same skill — Search the open pull requests and the branches before you start, and again before the merge. Seen: 2026-12-26, two sessions wrote `record-a-lesson` at the same time, and one version had to be taken out again (315d816). Home: `.agents/skills/move-skill-to-helen/SKILL.md`. Enforced: none.
 
 ## Add a lesson

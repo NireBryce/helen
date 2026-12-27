@@ -52,12 +52,12 @@ nobody keeps it.
 3. **Write the parts that every page has**, in the order that the other pages use: the
    title, a date line with today's date in full if the wiki has one, a short introduction
    that says what the page is for, and a table of contents if the wiki has them. When a
-   tool makes one of these, run it on the new page only: run on all pages, it can change
-   some that are meant to be without.
+   tool makes one of these, run it on the new page only. On all pages, it can also add the
+   part to pages that are meant to have none.
 
 4. **Decide whether the page needs a short version**, if the wiki has those. Add it only to
    a page that is long enough to need it. An empty one "for later" looks finished to every
-   check. Each of the two links to the other.
+   check. Link the page and its short version to each other.
 
 5. **Link it, in the same change**: from the index, and from each page that a reader would
    come from. When it takes over text from another page, leave a sentence and a link
