@@ -53,8 +53,9 @@ checks, and its lock file.
 2. `check_links_free` refuses if something else is at the path of a link.
 3. `fetch` clones helen at the commit in the lock file, or at the newest commit for
    `--update`. For `--from`, `local_source` uses the checkout that the user named.
-4. It refuses if helen does not have a listed skill, or if a skill contains a symlink.
-5. It deletes `skills/remote/`, and copies the skills and `helen.py`.
+4. `wanted_skills` refuses if helen does not have a listed skill, or if a skill contains a
+   symlink.
+5. `replace_copies` deletes `skills/remote/`, and copies the skills and `helen.py`.
 6. It writes the lock file, and `write_links` updates the links.
 
 For `--all`, `cmd_sync` then calls `sync_kinds`. It runs the `helen.py` that `sync` has just
@@ -82,9 +83,10 @@ of each file. It calls a different function for each form of `source`:
 | `"path/to/file.toml"` | `written_setup` |
 
 `cmd_write` refuses if somebody edited a copy (without `--force`), if `--seen` has the
-wrong key, or if git could not restore a file that would be replaced. It then writes the
-files and the lock file. For workflows, `pin_own_workflows` also sets the versions of the
-actions in the repository's own workflows, unless `pins` is `false`.
+wrong key, or if git could not restore a file that would be replaced. The last two are in
+`check_allowed`. It then calls `remove_unlisted`, `write_files` and `write_lock`. For
+workflows, `pin_own_workflows` also sets the versions of the actions in the repository's
+own workflows, unless `pins` is `false`.
 
 ## Filling in the settings
 

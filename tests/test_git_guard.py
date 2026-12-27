@@ -165,8 +165,8 @@ class GuardCase(unittest.TestCase):
 
 
 def zcode_payload(payload):
-    """A hook payload as ZCode builds it: its camelCase event fields ride
-    along beside the snake_case ones."""
+    """A hook payload as ZCode builds it, with camelCase event fields beside the
+    snake_case ones."""
     return {**payload, "hookEventName": payload.get("hook_event_name",
                                                     "PreToolUse"),
             "transcriptPath": "/tmp/zcode-transcript.jsonl"}
@@ -375,7 +375,7 @@ class GitGuardPreToolUse(GuardCase):
                         cwd=spaced)
 
     def test_plain_shapes_on_clean_tree_still_pass(self):
-        # The whitelist must not tax the flows it exists to allow.
+        # What the list of plain shapes is for passes without a message.
         repo = self.repo()
         for cmd in ("git reset --hard origin/experimental",
                     f"cd {repo} && git reset --hard",
@@ -770,14 +770,12 @@ class GitGuardPreToolUse(GuardCase):
         self.assertAsk(self.script, "git restore --staged .")
 
     def test_restore_staged_single_file_passes(self):
-        # No dot target: content-preserving and narrow, same granularity
-        # as `checkout -- <file>`.
+        # It changes no file, and names one path.
         self.assertPass(self.script, "git restore --staged some-file.txt")
 
     def test_restore_combined_line_asks(self):
-        # A `--staged` earlier in the line must not suppress a destructive
-        # restore later in it. The dot-target regex is segment-scoped
-        # ([^;|&]*), so the second restore's bare dot is still visible.
+        # A `--staged` earlier in the line does not hide a restore later in it that
+        # writes files.
         self.assertAsk(self.script,
                        "git restore --staged file1 && git restore .")
         self.assertAsk(self.script, "git restore . && echo --staged")
@@ -829,16 +827,15 @@ class GitGuardPreToolUse(GuardCase):
         self.assertPass(self.script, "git worktree remove /tmp/wt-x")
 
     def test_path_containing_guard_words_passes(self):
-        # `restore` and `remove` are anchored to a following space/EOL so
-        # they are read as verbs, never as path fragments.
+        # `restore` and `remove` count only before a space or the end of the line, so
+        # a part of a path is not read as a verb.
         self.assertPass(self.script,
                         "git add docs/restore-notes/remove-me/restore-root/"
                         "README.md && git commit -m x")
 
     def test_ask_travels_with_systemMessage(self):
-        # permissionDecision "ask" is a silent no-op under an auto permission mode, while
-        # systemMessage always reaches the transcript. Pin that both
-        # travel together on a destructive-git ask.
+        # An auto permission mode ignores the permissionDecision "ask", and
+        # systemMessage always reaches the transcript. So an ask has to have both.
         out = self.assertAsk(self.script, "git push -f origin main")
         self.assertIn("DESTRUCTIVE GIT COMMAND",
                       (out or {}).get("systemMessage", ""))
@@ -863,8 +860,8 @@ class GitGuardPreToolUse(GuardCase):
                 out["hookSpecificOutput"]["permissionDecisionReason"], cmd)
 
     def test_ask_capability_overrides_the_sniffing(self):
-        # An adapter exports GUARD_ASK_ENFORCED; it wins over payload
-        # sniffing in both directions.
+        # An adapter exports GUARD_ASK_ENFORCED. It counts more than what the hook
+        # finds in the payload, for both values.
         cmd = "git push -f origin main"
         env = {name: entry for name, entry in zcode_env().items() if name != "ZCODE_PROJECT_DIR"}
         for value, want in (("0", "deny"), ("1", "ask")):
@@ -876,9 +873,9 @@ class GitGuardPreToolUse(GuardCase):
                 self.assertEqual(got, want, f"{value} {payload.keys()}")
 
     def test_zcode_keeps_the_routine_two_as_ask(self):
-        # ship's post-merge cleanup and use-a-worktree's teardown have a
-        # routine documented flow: under ZCode they stay advisory, the
-        # reason still reaching the model as context.
+        # Skills run these two as cleanup, `ship` after a merge and `use-a-worktree`
+        # at the end. Under ZCode they stay an ask, and the reason still reaches the
+        # model as context.
         for cmd in ("git push origin --delete some-branch",
                     "git worktree remove --force /tmp/wt-x"):
             rc, raw = run_hook_raw(self.script, zcode_payload(bash_payload(cmd)),

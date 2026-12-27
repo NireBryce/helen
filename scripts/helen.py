@@ -27,7 +27,7 @@ the path of its SKILL.md, and its description.
 
   config.toml             written by hand; see below
   lock.json               written by sync: the helen commit, file hashes
-  helen.py               written by sync: a copy of this file, so the
+  helen.py                written by sync: a copy of this file, so the
                           repository can run `check` with no helen checkout
   skills/remote/<name>/   written by sync: exact copies of helen's skills
   skills/extensions/<name>.md   this repository's additions to a shared skill
@@ -44,10 +44,9 @@ file, or with --update, it takes the commit `ref` names and records it. It
 then links every remote and local skill into `.agents/skills/`, and creates
 the `.claude/skills` link to that directory when the path is free. When it is
 not, sync changes nothing there, and names the skills that Claude Code does not
-see. --from
-copies from a local helen checkout instead, uncommitted edits included;
-`check` fails on a copy of uncommitted edits, so one cannot land unnoticed.
-sync refuses to overwrite a remote copy that was edited, unless --force.
+see. --from copies from a local helen checkout instead, uncommitted edits
+included; `check` fails on a copy of uncommitted edits, so that nobody commits
+one by mistake. sync refuses to overwrite a remote copy that was edited, unless --force.
 
 With --all, `sync` also runs `actions sync`, `templates sync` and so on, for each of
 those tables that config.toml has, with the same --update and --force. It passes --from on
@@ -474,6 +473,32 @@ def load_tool(path):
     return module
 
 
+def wanted_skills(target, checkout, locked_commit):
+    """{skill name: directory in helen} for each skill in the list, or a refusal.
+    `locked_commit` is the commit in lock.json, when it is the one that is used."""
+    available = shared_skills(checkout)
+    missing = [name for name in target.skills if name not in available]
+    if missing:
+        hint = (f" at {locked_commit[:12]}, the commit in lock.json. --update takes the "
+                "newest commit, for every skill" if locked_commit else "")
+        sys.exit("helen has no skill named " + ", ".join(missing) + hint)
+    for name in target.skills:
+        for path in available[name].rglob("*"):
+            if path.is_symlink():
+                sys.exit(f"helen's {name} holds a symlink: {path.name}")
+    return {name: available[name] for name in target.skills}
+
+
+def replace_copies(target, sources, checkout):
+    """Write the skills and helen.py in place of the copies that are there."""
+    if target.remote.exists():
+        shutil.rmtree(target.remote)
+    for name, directory in sources.items():
+        shutil.copytree(directory, target.remote / name,
+                        ignore=shutil.ignore_patterns(CACHE))
+    shutil.copyfile(checkout / "scripts" / "helen.py", target.folder / "helen.py")
+
+
 def sync(target, args, replaced=(), prepare=lambda: None):
     """Copy the skills in. `prepare` runs when nothing can be refused any more,
     and removes the paths in `replaced`."""
@@ -493,26 +518,11 @@ def sync(target, args, replaced=(), prepare=lambda: None):
             checkout, commit = local_source(args.source_dir)
         else:
             checkout, commit = fetch(target, args.update, scratch)
-        available = shared_skills(checkout)
-        missing = [name for name in target.skills if name not in available]
-        if missing:
-            sys.exit("helen has no skill named " + ", ".join(missing)
-                     + (f" at {commit[:12]}, the commit in lock.json. --update "
-                        "takes the newest commit, for every skill"
-                        if not args.source_dir and not args.update
-                        and target.lock.get("commit") else ""))
-        for name in target.skills:
-            for path in available[name].rglob("*"):
-                if path.is_symlink():
-                    sys.exit(f"helen's {name} holds a symlink: {path.name}")
+        at_locked_commit = not args.source_dir and not args.update \
+            and target.lock.get("commit")
+        sources = wanted_skills(target, checkout, commit if at_locked_commit else None)
         prepare()
-        if target.remote.exists():
-            shutil.rmtree(target.remote)
-        for name in target.skills:
-            shutil.copytree(available[name], target.remote / name,
-                            ignore=shutil.ignore_patterns(CACHE))
-        shutil.copyfile(checkout / "scripts" / "helen.py",
-                        target.folder / "helen.py")
+        replace_copies(target, sources, checkout)
     target.lock_file.write_text(json.dumps(
         {"commit": commit, "files": target.written_files()}, indent=2) + "\n")
     write_links(target)
@@ -1407,19 +1417,10 @@ class Plan:
         self.managed = managed
         with tempfile.TemporaryDirectory() as scratch:
             self.setup, self.commit = load_setup(managed, args, scratch)
-        self.texts, self.needs = {}, []
         self.places = {name: real_place(managed.target.top, place)
                        for name, place in self.setup.places.items()}
-        for name in managed.names:
-            if name not in self.setup.bundles:
-                sys.exit(f"{self.setup.origin} has no {managed.kind.word} named "
-                         f"{name}" + ("" if args.update or args.source_dir
-                            or not managed.lock
-                            else ". --update takes its newest commit"))
-            check_settings(name, self.setup, managed)
-            for entry in self.setup.bundles[name]:
-                self.texts[entry], left = file_text(name, entry, self.setup, managed)
-                self.needs += left
+        at_locked_commit = managed.lock and not args.update and not args.source_dir
+        self.texts, self.needs = self.wanted_files(at_locked_commit)
         owned = managed.lock.get("files", {})
         self.replaced = [
             name for name in self.texts if self.shown(name) not in owned
@@ -1430,12 +1431,30 @@ class Plan:
         self.versions = self.version_changes() if managed.pins else []
         self.runs, self.added, self.claude = {}, [], None
         if managed.kind.name == "hooks":
-            self.check_neighbors()
-            self.claude = ClaudeSettings(managed.target.top)
-            self.runs = {self.shown(name): self.setup.runs[name]
-                         for name in self.texts}
-            self.added = [(place, *run) for place, runs in self.runs.items()
-                          for run in runs if not self.claude.has(place, *run[:2])]
+            self.plan_hooks()
+
+    def wanted_files(self, at_locked_commit):
+        """({file: what to write}, what is left to do on GitHub) for each name in the
+        list, or a refusal."""
+        texts, needs = {}, []
+        for name in self.managed.names:
+            if name not in self.setup.bundles:
+                sys.exit(f"{self.setup.origin} has no {self.managed.kind.word} named {name}"
+                         + (". --update takes its newest commit" if at_locked_commit
+                            else ""))
+            check_settings(name, self.setup, self.managed)
+            for entry in self.setup.bundles[name]:
+                texts[entry], left = file_text(name, entry, self.setup, self.managed)
+                needs += left
+        return texts, needs
+
+    def plan_hooks(self):
+        """When Claude Code runs each script, and the entries that its settings lack."""
+        self.check_neighbors()
+        self.claude = ClaudeSettings(self.managed.target.top)
+        self.runs = {self.shown(name): self.setup.runs[name] for name in self.texts}
+        self.added = [(place, *run) for place, runs in self.runs.items()
+                      for run in runs if not self.claude.has(place, *run[:2])]
 
     def check_neighbors(self):
         """Refuse a script that uses one beside it which is not listed."""
@@ -1556,15 +1575,22 @@ def show_comparison(plan, name):
                                          "old", "new", lineterm="", n=1):
             print(f"    {line}")
         name_sections(managed.target, gone)
+    name_places(managed.target, shown, gone)
+
+
+def name_places(target, shown, gone):
+    """Say where the repository names the old file, or an issue title or a branch that
+    goes with it."""
     terms = [Path(shown).name]
-    terms += [value for line in gone for kind, _, value in [line.partition(": ")]
-              if (kind == "issue title" or kind.endswith(" branch"))
-              and "$" not in value]
+    for line in gone:
+        kind, _, value = line.partition(": ")
+        if (kind == "issue title" or kind.endswith(" branch")) and "$" not in value:
+            terms.append(value)
     listed = subprocess.run(
         ["git", "grep", "-nIF", *(word for term in terms for word in ("-e", term)),
          "--", ".", f":(exclude){shown}",
-         f":(exclude){managed.target.folder.relative_to(managed.target.top)}"],
-        cwd=managed.target.top, capture_output=True, text=True, errors="replace")
+         f":(exclude){target.folder.relative_to(target.top)}"],
+        cwd=target.top, capture_output=True, text=True, errors="replace")
     places = listed.stdout.splitlines()
     if places:
         print("  named in, so read whether it stays true:")
@@ -1628,18 +1654,11 @@ def cmd_compare(args):
     return 0
 
 
-def cmd_write(args):
-    target, command = Target(args.repo), args.kind.name
-    managed = Managed(target, args.kind)
-    managed.read()
-    edits = managed.edited()
-    if edits and not args.force:
-        sys.exit("refusing to overwrite:\n  " + "\n  ".join(edits)
-                 + f"\nPut the change in the source or in [{command}], then run "
-                 f"{command} sync with --force")
-    plan = Plan(managed, args)
-    setup, commit, texts, needs = plan.setup, plan.commit, plan.texts, plan.needs
-    if plan.key() and args.seen != plan.key():
+def check_allowed(plan, seen):
+    """Refuse a plan that changes what the repository has, when nobody has read it or
+    git could not give it back."""
+    target, command = plan.managed.target, plan.managed.kind.name
+    if plan.key() and seen != plan.key():
         sys.exit("this changes what this repository has: "
                  + ", ".join(dict.fromkeys(
                      [*map(plan.shown, plan.replaced),
@@ -1655,14 +1674,20 @@ def cmd_write(args):
     if plan.added and plan.claude.text and not_in_git(plan.claude.path):
         sys.exit(f"refusing to change {plan.claude.shown}: the last commit does not "
                  "hold it as it is")
-    # Nothing is refused from here on.
-    owned = set(managed.lock.get("files", {}))
-    for shown in sorted(owned - {plan.shown(name) for name in texts}):
-        (target.top / shown).unlink(missing_ok=True)
+
+
+def remove_unlisted(plan):
+    """Remove the files that sync wrote before and that are not listed any more."""
+    owned = set(plan.managed.lock.get("files", {}))
+    for shown in sorted(owned - {plan.shown(name) for name in plan.texts}):
+        (plan.managed.target.top / shown).unlink(missing_ok=True)
         if plan.claude:
             plan.claude.drop(shown)
         print(f"removed {shown}, which is not listed any more")
-    for name, text in texts.items():
+
+
+def write_files(plan):
+    for name, text in plan.texts.items():
         path = plan.path(name)
         path.parent.mkdir(parents=True, exist_ok=True)
         if not path.is_file() or path.read_text() != text:
@@ -1672,23 +1697,46 @@ def cmd_write(args):
             path.chmod(path.stat().st_mode | 0o111)
         if name in plan.replaced:
             print(f"  to read the old one, run git show HEAD:{plan.shown(name)}")
+
+
+def write_lock(plan):
+    managed = plan.managed
+    managed.lock_file.write_text(json.dumps({
+        "source": managed.source, "commit": plan.commit, "config": managed.table,
+        "pins": plan.setup.pins, **({"runs": plan.runs} if plan.runs else {}),
+        "files": {plan.shown(name): digest(plan.path(name))
+                  for name in sorted(plan.texts)}}, indent=2) + "\n")
+
+
+def cmd_write(args):
+    target, command = Target(args.repo), args.kind.name
+    managed = Managed(target, args.kind)
+    managed.read()
+    edits = managed.edited()
+    if edits and not args.force:
+        sys.exit("refusing to overwrite:\n  " + "\n  ".join(edits)
+                 + f"\nPut the change in the source or in [{command}], then run "
+                 f"{command} sync with --force")
+    plan = Plan(managed, args)
+    check_allowed(plan, args.seen)
+    # Nothing is refused from here on.
+    remove_unlisted(plan)
+    write_files(plan)
     if managed.pins:
-        pin_own_workflows(target, set(map(plan.path, texts)), setup.pins)
+        pin_own_workflows(target, set(map(plan.path, plan.texts)), plan.setup.pins)
     if plan.claude:
         for run in plan.added:
             plan.claude.add(*run)
         plan.claude.write()
-    managed.lock_file.write_text(json.dumps({
-        "source": managed.source, "commit": commit, "config": managed.table,
-        "pins": setup.pins, **({"runs": plan.runs} if plan.runs else {}),
-        "files": {plan.shown(name): digest(plan.path(name))
-                  for name in sorted(texts)}}, indent=2) + "\n")
+    write_lock(plan)
     # A list in this repository has no commit of its own.
-    version = f" {commit[:12]}" if commit else ""
-    origin = setup.origin + version if commit or managed.source.endswith(".toml") \
-        else "uncommitted edits"
+    version = f" {plan.commit[:12]}" if plan.commit else ""
+    if plan.commit or managed.source.endswith(".toml"):
+        origin = plan.setup.origin + version
+    else:
+        origin = "uncommitted edits"
     print(f"synced {len(managed.names)} {managed.kind.word}(s) from {origin}")
-    for need in [*needs, *plan.notes]:
+    for need in [*plan.needs, *plan.notes]:
         print(f"left to do: {need}")
     return 0
 

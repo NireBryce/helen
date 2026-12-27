@@ -80,7 +80,7 @@ def normalize(token):
 
 def git(root, *args):
     completed = subprocess.run(["git", "-C", str(root), *args], capture_output=True,
-                       text=True)
+                               text=True)
     return completed.stdout if completed.returncode == 0 else ""
 
 
@@ -110,11 +110,12 @@ class Index:
                 self.by_name.setdefault("/".join(parts[depth:]), []).append(path)
 
     def resolve(self, token):
-        """Repo path for a cited token or None (unknown, ambiguous, or a
-        bare word)."""
+        """The path that a cited word stands for, or None when it is not known, when it
+        fits several paths, or when it is a plain word."""
         target = normalize(token.strip().rstrip("/"))
         target = re.sub(r":\d+(-\d+)?$", "", target)
-        if not target or any(char in target for char in " *<>{}$|()=") or target.startswith(("http", "~")):
+        if not target or target.startswith(("http", "~")) \
+                or any(char in target for char in " *<>{}$|()="):
             return None
         if "/" not in target and not target.endswith(EXTS):
             return None
@@ -125,14 +126,10 @@ class Index:
 
 
 def cited(text, index):
-    """Set of tracked repo paths (files or dirs) the text cites."""
-    out = set()
-    for rx in (BACKTICK, MDLINK):
-        for match in rx.finditer(text):
-            path = index.resolve(match.group(1))
-            if path:
-                out.add(path)
-    return out
+    """The tracked files and directories that a text cites."""
+    paths = {index.resolve(match.group(1)) for pattern in (BACKTICK, MDLINK)
+             for match in pattern.finditer(text)}
+    return paths - {None}
 
 
 def last_modified(root, rel):
