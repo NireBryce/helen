@@ -139,8 +139,8 @@ back to that repo.
   the action's main branch, and read what changed.
 - `update-pins.yml` opens the pull requests that change a pin: one for the same major
   version, 10 days after its release, one for what a person has to read, and one for a
-  security fix, with no wait. Do not make the security one merge by itself: the wait
-  protects nothing when a release can skip it by its description.
+  security fix, with no wait. Do not make the security one merge by itself: a release
+  that is described as a security fix skips the wait, so a person has to read it first.
 - Lines that start with `#: ` are for `helen.py` and are not written: a setting with its
   default (`#: base = ""`; an empty one has to be set), `#: if <setting>` up to `#: end`,
   and `#: needs: ` for what a person has to do on GitHub. `#: text name = ""` is a

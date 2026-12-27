@@ -1,6 +1,6 @@
 # Lessons learned
 
-_Last modified: 2026-12-26_
+_Last modified: 2026-12-27_
 
 This page lists mistakes that were made in helen, with a rule that prevents each one. The
 lessons are grouped by the moment at which they apply, so read the group for the work that
@@ -35,13 +35,13 @@ you are about to do.
 
 ## Before you write a test
 
-- **§10** A slow CI runner needs more time — Give a test that expects success a long time limit. Seen: 2026-12-25, a test of `ship.py ready` had a time limit of 0.6 seconds, and failed on a slow CI runner (31525ab). Home: `tests/test_ship.py`. Enforced: none.
+- **§10** A slow CI runner needs more time — Give a test that expects success a long time limit. Seen: 2026-12-25, a test of `ship.py ready` had a time limit of 0.6 seconds, and failed on a slow CI runner (31525ab). Home: `wiki/internals/developing.md`. Enforced: none.
 
 ## Before you write docs or a skill
 
 - **§11** Step numbers are cited in other files — Keep the number of a step once another file cites it, and search for citations when you move a skill. Seen: 2026-12-25, after a skill moved to helen, other files still named its old step numbers, which now belonged to different steps (d7b4c7b). Home: `AGENTS.md`; `.agents/skills/move-skill-to-helen/SKILL.md`. Enforced: none. `step_refs.py`, in the skill `move-skill-to-helen`, lists the citations.
 - **§12** A doc can describe a command that nobody ran — Run a command before you write what it does. Seen: 2026-12-26, the README said that `helen.py --help` describes the format of a source file. The command prints only the first paragraph of that description (59f6748). Home: `wiki/meta/styleguide.md`. Enforced: none.
-- **§13** No check judges the wording — Follow the skill `plain-prose` before you commit text that you wrote. Seen: 2026-12-26, the first version of the book and the wiki was committed without a read-through for "Writing plainly", and had to be rewritten. Home: `AGENTS.md`; `plugins/docs-hygiene/skills/plain-prose/SKILL.md`. Enforced: none.
+- **§13** No check judges the wording — Follow the skill `plain-prose` before you commit text that you wrote. Seen: 2026-12-26, the first version of the book and the wiki was committed without a read-through for "Writing plainly", and had to be rewritten (f0a6a22). Home: `AGENTS.md`; `plugins/docs-hygiene/skills/plain-prose/SKILL.md`. Enforced: none.
 - **§16** Another session can write the same skill — Search the open pull requests and the branches before you start, and again before the merge. Seen: 2026-12-26, two sessions wrote `record-a-lesson` at the same time, and one version had to be taken out again (315d816). Home: `.agents/skills/move-skill-to-helen/SKILL.md`. Enforced: none.
 
 ## Add a lesson

@@ -10,7 +10,7 @@ All commands belong to one script, `helen.py`. In your repository, run the copy 
 | --- | --- | --- |
 | `list` | prints the name, the path and the description of each skill. It works only in a helen checkout | none |
 | `sync` | copies the skills listed in `config.toml`, and links them into `.agents/skills/`. It also links `.claude/skills` to that folder, if nothing is at that path | `skills/remote/`, `helen.py`, `lock.json` and the links |
-| `add <skill>` | adds a skill to the list in `config.toml`, removes your repository's skill of the same name, and runs `sync` | `config.toml`, and the files that `sync` writes |
+| `add <skill>` | adds a skill to the list in `config.toml`, removes your repository's skill of the same name from `.agents/skills/` or `skills/local/`, and runs `sync` | `config.toml`, and the files that `sync` writes |
 | `check` | reports each problem with the copies, the links, the extensions, and your workflows, templates, hooks, rules and checks from helen | none |
 
 `add` keeps the rest of `config.toml` as it is, comments included. It refuses to remove
@@ -33,8 +33,7 @@ Each of these has four commands. In this table, `<kind>` is `actions`, `template
 
 - For a workflow, it lists the behavior that only the old one or only the new one has:
   when it starts, its permissions, secrets, commands and so on. It also lists each
-  action whose version would change, and each line in your repository that mentions the
-  old workflow.
+  action whose version would change.
 - For a template, it lists the sections, notes and fields that differ, and then prints a
   diff.
 - For a hook, it prints a diff, and each entry that `sync` would add to your settings of
@@ -43,6 +42,9 @@ Each of these has four commands. In this table, `<kind>` is `actions`, `template
   as a shared one.
 - For a check, it prints a diff. It also names each file elsewhere in your repository that
   has the same name as a shared one.
+
+For every kind, it also lists each line in your repository that mentions the name of a file
+that `sync` would replace.
 
 `compare` can miss behavior of a workflow, because it reads only the text and knows only
 common YAML. Read the old workflow yourself before you replace it.
@@ -53,7 +55,7 @@ common YAML. Read the old workflow yourself before you replace it.
 | --- | --- | --- |
 | `--repo DIR` | all but `list` | the repository to work on. The default is the one that contains the current directory. `<kind> compare` and `<kind> check` accept the option several times |
 | `--update` | `sync`, `add`, `compare` | copy from the newest commit of the source instead of the commit in the lock file |
-| `--from DIR` | `sync`, `add`, `compare` | copy from a local checkout of the source, uncommitted changes included. `check` fails until you sync from a commit |
+| `--from DIR` | `sync`, `add`, `compare` | copy from a local checkout of the source, uncommitted changes included. If there are any, `check` fails until you sync from a commit |
 | `--force` | `sync` | overwrite files that `sync` wrote and somebody edited |
 | `--all` | `sync` for the skills | also run `<kind> sync` for each kind that has a table in `config.toml`, with the same `--update` and `--force`. `--from` applies to the tables whose `source` is `"helen"`. If one of them refuses, the others still run, and the exit status is 1 |
 | `--seen KEY` | `<kind> sync` | confirm the change that `compare` printed with this key. Use the same `--update` and `--from` options for both commands |

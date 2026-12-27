@@ -21,7 +21,7 @@ When an agent wrote this pull request or a real part of it, its first line is
 "@disclosure@", above "What changed". It names no model, because an
 agent cannot verify which one runs it.
 #: if disclosure-last
-The same line is the last one too. A footer that the harness adds counts for that.
+The same line is the last one too. A footer that the harness adds counts as that line.
 #: end
 -->
 

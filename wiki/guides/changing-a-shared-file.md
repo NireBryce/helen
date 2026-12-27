@@ -1,6 +1,6 @@
 # Changing a shared file
 
-_Last modified: 2026-12-26_
+_Last modified: 2026-12-27_
 
 This guide is for correcting a mistake in a skill, workflow, template, hook, rule or
 check that helen wrote into your repository. Do not edit the copy: `helen.py check` fails
@@ -20,10 +20,10 @@ Change helen if the correction is right for every repository. If it is right onl
 yours:
 
 - For a skill, write it in the [extension](writing-an-extension.md).
-- For a workflow, a template or a hook, look for a setting. `helen.py <kind> list`
-  prints them in a helen checkout, where `<kind>` is `actions`, `templates` or `hooks`.
-  If there is no setting, add one to helen. Its default should keep the current
-  behavior.
+- For a workflow, a template, a hook or a check, look for a setting. In a helen checkout,
+  `helen.py <kind> list` prints them, where `<kind>` is `actions`, `templates`, `hooks`
+  or `checks`. If there is no setting, add one to helen. Its default should keep the
+  current behavior.
 
 helen is public. Do not write the names of your machines, accounts or networks in it.
 
@@ -31,8 +31,8 @@ helen is public. Do not write the names of your machines, accounts or networks i
 
 1. Create a worktree with a new branch in your helen checkout.
 2. Change the file there. Skills are in `plugins/<plugin>/skills/<name>/`. The other
-   files are in `actions/workflows/`, `templates/`, `hooks/` and `rules/`. Follow
-   helen's [`AGENTS.md`](../../AGENTS.md).
+   files are in `actions/workflows/`, `templates/`, `hooks/`, `rules/` and `checks/`.
+   Follow helen's [`AGENTS.md`](../../AGENTS.md).
 3. Copy the changed file into your repository. You do not have to commit it in helen
    first:
 
@@ -65,7 +65,8 @@ rewrites it, `sync` fails for everybody else with `reference is not a tree`.
 1. Read your edit with `git diff`.
 2. Move it to helen, the extension or a setting, as described
    [above](#decide-whether-to-change-helen).
-3. Run `sync --force`, which replaces the edited copy with helen's version.
+3. Replace the edited copy with helen's version. Run `sync --force` for a skill, and
+   `<kind> sync --force` for any other file, such as `hooks sync --force`.
 
 See also: [helen's messages](../../book/src/troubleshooting.md) · [the
 guides](00-INDEX.md)

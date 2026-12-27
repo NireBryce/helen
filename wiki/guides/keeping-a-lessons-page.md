@@ -1,6 +1,6 @@
 # Keeping a lessons page
 
-_Last modified: 2026-12-26_
+_Last modified: 2026-12-27_
 
 A lessons page lists mistakes that were made in a repository, with a rule that prevents
 each one. This guide explains the form of the page, how to set it up, and how to check it. The
@@ -84,7 +84,7 @@ repository, name the repository in words and link to its page.
 ## Check it
 
 [factcheck](https://github.com/NireBryce/factcheck) can check the page and the citations.
-This is the configuration:
+This is the configuration, in the file `.agents/factcheck`:
 
 ```toml
 [plugins]

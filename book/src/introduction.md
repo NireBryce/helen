@@ -30,7 +30,7 @@ To change helen itself, start at the [wiki](../../wiki/00-INDEX.md).
 - [A walk-through](walkthrough.md) copies two skills into a small repository, step by
   step.
 - [Sharing hooks, rules and templates](shared-files.md) adds a hook, a rule and a
-  template to one.
+  template to another small repository.
 - [How it works](how-it-works.md) defines the terms that helen's messages use.
 
 The remaining chapters are the reference:

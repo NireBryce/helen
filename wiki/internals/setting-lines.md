@@ -1,6 +1,6 @@
 # Setting lines
 
-_Last modified: 2026-12-26_
+_Last modified: 2026-12-27_
 
 Helen's workflows, templates, hooks, rules and checks contain lines that start with `#: `.
 `helen.py` reads them when it copies the file, and leaves them out of the copy. They
@@ -23,7 +23,7 @@ own](../../book/src/config.md#source--pathtofiletoml).
 | `#: path: <path>` | the path of the copy, from the top of the repository. A template needs this line. Other files have a default path |
 | `#: on: <event> [<tools>] [<seconds>]` | when Claude Code runs this hook: the event, the tools, and the time limit. A file can have several of these lines |
 | `#: <name> = <default>` | a setting and its default, written as TOML. If the default is `""` or `[]`, the repository has to set a value |
-| `#: text <name> = <default>` | a setting that accepts any text. It can stay empty |
+| `#: text <name> = <default>` | a setting that accepts any text. If the default is `""` or `[]`, it can stay empty. If not, a repository cannot set it to an empty value |
 | `#: if <name>` … `#: end` | the lines in between are copied only if the setting `<name>` is not empty and not `false`. You cannot put one `#: if` inside another |
 | `#: needs: <text>` | something that a person has to do. `sync` prints it as `left to do`. Between `#: if` and `#: end`, it is printed only if the setting is on |
 
@@ -83,7 +83,8 @@ jobs:
 ```
 
 - If a repository sets `branch = "main"` in `[actions.nightly]`, helen writes the file
-  from the line `name:` on, with `0 3 * * *` and `main` in place of the placeholders.
+  from the line `name:` on, with `0 3 * * *` and `main` in place of the placeholders. Above
+  it, helen adds two lines of comment that say where to change the file.
 - The setting `loud` is `false` by default, so `sync` does not print the `#: needs:`
   line.
 - If the repository does not set `branch`, `sync` stops with

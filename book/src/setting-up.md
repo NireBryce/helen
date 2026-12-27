@@ -6,8 +6,9 @@
   packages.
 - **`gh`**, the GitHub CLI, for the scripts of the skills `handoff`, `investigate-bug`,
   `propose-issue`, `ship` and `use-a-worktree`. Sign it in to an account that can read
-  the repository.
-- **`jq`**, for the hooks.
+  the repository. `ship` also opens and merges pull requests, so it needs an account that
+  can write to the repository.
+- **`jq`**, for the hooks `git-guard`, `nix-untracked` and `untrusted-output`.
 - **`claude`**, for one optional part of the skill `wiki-concepts`, in which a small
   model checks definitions. The skill asks before it uses the model, and never uses it
   in CI.
@@ -115,6 +116,8 @@ python3 .helen/helen.py checks sync --update
 ## Stop using helen
 
 1. Set `workflows`, `files`, `scripts`, `topics` and `names` in `config.toml` to `[]`.
+   Delete the tables with the settings of one file, such as `[hooks.git-guard]`. Otherwise
+   the next step refuses, because the file is not listed.
 2. Run `sync` for workflows, templates, hooks, rules and checks. It deletes the files, and
    removes the entries of the hooks from the settings of Claude Code.
 3. Set `skills = []`, and run `helen.py sync`. It deletes the copies of the skills and

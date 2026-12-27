@@ -76,9 +76,9 @@ helen's own files, which you can adapt with settings.
 
 ### `source = "owner/name"`
 
-The files of another repository on GitHub. helen copies them without changes, and they
-have no settings. If the repository belongs to a different owner than yours does, add it
-to `trusted`.
+The files of another repository on GitHub. helen adds a comment at the top of each copy
+and changes nothing else, and the files have no settings. If the repository belongs to a
+different owner than yours does, add it to `trusted`.
 
 helen looks for the files in these folders of the other repository:
 
@@ -113,7 +113,8 @@ commit = "3d3c42e5aac5ba805825da76410c181273ba90b1"
 version = "v7.0.1"
 ```
 
-One TOML file can have the tables `[workflows]`, `[files]`, `[scripts]` and `[topics]`.
-The table `[pins]` gives the version of each action that the workflows use. The listed
-files can have settings, which you declare with [setting
-lines](../../wiki/internals/setting-lines.md).
+One TOML file can have the tables `[workflows]`, `[files]`, `[scripts]`, `[topics]` and
+`[names]`. The table `[pins]` gives the version of each action that the workflows use. The
+listed files can have settings, which you declare with [setting
+lines](../../wiki/internals/setting-lines.md). A template needs one of these lines,
+`#: path: `, which says where the copy goes.

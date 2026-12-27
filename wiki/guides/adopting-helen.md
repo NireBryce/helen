@@ -1,6 +1,6 @@
 # Adopting helen
 
-_Last modified: 2026-12-26_
+_Last modified: 2026-12-27_
 
 This guide is for a repository that already has skills, hooks or workflows. It replaces
 them with helen's versions one at a time, so that you can review and revert each change
@@ -21,9 +21,9 @@ separately. If your repository has none of these, the book's
 
 - Commit all your changes. helen refuses to replace a file with uncommitted changes.
 - Check whether `.claude/skills` is a folder or a link. helen puts links to its skills
-  in `.agents/skills/`, and Claude Code finds them only if `.claude/skills` is a link to
-  that folder. If it is a folder, move its skills to `.helen/skills/local/` and delete
-  it. `sync` then creates the link.
+  in `.agents/skills/`, but Claude Code reads only `.claude/skills`. If that is a folder,
+  move its skills to `.helen/skills/local/` and delete it. `sync` then creates a link
+  from `.claude/skills` to `.agents/skills`.
 - Compare your skills with [helen's skills](../../book/src/skills.md). `add` replaces a
   skill of yours only if the names are the same. If helen has your skill under a
   different name, delete yours in the commit that adds helen's.
@@ -36,7 +36,8 @@ Create `.helen/config.toml` with this line:
 skills = []
 ```
 
-Run `sync` from a helen checkout, and commit the files that it writes:
+Run `sync` from a helen checkout, and commit the files that it writes, together with any
+skills that you moved:
 
 ```sh
 python3 helen/scripts/helen.py sync --repo my-repo
@@ -50,8 +51,9 @@ Add `python3 .helen/helen.py check` to the command that runs all of your checks,
 step in your CI workflow. If you do this before you add the first skill, every copy is
 checked from the start.
 
-To test the check, change a character in `.helen/helen.py` and run the command. It
-should print `edited: helen.py`. Undo the change with `git checkout -- .helen/helen.py`.
+To test the check, add an empty line at the end of `.helen/helen.py` and run the command.
+It should print `edited: helen.py`. Undo the change with
+`git checkout -- .helen/helen.py`.
 
 ## Replace one skill
 
@@ -71,7 +73,9 @@ setup soon.
    | repeats the shared skill in different words | drop it |
 
 3. Search for references to the old files with the `git grep` command that `add`
-   printed. Update the recipes, hooks, CI steps and docs that it finds.
+   printed. Update the recipes, hooks, CI steps and docs that it finds. If your old skill
+   had scripts or tests outside its folder, delete the ones that the shared skill
+   replaces, because `add` leaves them.
 4. Search for places that refer to a step of the skill by its number, because the steps
    of the shared skill can have different numbers. A script in the helen checkout lists
    them:
@@ -99,19 +103,29 @@ moving it to helen; see [Adding a skill](../internals/adding-a-skill.md).
 
 ## Add rules, templates, hooks and workflows
 
-Do these in separate commits too. Leave the workflows for last, because they can need a
-secret or a setting on GitHub. For each file:
+Do these, and helen's checks, in separate commits too. Leave the workflows for last,
+because they can need a secret or a setting on GitHub. For each file:
 
 1. Add it to `config.toml`. [The config folder](../../book/src/config.md#configtoml)
    shows which table it belongs in.
 2. Run `compare`, and read the whole output. If your version does something that helen's
    does not, either find a setting that keeps it, or accept that you lose it and say so
    in the commit message.
-3. Run `sync --seen` with the key from `compare`.
-4. Update the docs that `compare` listed, and do each step that `sync` printed as
+3. Run `sync --seen` with the key from `compare`. If `compare` printed no key, run `sync`
+   without `--seen`.
+4. If your version has a different file name than helen's, `sync` does not replace it.
+   Delete it, and the entry that runs it. For a hook, that entry is in
+   `.claude/settings.json`.
+5. Update the docs that `compare` listed, and do each step that `sync` printed as
    `left to do`.
-5. Test it. For a template, open a pull request or an issue. For a hook, run a command
-   that it should stop. For a workflow, start a run on GitHub.
+6. Test it. For a template, open a pull request or an issue. For a hook, run a command
+   that it should stop or warn about. For a workflow, start a run on GitHub. For a check,
+   run it on a file with a problem that it should report, and then add it to your CI,
+   because helen does not run it.
+
+`actions sync` also changes the versions of the actions in your own workflows. To prevent
+that, set `pins = false`; see [Versions of
+actions](../../book/src/workflows.md#versions-of-actions).
 
 ## Tell your agents about the copies
 

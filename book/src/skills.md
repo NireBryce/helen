@@ -19,13 +19,13 @@ Working in a repository as an agent.
 | [`git-archaeology`](../../plugins/agent-workflow/skills/git-archaeology/SKILL.md) | finding the commit that changed something, through renames | `find_change.py` |
 | [`guards-without-hooks`](../../plugins/agent-workflow/skills/guards-without-hooks/SKILL.md) | asking the guard hooks about a command, in a program that does not run them | `guard_check.py` |
 | [`handoff`](../../plugins/agent-workflow/skills/handoff/SKILL.md) | handing work to a fresh session through a pull request, and picking one up | `check_handoff.py`, `read_handoff.py` |
-| [`investigate-bug`](../../plugins/agent-workflow/skills/investigate-bug/SKILL.md) | taking a reported bug from a search for a record to a failing test and a fix | `find_records.py` |
+| [`investigate-bug`](../../plugins/agent-workflow/skills/investigate-bug/SKILL.md) | taking a reported bug from a search for an existing record to a failing test and a fix | `find_records.py` |
 | [`maintenance-schedule`](../../plugins/agent-workflow/skills/maintenance-schedule/SKILL.md) | keeping the dates on which tokens, keys and certificates expire | |
 | [`planted-defects`](../../plugins/agent-workflow/skills/planted-defects/SKILL.md) | showing that a checker still catches what it should | |
 | [`propose-issue`](../../plugins/agent-workflow/skills/propose-issue/SKILL.md) | drafting an issue for a bug found along the way, and asking before filing it | `check_draft.py`, `find_issues.py` |
 | [`record-a-lesson`](../../plugins/agent-workflow/skills/record-a-lesson/SKILL.md) | writing down a mistake or a surprise, with a rule that prevents it, for the next session | |
 | [`ship`](../../plugins/agent-workflow/skills/ship/SKILL.md) | landing work through a pull request, one question to the user, the merge and the cleanup | `ship.py` |
-| [`suggest-features`](../../plugins/agent-workflow/skills/suggest-features/SKILL.md) | suggesting a feature whose absence cost steps, and filing it when asked | |
+| [`suggest-features`](../../plugins/agent-workflow/skills/suggest-features/SKILL.md) | suggesting a feature for a tool when a missing one cost the agent extra steps, and filing it when asked | |
 | [`task-report`](../../plugins/agent-workflow/skills/task-report/SKILL.md) | keeping long evidence in a file while its task is open | |
 | [`use-a-worktree`](../../plugins/agent-workflow/skills/use-a-worktree/SKILL.md) | doing work that branches or commits in its own git worktree | `worktree.py` |
 
@@ -56,7 +56,8 @@ Working on a Nix flake.
 ## Skills that work together
 
 Some skills tell the agent to use another skill. If you copy only one of the two, write
-in its extension what the agent should do instead.
+in its extension what the agent should do instead. These are the main cases. The `SKILL.md`
+of a skill names every other skill that it uses.
 
 - `ship`, `handoff` and most other skills that change files use `use-a-worktree`.
 - `suggest-features` uses `propose-issue` to file an issue.
@@ -85,8 +86,8 @@ that is not listed here has no settings.
 | --- | --- | --- |
 | `repo` | the remote `origin` | `owner/name` on GitHub |
 | `base` | the default branch | the branch that work lands on |
-| `protected` | `[]` | branches that are never deleted, in addition to `main`, `master` and the default branch |
-| `method` | `"auto"` | how to merge: `"merge"`, `"rebase"`, `"squash"` or `"auto"`. `"auto"` rebases a single commit, and uses a merge commit for several |
+| `protected` | `[]` | branches that are never deleted, in addition to `main`, `master`, `base` and the default branch |
+| `method` | `"auto"` | how to merge: `"merge"`, `"rebase"`, `"squash"` or `"auto"`. `"auto"` rebases a single commit, and uses a merge commit for several. It also uses a merge commit if another open pull request is based on this one or has its commits |
 | `checks` | `true` | set it to `false` if the repository has no CI checks |
 | `remove-worktree` | `false` | set it to `true` to remove the branch's worktree after the merge |
 

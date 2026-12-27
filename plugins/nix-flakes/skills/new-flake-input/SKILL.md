@@ -83,9 +83,10 @@ that fails when built, because it evaluates the check and never runs it.
    `lock_changes.py` compares `flake.lock` with the committed one and ends with
    `ok: only <name> changed`. It fails when another input moved, when `<name>`
    did not change, and when `<name>` brings a second copy of an input the flake
-   already has. For an input that must keep its own copy, pass `--allow-copy
-   nixpkgs`. Leave `--flake` out when the repository's `.helen/config.toml`
-   sets it or the flake is at the top.
+   already has. It finds a copy by its name, so also look in the lines that it prints
+   for a copy under another name, such as `<name>/pkgs`. For an input that must keep
+   its own copy, pass `--allow-copy nixpkgs`. Leave `--flake` out when the
+   repository's `.helen/config.toml` sets it or the flake is at the top.
 
 6. **Use it.** In a flake with a `system`, the package is
    `inputs.<name>.packages.${system}.default`. With flake-parts, it is

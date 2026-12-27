@@ -125,8 +125,8 @@ Comments in this style make many claims that sound certain, so check each one:
 - **Look up each path and name** that you used as an example.
 - **Read a tool's source before you write "X catches Y".** A check that never
   fires on that case catches nothing.
-- **Read the code, and not your model of it**, before you write how many results
-  it gives or in which cases.
+- **Read the code again, and do not rely on what you remember of it**, before you
+  write how many results it gives or in which cases.
 - **Count what you state as a number**, or leave the number out (skill
   `fact-hygiene`).
 
