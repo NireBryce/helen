@@ -20,7 +20,8 @@ An entry leaves the list when somebody deals with it, so there is no date of the
 review to keep.
 
 The date has to be on the line of its label. Between the two there can be signs such as
-`**`, and no words. Only files that git tracks count, and no code blocks.
+`**`, and no words. Only files that git tracks count, and no copies of helen's skills.
+Code blocks do not count, and neither does code in a line that has the label too.
 
 --offline uses no network, so it leaves out the pull requests. --brief is for a hook: it
 prints one line, or nothing when nothing is due. It leaves out the pull requests and the
@@ -61,6 +62,8 @@ DATE = r"(\d{4}-\d{2}-\d{2})"
 # What can be between a label and its date: signs, and no letters or digits.
 BETWEEN = r"[^\w\n]{1,12}"
 EXPIRES = re.compile(rf"\b(?:expires|expiry|valid until)\b{BETWEEN}{DATE}\b", re.I)
+# Code in a line that holds words, such as an example of a label with its date.
+CODE_WITH_WORDS = re.compile(r"`[^`\n]*[A-Za-z][^`\n]*`")
 FENCE = re.compile(r"^ {0,3}(```|~~~)")
 NETWORK_SECONDS = 5         # for the one question that --brief asks
 
@@ -217,9 +220,10 @@ class Status:
 
     def lines(self):
         """(path, number, line) of the Markdown files that git tracks, without code."""
+        copies = tuple(f"{folder}/skills/remote/" for folder in CONFIG_FOLDERS)
         for name in self.git("ls-files", "-z", "--", "*.md").split("\0"):
             path = self.top / name
-            if not name or name.startswith(tuple(self.settings["exclude"])) \
+            if not name or name.startswith((*copies, *self.settings["exclude"])) \
                     or path.is_symlink() or not path.is_file():
                 continue
             fence = ""
@@ -228,7 +232,7 @@ class Status:
                 if mark and fence in ("", mark[1]):
                     fence = "" if fence else mark[1]
                 elif not fence:
-                    yield name, number, line
+                    yield name, number, CODE_WITH_WORDS.sub("", line)
 
     def look_at_dates(self):
         seen, old = 0, {}
