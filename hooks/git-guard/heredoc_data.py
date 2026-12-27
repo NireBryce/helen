@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 #: path: .agents/hooks/heredoc_data.py
 #: text message-commands = []
-"""Drop the body of a heredoc that is only a commit message, for
-git-guard-pretooluse.sh.
+"""Drop the body of a heredoc that is only a commit message, for git_guard.py.
 
 The git guard reads the whole command string, heredoc bodies included,
 because a heredoc can be code (`bash <<'EOF'`, `python3 - <<'EOF'`). A

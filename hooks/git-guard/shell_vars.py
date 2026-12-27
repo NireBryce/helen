@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 #: path: .agents/hooks/shell_vars.py
-"""Resolve the shell variables a command assigns at its start, for
-git-guard-pretooluse.sh.
+"""Resolve the shell variables a command assigns at its start, for git_guard.py.
 
 The git guard reads which repo a command acts on from the command string,
 and a path held in a variable (`t=/abs/path` then `git -C $t reset --hard`)

@@ -1,6 +1,6 @@
 # Design notes
 
-_Last modified: 2026-12-26_
+_Last modified: 2026-12-27_
 
 <!-- block:llm-notice -- from .agents/blocks/llm-notice.md; edit it there -->
 
@@ -22,6 +22,7 @@ mechanism before you change it. The commit in parentheses introduced the decisio
 - [Rules go into a separate folder](#rules-go-into-a-separate-folder)
 - [Functions are copied between scripts](#functions-are-copied-between-scripts)
 - [`ship` asks one question](#ship-asks-one-question)
+- [`git-guard` has its own reader of shell commands](#git-guard-has-its-own-reader-of-shell-commands)
 
 ## Skills are copied into each repository
 
@@ -79,6 +80,22 @@ code from another skill. Scripts that need the same function each have a copy.
 `ship.py land` refuses if the pull request has a different commit or new comments. The
 user can therefore approve the merge and the deletion of the branch with one answer, and
 nothing is merged that they did not see (97a5de3).
+
+## `git-guard` has its own reader of shell commands
+
+`git-guard` was a bash script that searched the text of a command with patterns. Each way to
+write a word, such as quotes or an escape, needed a pattern of its own, and a search for
+`git reset --hard` looked like the command. `git_guard.py` splits a command into words as the
+shell does, so the rules compare words.
+
+Python's `shlex` splits words too. It does not say which words the shell would change, such as
+`$name` or `*`, and it does not know heredocs or `$(...)`. The guard has to know both, because
+it must not call such a word certain.
+
+`git-guard-pretooluse.sh` stays as the file that Claude Code starts. Settings and tests of
+other repositories name it, and it can say that nothing was checked when Python is missing.
+`shell_vars.py` and `heredoc_data.py` stay separate files, because other repositories test
+them.
 
 See also: [lessons-learned.md](lessons-learned.md) · [known-limits.md](known-limits.md)
 · [changing helen](00-INDEX.md)
