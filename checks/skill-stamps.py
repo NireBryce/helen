@@ -12,11 +12,11 @@ The last two lines of a SKILL.md are its stamp:
   _Last modified: 2026-12-27_
 
 The stamp is for the whole folder of the skill, so a change to a script beside the SKILL.md
-counts. The version goes up by one for each change that lands, and the date is that day in
-UTC. With them, somebody who has two copies can see which one is newer.
+counts. The version goes up by one for each change that lands, and the date is that day on
+the computer that ran `update`. With them, somebody who has two copies can see which one is newer.
 
 `check` fails when a skill has no stamp, when its date is not a real one or is in the
-future, and when the skill differs from the base but its version is not higher. `update`
+future (tomorrow is allowed, because it can be that day in another time zone already), and when the skill differs from the base but its version is not higher. `update`
 corrects all of these. It can run again: it adds one to the version at the base, and leaves
 a skill alone that is right already. A skill without a stamp gets version 1, and the day of
 the last commit that changed it.
@@ -126,7 +126,7 @@ def find_base(repo, wanted):
 
 
 def today():
-    return datetime.datetime.now(datetime.timezone.utc).date()
+    return datetime.date.today()
 
 
 def problem(skill, before):
@@ -137,7 +137,7 @@ def problem(skill, before):
         day = datetime.date.fromisoformat(skill.day)
     except ValueError:
         return f"has a date that does not exist: {skill.day}"
-    if day > today():
+    if day > today() + datetime.timedelta(days=1):
         return f"has a date in the future: {skill.day}"
     if before and skill.version < before.version:
         return f"went back from version {before.version} to {skill.version}"
@@ -157,8 +157,10 @@ def corrected(repo, skill, before, has_base):
     day = skill.day or git(repo, "log", "-1", "--date=format-local:%Y-%m-%d",
                            "--format=%cd", "--", skill.folder)
     try:
-        day = min(datetime.date.fromisoformat((day or "").strip()), today())
+        day = datetime.date.fromisoformat((day or "").strip())
     except ValueError:
+        day = today()
+    if day > today() + datetime.timedelta(days=1):
         day = today()
     return max(skill.version, before.version if before else 0, 1), day.isoformat()
 
@@ -169,7 +171,6 @@ def write_stamp(repo, skill, version, day):
 
 
 def run(repo, update=False, wanted=None, folders=(".agents/skills",)):
-    os.environ["TZ"] = "UTC"
     base = find_base(repo, wanted)
     before = skills_at(repo, base, folders) if base else {}
     bad = 0

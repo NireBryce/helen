@@ -1,4 +1,5 @@
 """`helen.py checks`, and each check in `checks/`, as `sync` writes it."""
+import datetime
 import importlib.util
 import json
 import os
@@ -395,6 +396,13 @@ class SkillStampsTest(CheckCase):
         self.update()
         self.passes()
 
+    def test_a_date_from_another_time_zone(self):
+        tomorrow = self.script.today() + datetime.timedelta(days=1)
+        self.skill("one", "text", 3, tomorrow.isoformat())
+        self.passes()
+        self.skill("one", "text", 3, (tomorrow + datetime.timedelta(days=1)).isoformat())
+        self.finds("has a date in the future")
+
     def test_a_skill_without_a_stamp(self):
         self.skill("two", "text")
         self.skill("three", "text", 0, "2021-03-03")
@@ -402,8 +410,9 @@ class SkillStampsTest(CheckCase):
         self.git("branch", "-f", "base")
         self.finds("two/SKILL.md: has no version and date at its end")
         self.finds("three/SKILL.md: has no version and date at its end")
-        # The day of the commit in UTC, and the date that was there.
-        self.update()
+        # The day of the commit on this computer, and the date that was there.
+        self.assertEqual(self.run_check("update", "--base", "base",
+                                        env={**ENV, "TZ": "UTC"})[0], 0)
         self.assertEqual(self.end_of("two"), ["_Version: 1_", "_Last modified: 2022-02-03_"])
         self.assertEqual(self.end_of("three"),
                          ["_Version: 1_", "_Last modified: 2021-03-03_"])
