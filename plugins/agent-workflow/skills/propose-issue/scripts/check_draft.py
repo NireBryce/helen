@@ -84,30 +84,36 @@ def git(*args, repo):
                           capture_output=True, text=True)
 
 
+def read_table(top, name, defaults):
+    """The settings of one skill: `defaults`, changed by its table in the repository's
+    config. Other skills' scripts have a copy; helen's tests/test_copies.py fails when they
+    differ."""
+    found = [Path(top) / path for path in CONFIG_PATHS if (Path(top) / path).is_file()]
+    if len(found) > 1:
+        sys.exit(f"refusing: both {found[0]} and {found[1]} exist; keep one")
+    table = {}
+    if found:
+        try:
+            table = tomllib.loads(found[0].read_text()).get(name, {})
+        except (OSError, ValueError) as error:
+            sys.exit(f"refusing: cannot read {found[0]}: {error}")
+    if not isinstance(table, dict) or set(table) - set(defaults):
+        sys.exit(f"refusing: [{name}] in {found[0]} takes only " + ", ".join(defaults))
+    for key, value in table.items():
+        if type(value) is not type(defaults[key]) or (
+                isinstance(value, list)
+                and not all(isinstance(item, str) for item in value)):
+            sys.exit(f"refusing: {key} in {found[0]} has the wrong type")
+    return {**defaults, **table}
+
+
 def read_settings(repo):
     """DEFAULTS, changed by the repository's config."""
     top = git("rev-parse", "--show-toplevel", repo=repo)
     if top.returncode:
         sys.exit(f"refusing: {repo} is not in a git working tree")
     top = Path(top.stdout.strip())
-    found = [top / name for name in CONFIG_PATHS if (top / name).is_file()]
-    if len(found) > 1:
-        sys.exit(f"refusing: both {found[0]} and {found[1]} exist; keep one")
-    table = {}
-    if found:
-        try:
-            table = tomllib.loads(found[0].read_text()).get("propose-issue", {})
-        except ValueError as error:
-            sys.exit(f"refusing: cannot read {found[0]}: {error}")
-        if not isinstance(table, dict) or set(table) - set(DEFAULTS):
-            sys.exit(f"refusing: [propose-issue] in {found[0]} takes only "
-                     + ", ".join(DEFAULTS))
-        for key, value in table.items():
-            if type(value) is not type(DEFAULTS[key]) or (
-                    key == "headings"
-                    and not all(isinstance(name, str) for name in value)):
-                sys.exit(f"refusing: {key} in {found[0]} has the wrong type")
-    settings = {**DEFAULTS, **table}
+    settings = read_table(top, "propose-issue", DEFAULTS)
     if not settings["repo"]:
         url = git("remote", "get-url", "origin", repo=repo).stdout.strip()
         match = re.search(rf"github\.com[:/]({SLUG}?)(?:\.git)?/?$", url)

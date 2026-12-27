@@ -278,26 +278,32 @@ class Repository:
         return ""
 
 
-def read_settings(top):
-    """DEFAULTS, changed by the repository's config."""
-    found = [top / name for name in CONFIG_PATHS if (top / name).is_file()]
+def read_table(top, name, defaults):
+    """The settings of one skill: `defaults`, changed by its table in the repository's
+    config. Other skills' scripts have a copy; helen's tests/test_copies.py fails when they
+    differ."""
+    found = [Path(top) / path for path in CONFIG_PATHS if (Path(top) / path).is_file()]
     if len(found) > 1:
         sys.exit(f"refusing: both {found[0]} and {found[1]} exist; keep one")
     table = {}
     if found:
         try:
-            table = tomllib.loads(found[0].read_text()).get("ship", {})
-        except ValueError as error:
+            table = tomllib.loads(found[0].read_text()).get(name, {})
+        except (OSError, ValueError) as error:
             sys.exit(f"refusing: cannot read {found[0]}: {error}")
-        if not isinstance(table, dict) or set(table) - set(DEFAULTS):
-            sys.exit(f"refusing: [ship] in {found[0]} takes only "
-                     + ", ".join(DEFAULTS))
-        for key, value in table.items():
-            if type(value) is not type(DEFAULTS[key]) or (
-                    isinstance(value, list)
-                    and not all(isinstance(name, str) for name in value)):
-                sys.exit(f"refusing: {key} in {found[0]} has the wrong type")
-    settings = {**DEFAULTS, **table}
+    if not isinstance(table, dict) or set(table) - set(defaults):
+        sys.exit(f"refusing: [{name}] in {found[0]} takes only " + ", ".join(defaults))
+    for key, value in table.items():
+        if type(value) is not type(defaults[key]) or (
+                isinstance(value, list)
+                and not all(isinstance(item, str) for item in value)):
+            sys.exit(f"refusing: {key} in {found[0]} has the wrong type")
+    return {**defaults, **table}
+
+
+def read_settings(top):
+    """DEFAULTS, changed by the repository's config."""
+    settings = read_table(top, "ship", DEFAULTS)
     if settings["method"] not in METHODS:
         sys.exit("refusing: method in [ship] is one of " + ", ".join(METHODS))
     return settings

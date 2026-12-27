@@ -77,15 +77,15 @@ import argparse
 import datetime
 import json
 import os
-import pathlib
 import re
 import shutil
 import subprocess
 import sys
 import tempfile
 import tomllib
+from pathlib import Path
 
-CONFIG_PATHS = ('.helen/config.toml', '.agents/.helen/config.toml')
+CONFIG_PATHS = (".helen/config.toml", ".agents/.helen/config.toml")
 RECENT = 'wiki/concepts/recent.md'
 GLOSSARY = 'wiki/concepts/glossary.md'
 DEFAULT_WORD_LIMIT = 1000
@@ -241,26 +241,35 @@ def words(text):
     return len(text.split())
 
 
-def read_settings(root):
-    """DEFAULTS, changed by the repository's config."""
-    found = [root / name for name in CONFIG_PATHS if (root / name).is_file()]
+def read_table(top, name, defaults):
+    """The settings of one skill: `defaults`, changed by its table in the repository's
+    config. Other skills' scripts have a copy; helen's tests/test_copies.py fails when they
+    differ."""
+    found = [Path(top) / path for path in CONFIG_PATHS if (Path(top) / path).is_file()]
     if len(found) > 1:
-        raise Refusal(f'both {found[0]} and {found[1]} exist; keep one')
+        sys.exit(f"refusing: both {found[0]} and {found[1]} exist; keep one")
     table = {}
     if found:
         try:
-            table = tomllib.loads(found[0].read_text()).get('wiki-concepts', {})
-        except ValueError as error:
-            raise Refusal(f'cannot read {found[0]}: {error}') from None
-        if not isinstance(table, dict) or set(table) - set(DEFAULTS):
-            raise Refusal(f'[wiki-concepts] in {found[0]} takes only '
-                          + ', '.join(DEFAULTS))
-        for key, value in table.items():
-            if type(value) is not type(DEFAULTS[key]) or (
-                    isinstance(value, list)
-                    and not all(isinstance(name, str) for name in value)):
-                raise Refusal(f'{key} in {found[0]} has the wrong type')
-    return {**DEFAULTS, **table}
+            table = tomllib.loads(found[0].read_text()).get(name, {})
+        except (OSError, ValueError) as error:
+            sys.exit(f"refusing: cannot read {found[0]}: {error}")
+    if not isinstance(table, dict) or set(table) - set(defaults):
+        sys.exit(f"refusing: [{name}] in {found[0]} takes only " + ", ".join(defaults))
+    for key, value in table.items():
+        if type(value) is not type(defaults[key]) or (
+                isinstance(value, list)
+                and not all(isinstance(item, str) for item in value)):
+            sys.exit(f"refusing: {key} in {found[0]} has the wrong type")
+    return {**defaults, **table}
+
+
+def read_settings(root):
+    """The settings, or a Refusal, which has an exit status of its own here."""
+    try:
+        return read_table(root, 'wiki-concepts', DEFAULTS)
+    except SystemExit as stop:
+        raise Refusal(str(stop.code).removeprefix('refusing: ')) from None
 
 
 def bump_date(text, today):
@@ -560,7 +569,7 @@ def answers(args, system, text, runs):
         if len(args.replies) != runs:
             print(f'note: {len(args.replies)} answer(s), where {runs} are usual')
         try:
-            return [pathlib.Path(name).read_text() for name in args.replies]
+            return [Path(name).read_text() for name in args.replies]
         except (OSError, UnicodeDecodeError) as error:
             raise Refusal(f'cannot read an answer: {error}') from None
     claude, login = check_login(args.oauth_token)
@@ -704,7 +713,7 @@ def main(argv=None):
                                 text=True)
         if result.returncode:
             raise Refusal(f'{args.repo} is not in a git working tree')
-        root = pathlib.Path(result.stdout.rstrip('\n'))
+        root = Path(result.stdout.rstrip('\n'))
         return args.run(root, read_settings(root), args, datetime.date.today())
     except (Refusal, OSError, subprocess.CalledProcessError) as error:
         print(f'refusing: {error}', file=sys.stderr)

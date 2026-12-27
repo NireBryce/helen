@@ -138,7 +138,7 @@ class FlakeInASubdirectoryTest(LockChangesTest):
     def test_a_misspelled_setting_is_refused(self):
         (self.repo / ".helen/config.toml").write_text(
             '[new-flake-input]\nflak = "nix/flake"\n')
-        self.expect(1, "takes only `flake`", "other")
+        self.expect(1, "takes only flake", "other")
 
 
 if __name__ == "__main__":

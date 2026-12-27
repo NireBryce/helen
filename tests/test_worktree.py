@@ -548,7 +548,7 @@ class SettingsTest(Base):
             '[use-a-worktree]\nbse = "origin/experimental"\n')
         result = self.run_('new', 'feat/x', '--root', str(self.root))
         self.assertEqual(result.returncode, 1)
-        self.assertIn('unknown key', result.stderr)
+        self.assertIn('takes only base, root, protected', result.stderr)
 
 
 if __name__ == '__main__':

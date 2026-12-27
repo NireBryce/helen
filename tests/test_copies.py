@@ -10,12 +10,22 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SKILLS = ROOT / "plugins/agent-workflow/skills"
+DOCS = ROOT / "plugins/docs-hygiene/skills"
 SHIP = SKILLS / "ship/scripts/ship.py"
 READ_HANDOFF = SKILLS / "handoff/scripts/read_handoff.py"
 SHARED = {"visible": [SHIP, READ_HANDOFF,
                       SKILLS / "investigate-bug/scripts/find_records.py",
                       SKILLS / "propose-issue/scripts/find_issues.py"],
           "quoted": [SHIP, READ_HANDOFF],
+          "read_table": [SHIP, SKILLS / "handoff/scripts/check_handoff.py",
+                         SKILLS / "propose-issue/scripts/check_draft.py",
+                         SKILLS / "repo-status/scripts/repo_status.py",
+                         SKILLS / "use-a-worktree/scripts/worktree.py",
+                         ROOT / "plugins/nix-flakes/skills/new-flake-input/scripts/"
+                                "lock_changes.py",
+                         DOCS / "docs-audit-all/scripts/docscope.py",
+                         DOCS / "wiki-concepts/scripts/concepts.py",
+                         DOCS / "wiki-history-sweep/scripts/history_candidates.py"],
           "reason": [SHIP, SKILLS / "investigate-bug/scripts/find_records.py"],
           "INLINE_CODE": [SHIP, SKILLS / "propose-issue/scripts/check_draft.py"]}
 
