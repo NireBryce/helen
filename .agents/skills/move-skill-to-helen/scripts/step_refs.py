@@ -33,7 +33,8 @@ def citations(text, skill, whole=False):
     """[(line number, line)]. A step number that wraps onto the next line
     ("step\\n0") counts for the line it starts on."""
     name = re.compile(rf"(?<![\w-]){re.escape(skill)}(?![\w-])", re.I)
-    lines = text.splitlines()
+    # Not splitlines(), which also ends a line at a form feed and others.
+    lines = text.split("\n")
     named = {number for number, line in enumerate(lines) if name.search(line)}
     found = []
     for number, line in enumerate(lines):

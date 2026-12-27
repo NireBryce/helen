@@ -50,7 +50,7 @@ that varies, such as a file name.
 - **`invalid choice` or `unrecognized arguments`.** Your copy of `helen.py` is older than
   the command or the option, or you misspelled it. Run `sync --update` to get the newest
   copy.
-- **`no skills here`, or `this helen has no …/` from a `list` command.** `list` works
-  only in a helen checkout.
+- **`this file is not in a helen checkout` from a `list` command.** `list` works only in a
+  helen checkout.
 - **`this helen has no …/` from another command.** The commit in the lock file is older
   than that kind of file. Use `--update`.

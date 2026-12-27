@@ -53,7 +53,7 @@ common YAML. Read the old workflow yourself before you replace it.
 
 | Option | Commands | Meaning |
 | --- | --- | --- |
-| `--repo DIR` | all but `list` | the repository to work on. The default is the one that contains the current directory. `<kind> compare` and `<kind> check` accept the option several times |
+| `--repo DIR` | all but `list` | the repository to work on. The default is the one that contains the current directory. `check`, `<kind> compare` and `<kind> check` accept the option several times |
 | `--update` | `sync`, `add`, `compare` | copy from the newest commit of the source instead of the commit in the lock file |
 | `--from DIR` | `sync`, `add`, `compare` | copy from a local checkout of the source, uncommitted changes included. If there are any, `check` fails until you sync from a commit |
 | `--force` | `sync` | overwrite files that `sync` wrote and somebody edited |

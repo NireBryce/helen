@@ -27,9 +27,10 @@ MIN_DIR_DEPTH = 3
 
 def change_log(root):
     """{path: sorted [(date, sha)]} for every non-doc file ever touched."""
-    # No path has a NUL, so a line that starts with one is a commit.
-    out = docscope.git(root, "log", "--format=%x00%H %cs", "--name-only",
-                       "--no-renames")
+    # No path has a NUL, so a line that starts with one is a commit. quotePath=off,
+    # because git writes a letter such as an umlaut as a number otherwise.
+    out = docscope.git(root, "-c", "core.quotePath=off", "log",
+                       "--format=%x00%H %cs", "--name-only", "--no-renames")
     hist = defaultdict(set)
     sha = date = None
     for line in out.splitlines():

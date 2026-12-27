@@ -61,8 +61,8 @@ become smaller. After you rename some of them, `check` fails until you run `upda
 `check_trailers.py <range>` fails when the trailer for Claude has the name of a model or an
 email, such as `Co-Authored-By: Claude <model> <user@example.com>`. It accepts only
 `Co-Authored-By: Claude`, because an agent cannot find out which model runs it. It does not
-check the trailers of people and of other agents, but it does report a person whose first
-name is Claude.
+check the trailers of people and of other agents. A person whose first name is Claude needs
+a last name and an email address in the trailer.
 
 In CI, give it the commits of the pull request, and check out the history:
 

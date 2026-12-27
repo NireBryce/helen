@@ -285,6 +285,23 @@ class ShortNamesTest(CheckCase):
         self.assertEqual(self.run_check("remove")[0], 2)
 
 
+    def test_list_goes_on_after_a_file_that_does_not_parse(self):
+        self.write("bad.py", "def (:\n")
+        self.write("short.py", "x = 1\n")
+        status, said = self.run_check("list")
+        self.assertEqual(status, 0, said)
+        self.assertIn("short.py:1: x", said)
+        self.assertIn("skipped bad.py", said)
+
+    def test_update_makes_the_folder_of_the_baseline(self):
+        self.helen("sync", '[checks]\nnames = ["short-names"]\n[checks.short-names]\n'
+                           'baseline = "new/names.json"\n')
+        self.write("short.py", "x = 1\n")
+        status, said = self.run_check("update")
+        self.assertEqual(status, 0, said)
+        self.assertEqual(self.run_check("check")[0], 0)
+
+
 class TrailersTest(CheckCase):
     config, file = '[checks]\nnames = ["trailers"]\n', "check_trailers.py"
 
@@ -324,6 +341,16 @@ class TrailersTest(CheckCase):
         for line in ("Co-Authored-By: ZCode", "Co-Authored-By: opencode",
                      "Co-Authored-By: A Person <user@example.com>"):
             self.assertPasses(line)
+
+    def test_a_person_named_claude_passes(self):
+        self.assertPasses("Co-Authored-By: Claude Debussy <claude@example.com>")
+        for line in ("Co-Authored-By: Claude Debussy",
+                     "Co-Authored-By: Claude Debussy <noreply@anthropic.com>",
+                     "Co-Authored-By: Claude Opus <me@example.com>",
+                     "Co-Authored-By: Claude Newname 7 <me@example.com>",
+                     "Co-Authored-By: Claude Code <me@example.com>",
+                     "Co-Authored-By: Claude <me@example.com>"):
+            self.assertFlagged(line)
 
     def test_claude_prefix_of_another_name_passes(self):
         # `Claude` must be a whole word: another agent whose name merely

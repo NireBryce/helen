@@ -172,7 +172,7 @@ def main(argv=None):
         for match in names.finditer(published):
             print(f"PRIVATE {label}: listed name {match[0]} in the path")
             private += 1
-        for number, line in enumerate(text.splitlines(), 1):
+        for number, line in enumerate(text.split("\n"), 1):
             for what in private_in(line, names):
                 print(f"PRIVATE {label}:{number}: {what}")
                 private += 1

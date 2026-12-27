@@ -2,6 +2,7 @@
 import importlib.util
 import json
 import os
+import shutil
 import re
 import subprocess
 import tempfile
@@ -62,6 +63,8 @@ if path == "pulls/7/merge":
         state["broken"].append("pulls/7")
     if state["lose_answer"]:
         fail("timeout")
+    if state.get("behind_after_merge"):
+        state["later"].append({"state": "open", "merged": False})
     finish({"merged": True, "sha": made})
 if path == "pulls/7":
     later = state["later"].pop(0) if state["later"] else {}
@@ -538,6 +541,25 @@ class ShipTest(unittest.TestCase):
         self.assertNotIn("refusing", result.stdout)
         self.assertIn(BRANCH, self.branches())
         self.assertTrue(self.on_origin())
+
+    def test_the_pull_request_does_not_show_the_merge_yet(self):
+        """GitHub answered that it merged, so this is not "nothing was merged"."""
+        self.state["behind_after_merge"] = True
+        result = self.land()
+        self.assertEqual(result.returncode, 3, result.stdout)
+        self.assertIn("does not show it yet", result.stdout)
+        self.assertTrue(self.on_origin())
+
+    def test_a_deletion_that_does_nothing_is_not_reported_as_done(self):
+        """A proxy can answer a push without passing it on."""
+        real = shutil.which("git")
+        (self.base / "git").write_text(
+            f'#!/bin/sh\ncase "$*" in *" :refs/heads/"*) exit 0 ;; esac\nexec {real} "$@"\n')
+        (self.base / "git").chmod(0o755)
+        result = self.land()
+        self.assertEqual(result.returncode, 3, result.stdout)
+        self.assertIn(f"{BRANCH} is still on origin", result.stdout)
+        self.assertNotIn(f"deleted {BRANCH} on origin", result.stdout)
 
     def test_nobody_can_tell_whether_it_was_merged(self):
         self.state["break_after_merge"] = self.state["lose_answer"] = True

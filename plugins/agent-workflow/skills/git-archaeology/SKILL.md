@@ -99,7 +99,8 @@ directory it was in. It does not find the file under an earlier filename; use
 
 - **Nothing is found.** The text was never in one line, word for word, on a
   branch that this clone has. Go back to step 2 and choose another line.
-- **The script says the clone is shallow.** The older commits are not on this
+- **The script says the clone is shallow.** With exit status 3, it found nothing, and
+  the text can be in a commit that is missing. The older commits are not on this
   machine, so an empty result proves nothing, and a commit marked `history
   starts here` did not add the text. Run `git -C <repo> fetch --unshallow`,
   then search again.

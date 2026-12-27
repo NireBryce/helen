@@ -89,6 +89,8 @@ KEEPERS = [
 ]
 
 HEADING = re.compile(r'^(##+) (.+)$', re.M)
+# A block of code, to its end or to the end of the page. A `##` in it is a comment.
+CODE_BLOCK = re.compile(r'^ {0,3}(`{3,}|~{3,}).*?(?:^ {0,3}\1[`~]*[ \t]*$|\Z)', re.M | re.S)
 
 
 def read_settings(top):
@@ -122,7 +124,9 @@ def sections(text):
     """(heading, body, start_line) per `##`-or-deeper section. The preamble
     before the first heading is not a section and is never a candidate to
     move."""
-    marks = list(HEADING.finditer(text))
+    code = [block.span() for block in CODE_BLOCK.finditer(text)]
+    marks = [mark for mark in HEADING.finditer(text)
+             if not any(start <= mark.start() < end for start, end in code)]
     for index, mark in enumerate(marks):
         end = marks[index + 1].start() if index + 1 < len(marks) else len(text)
         yield mark.group(2).strip(), text[mark.start():end], text[:mark.start()].count('\n') + 1

@@ -60,11 +60,8 @@ prints the words between them as separate events.
 ## The `list` commands need a helen checkout
 
 A repository has only a copy of `helen.py`. The commands `list`, `actions list`,
-`templates list`, `hooks list`, `rules list` and `checks list` read helen's other files,
-which they expect in the folder above the one that has `helen.py`. In another repository,
-the last five fail with a message that suggests `--update`, which does not help. If that
-folder has files of its own with the same name, such as `.agents/hooks/` beside
-`.agents/.helen/`, the command lists those files instead.
+`templates list`, `hooks list`, `rules list` and `checks list` read helen's other files, so
+they refuse in another repository.
 
 **Workaround:** use a helen checkout, or look in the
 [book](../../book/src/introduction.md).

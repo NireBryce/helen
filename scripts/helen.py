@@ -6,7 +6,7 @@ requests and issues, the hooks and rules of Claude Code, and check scripts.
   helen.py list
   helen.py add <skill> [--repo DIR] [--update] [--from DIR]
   helen.py sync  [--repo DIR] [--update] [--from DIR] [--force] [--all]
-  helen.py check [--repo DIR]
+  helen.py check [--repo DIR]...
   helen.py actions list
   helen.py actions compare [--repo DIR] [--update] [--from DIR]
   helen.py actions sync    [--repo DIR] [--update] [--from DIR] [--force]
@@ -156,9 +156,9 @@ It names each file elsewhere in the repository that has the name of one, because
 often an older copy.
 
 `actions check` changes nothing and uses no network. It fails when a file differs
-from the lock, [actions] changed since the last sync, or a workflow uses an action
-that is not pinned to a commit. With `pins` it also fails when the version of an
-action is not the one in the lock.
+from the lock, or [actions] changed since the last sync. With `pins` it reads every
+workflow of the repository too, and fails when an action is not pinned to a commit, or
+is not at the version in the lock.
 
 Exit status: 0; 1 on a refusal or a failed check; 2 on usage.
 Python 3.11+, standard library only.
@@ -217,11 +217,18 @@ def shared_skills(checkout):
     return found
 
 
+def own_checkout():
+    """The helen checkout that this file is in. The copy in another repository is in
+    none, and has nothing to list."""
+    checkout = Path(__file__).resolve().parent.parent
+    if not shared_skills(checkout):
+        sys.exit("this file is not in a helen checkout, so it has nothing to list; "
+                 "run `list` from one")
+    return checkout
+
+
 def cmd_list(_args):
-    skills = shared_skills(Path(__file__).resolve().parent.parent)
-    if not skills:
-        sys.exit("no skills here; run `list` from a helen checkout")
-    for name, directory in skills.items():
+    for name, directory in shared_skills(own_checkout()).items():
         skill_file = directory / "SKILL.md"
         print(f"{name}\n  {skill_file}\n  "
               f"{frontmatter(skill_file).get('description', '')}")
@@ -321,8 +328,9 @@ class Target:
             return ""
         return ("Claude Code does not see " + ", ".join(names)
                 + ": .claude/skills is not a link to .agents/skills. Move the "
-                "skills it holds to " + str(self.local.relative_to(self.top))
-                + ", delete it, and run sync; or link each one there")
+                "skills that only this repository has to "
+                + str(self.local.relative_to(self.top))
+                + ", delete .claude/skills, and run sync; or link each skill there")
 
     def name_clashes(self):
         return sorted(set(self.skills) & set(self.local_skills()))
@@ -431,15 +439,20 @@ def sync_kinds(target, args):
     tool, options = target.folder / "helen.py", ["--repo", str(target.top)]
     options += [word for word, given in (("--update", args.update), ("--force", args.force))
                 if given]
+    kinds = getattr(load_tool(tool), "KINDS", None)
+    if kinds is None:
+        sys.exit("this commit of helen has no other kinds of files; --update takes a "
+                 "newer one")
     tables = read_toml(target.folder / "config.toml", "config.toml")
     refused = []
-    for name in load_tool(tool).KINDS:
+    for name in kinds:
         if name not in tables:
             continue
         print(f"== {name}", flush=True)
         command = [sys.executable, "-B", str(tool), name, "sync", *options]
         # The checkout is one of helen, and a table can have another source.
-        if args.source_dir and tables[name].get("source", "helen") == "helen":
+        if args.source_dir and isinstance(tables[name], dict) \
+                and tables[name].get("source", "helen") == "helen":
             command += ["--from", args.source_dir]
         done = subprocess.run(command, stderr=subprocess.STDOUT)
         if done.returncode:
@@ -514,6 +527,14 @@ def sync(target, args, replaced=(), prepare=lambda: None):
 
 SKILLS_LIST = re.compile(r"^skills[ \t]*=[ \t]*\[([^\]]*)\]", re.M)
 LIST_ITEM = re.compile(r"\"[^\"\n]*\"|'[^'\n]*'")
+REST_OF_LINE = re.compile(r"(?P<comma>(?:[ \t]*,)?)(?P<comment>[ \t]*#[^\n]*)")
+
+
+def gap_before(text, item):
+    """What separates an item from the one in front of it: a space, or a new line with
+    the same indentation when the item starts its line."""
+    lead = text[text.rfind("\n", 0, item.start()) + 1:item.start()]
+    return " " if lead.strip() else "\n" + lead
 
 
 def with_skill(text, name):
@@ -524,20 +545,24 @@ def with_skill(text, name):
         return None
     items = list(LIST_ITEM.finditer(text, listed.start(1), listed.end(1)))
     names = [item[0][1:-1] for item in items]
+    later = [item for item in items if item[0][1:-1] > name]
     if not items:
-        position, added = listed.start(1), f'"{name}"'
+        start = end = listed.start(1)
+        added = f'"{name}"'
+    elif later and names == sorted(names):
+        start = end = later[0].start()
+        added = f'"{name}",{gap_before(text, later[0])}'
+        names.insert(names.index(later[0][0][1:-1]), name)
     else:
-        later = [item for item in items if item[0][1:-1] > name]
-        in_front = bool(later) and names == sorted(names)
-        beside = later[0] if in_front else items[-1]
-        # An item that starts its line gets the new one on a line of its own.
-        lead = text[text.rfind("\n", 0, beside.start()) + 1:beside.start()]
-        gap = " " if lead.strip() else "\n" + lead
-        position = beside.start() if in_front else beside.end()
-        added = f'"{name}",{gap}' if in_front else f',{gap}"{name}"'
-        names.insert(names.index(beside[0][1:-1]) if in_front else len(names),
-                     name)
-    edited = text[:position] + added + text[position:]
+        gap, start, end = gap_before(text, items[-1]), items[-1].end(), items[-1].end()
+        added = f',{gap}"{name}"'
+        # A comment on the line of the last item belongs to that item.
+        rest = REST_OF_LINE.match(text, end)
+        if gap != " " and rest and rest["comment"]:
+            end = rest.end()
+            added = f',{rest["comment"]}{gap}"{name}"{rest["comma"]}'
+        names.append(name)
+    edited = text[:start] + added + text[end:]
     # The patterns above do not know all of TOML, so compare what it means.
     try:
         wanted = {**tomllib.loads(text), "skills": names or [name]}
@@ -890,7 +915,8 @@ def split_template(text):
     settings that are free text) of a workflow template. Its `#:` lines are for
     this script, and are not written."""
     settings, about, parts, free = {}, "", [], set()
-    for line in text.splitlines():
+    # Not splitlines(), which also ends a line at a form feed and others.
+    for line in text.removesuffix("\n").split("\n"):
         if not line.startswith("#: "):
             parts.append(("line", line))
             continue
@@ -1307,6 +1333,8 @@ class Managed:
     def problems(self):
         """What `check` finds."""
         shown, command = f"[{self.kind.name}]", f"run {self.kind.name} sync"
+        if not isinstance(self.table, dict):
+            return [f"{shown} in config.toml is not a table"]
         if not self.lock:
             return [f"{shown} was never synced; {command}"]
         self.read()
@@ -1655,8 +1683,11 @@ def cmd_write(args):
         "pins": setup.pins, **({"runs": plan.runs} if plan.runs else {}),
         "files": {plan.shown(name): digest(plan.path(name))
                   for name in sorted(texts)}}, indent=2) + "\n")
-    print(f"synced {len(managed.names)} {managed.kind.word}(s) from {setup.origin}"
-          + (f" {commit[:12]}" if commit else ""))
+    # A list in this repository has no commit of its own.
+    version = f" {commit[:12]}" if commit else ""
+    origin = setup.origin + version if commit or managed.source.endswith(".toml") \
+        else "uncommitted edits"
+    print(f"synced {len(managed.names)} {managed.kind.word}(s) from {origin}")
     for need in [*needs, *plan.notes]:
         print(f"left to do: {need}")
     return 0
@@ -1736,7 +1767,7 @@ def cmd_verify(args):
 
 
 def cmd_offer(args):
-    setup = helen_setup(args.kind, Path(__file__).resolve().parent.parent)
+    setup = helen_setup(args.kind, own_checkout())
     for name, entries in setup.bundles.items():
         settings, about, free = {}, "", set()
         for entry in entries:
@@ -1810,8 +1841,9 @@ def main(argv=None):
         command.add_argument("--from", dest="source_dir", metavar="DIR",
                              help="copy from this local helen checkout")
     check = commands.add_parser("check", help="check the copies and links")
-    check.add_argument("--repo", default=".", help="the repository to check")
-    check.set_defaults(run=cmd_check)
+    check.add_argument("--repo", action="append",
+                       help="the repository to check; repeat it for more")
+    check.set_defaults(run=each_repository(cmd_check))
     for kind in KINDS.values():
         add_kind(commands, kind)
     args = parser.parse_args(argv)

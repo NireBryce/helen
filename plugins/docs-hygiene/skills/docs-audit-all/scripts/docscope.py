@@ -99,7 +99,7 @@ class Index:
     """Tracked files and directories, for resolving a cited token."""
 
     def __init__(self, root):
-        self.files = set(git(root, "ls-files").splitlines())
+        self.files = set(filter(None, git(root, "ls-files", "-z").split("\0")))
         self.dirs = {"/".join(file_name.split("/")[:depth]) for file_name in self.files
                      for depth in range(1, file_name.count("/") + 1)}
         self.all = self.files | self.dirs

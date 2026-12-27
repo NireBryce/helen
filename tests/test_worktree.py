@@ -434,8 +434,11 @@ class Scratch(Base):
         commit(path, "planted")
         (path / "base").write_text("edited again\n")
         (path / "untracked.txt").write_text("x\n")
+        git(path, "init", "-q", "nested")
+        (path / "nested/file").write_text("x\n")
         result = self.run_("reset", str(path))
         self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse((path / "nested").exists())
         self.assertEqual(git(path, "rev-parse", "HEAD"), start)
         self.assertEqual(git(path, "status", "--porcelain", "--ignored"), "")
 

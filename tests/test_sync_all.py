@@ -84,6 +84,33 @@ class SyncAllTest(HooksBase):
         self.assertTrue((self.repo / ".agents/extras/thing.txt").is_file())
         self.assertFalse(list(self.folder.rglob("__pycache__")))
 
+    def test_a_helen_from_before_the_other_kinds(self):
+        tool = self.source / "scripts/helen.py"
+        write(tool, tool.read_text().replace("KINDS", "OLD_NAME"))
+        self.commit("without them")
+        self.fails("has no other kinds of files", "sync", "--all")
+
+    def test_a_table_that_is_not_one(self):
+        config = self.folder / "config.toml"
+        lists, _, _ = config.read_text().partition("[hooks]")
+        write(config, lists + "checks = 3\n")
+        for command in (("sync", "--all"), ("check",)):
+            with self.subTest(command):
+                self.fails("[checks]", *command)
+
+    def test_a_line_ends_only_at_a_newline(self):
+        text = CHECK + 'PAGE = "one\x0ctwo\u2028three"\n'
+        write(self.source / "checks/look.py", text)
+        self.commit("other separators")
+        self.ok("checks", "sync")
+        self.assertIn('PAGE = "one\x0ctwo\u2028three"\n',
+                      (self.repo / ".agents/checks/look.py").read_text())
+
+    def test_from_a_checkout_with_changes(self):
+        write(self.source / "checks/look.py", CHECK + "# changed\n")
+        said = self.ok("checks", "sync", "--from", str(self.source))
+        self.assertIn("synced 1 check(s) from uncommitted edits", said)
+
     def test_from_is_not_for_a_table_with_another_source(self):
         """The checkout is one of helen, and this table copies from a list of its own."""
         write(self.repo / "mine.txt", "#: path: notes/mine.txt\ntext\n")
