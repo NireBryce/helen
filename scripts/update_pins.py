@@ -250,23 +250,20 @@ def elsewhere(repository):
 def set_own(folder, pins, write):
     """([what a person has to do], how many workflows have another version than the pins).
     With `write` it sets the versions, and nothing is left to do."""
+    def at_pin(use):
+        start, name, below, quote = use.groups()
+        if name not in pins:
+            return use[0]
+        commit, version = pins[name]["commit"], pins[name]["version"]
+        return f"{start}{name}{below}{commit}{quote} # {version}"
+
     problems, count = [], 0
     for path in sorted(folder.glob("*.y*ml")):
-        old, names = path.read_text(), []
-
-        def at_pin(use):
-            start, name, below, quote = use.groups()
-            if name not in pins:
-                return use[0]
-            commit, version = pins[name]["commit"], pins[name]["version"]
-            line = f"{start}{name}{below}{commit}{quote} # {version}"
-            if line != use[0]:
-                names.append(f"{name} is not at {version}")
-            return line
-
+        old = path.read_text()
         new = OWN_USE.sub(at_pin, old)
-        for name in dict.fromkeys(names):
-            print(f"{path.name}: {name}")
+        for name in dict.fromkeys(use[2] for use in OWN_USE.finditer(old)
+                                  if at_pin(use) != use[0]):
+            print(f"{path.name}: {name} is not at {pins[name]['version']}")
         count += new != old
         if new != old and write:
             path.write_text(new)

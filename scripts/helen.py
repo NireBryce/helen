@@ -258,12 +258,7 @@ class Target:
         self.local = self.folder / "skills" / "local"
         self.lock_file = self.folder / "lock.json"
         self.read_config()
-        self.lock = {}
-        if self.lock_file.is_file():
-            try:
-                self.lock = json.loads(self.lock_file.read_text())
-            except ValueError as error:
-                sys.exit(f"cannot read {self.lock_file}: {error}")
+        self.lock = read_lock(self.lock_file)
 
     def read_config(self):
         path = self.folder / "config.toml"
@@ -338,6 +333,20 @@ class Target:
 
     def name_clashes(self):
         return sorted(set(self.skills) & set(self.local_skills()))
+
+
+def read_lock(path):
+    """What sync recorded in a lock file, or {} when there is none."""
+    if not path.is_file():
+        return {}
+    try:
+        lock = json.loads(path.read_text())
+    except ValueError as error:
+        sys.exit(f"cannot read {path}: {error}")
+    if not isinstance(lock, dict) or not all(
+            isinstance(lock.get(key, {}), dict) for key in ("files", "pins", "runs")):
+        sys.exit(f"cannot read {path}: it is not a lock file. Restore it with git")
+    return lock
 
 
 def digest(path):
@@ -679,12 +688,12 @@ def cmd_add(args):
 
 # ---- check -------------------------------------------------------------
 
-def cmd_check(args):
-    target = Target(args.repo)
-    problems = target.edited()
+def copy_problems(target):
+    """What is wrong with the copies of the skills and with their extensions."""
     if not target.lock:
-        problems = ["no lock.json; run sync"]
-    elif not target.lock.get("commit"):
+        return ["no lock.json; run sync"]
+    problems = target.edited()
+    if not target.lock.get("commit"):
         problems.append("synced from uncommitted edits; land them in helen "
                         "and run sync --update")
     for name in target.name_clashes():
@@ -698,11 +707,19 @@ def cmd_check(args):
     for path in (target.folder / "skills" / "extensions").glob("*"):
         if path.suffix != ".md" or path.stem not in target.skills:
             problems.append(f"extension of no listed skill: {path.name}")
-    for link, skill in target.links().items():
-        if not points_at(link, skill):
-            problems.append(f"not linked: {link.relative_to(target.top)}")
-    if target.unseen():
-        problems.append(target.unseen())
+    return problems
+
+
+def link_problems(target):
+    """The skills that an agent cannot reach."""
+    problems = [f"not linked: {link.relative_to(target.top)}"
+                for link, skill in target.links().items() if not points_at(link, skill)]
+    return problems + ([target.unseen()] if target.unseen() else [])
+
+
+def kind_problems(target):
+    """What is wrong with the other files, for each kind."""
+    problems = []
     for kind in KINDS.values():
         managed = Managed(target, kind)
         if managed.table is not None:
@@ -712,6 +729,12 @@ def cmd_check(args):
                 f"[{kind.name}] is gone from config.toml, and what it wrote is still "
                 f"here: put it back with `{kind.listing} = []` and run {kind.name} "
                 "sync, which removes it")
+    return problems
+
+
+def cmd_check(args):
+    target = Target(args.repo)
+    problems = copy_problems(target) + link_problems(target) + kind_problems(target)
     for problem in problems:
         print(problem)
     if not problems:
@@ -1233,7 +1256,10 @@ class ClaudeSettings:
             self.data = json.loads(self.text or "{}")
             for groups in self.data.get("hooks", {}).values():
                 for group in groups:
-                    group.get("hooks", [])[:]
+                    if not isinstance(group.get("matcher") or "", str):
+                        raise TypeError("a matcher is not text")
+                    for hook in group.get("hooks", []):
+                        hook.get("command")
         except (ValueError, AttributeError, TypeError) as error:
             sys.exit(f"cannot read {self.shown}: {error}")
 
@@ -1250,7 +1276,7 @@ class ClaudeSettings:
                 for group in groups for hook in group.get("hooks", [])
                 # The folder in the command can be a link to the one of the file.
                 if any(os.path.realpath(self.top / named) == file for named
-                       in NAMED_FILE.findall(hook.get("command", "")))]
+                       in NAMED_FILE.findall(str(hook.get("command"))))]
 
     def runs_of(self, place):
         return [(event, group.get("matcher") or "", hook.get("timeout", 0))
@@ -1317,12 +1343,7 @@ class Managed:
         self.lock_file = target.folder / f"{kind.name}-lock.json"
         config = read_toml(target.folder / "config.toml", "config.toml")
         self.table = config.get(kind.name)
-        self.lock = {}
-        if self.lock_file.is_file():
-            try:
-                self.lock = json.loads(self.lock_file.read_text())
-            except ValueError as error:
-                sys.exit(f"cannot read {self.lock_file}: {error}")
+        self.lock = read_lock(self.lock_file)
 
     def read(self):
         table, kind, shown = self.table, self.kind, f"[{self.kind.name}]"

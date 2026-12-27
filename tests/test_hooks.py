@@ -135,6 +135,30 @@ class HooksTest(HooksBase):
         write(self.settings, "{")
         self.fails("cannot read", "hooks", "compare")
 
+    def test_settings_of_another_shape(self):
+        for text in ("[]", "3", '{"hooks": []}', '{"hooks": {"Stop": null}}',
+                     '{"hooks": {"Stop": ["x"]}}', '{"hooks": {"Stop": [{"hooks": ["x"]}]}}',
+                     '{"hooks": {"Stop": [{"matcher": 3, "hooks": []}]}}'):
+            with self.subTest(text):
+                write(self.settings, text)
+                self.fails("cannot read .claude/settings.json", "hooks", "compare")
+        # A hook without a command, such as one of the type `prompt`, is none of ours.
+        for hook in ({"type": "prompt", "prompt": "x"}, {"command": None}, {"command": 3}):
+            with self.subTest(hook):
+                write(self.settings, json.dumps({"hooks": {"Stop": [{"hooks": [hook]}]}}))
+                self.assertIn("would run guard.sh on Stop", self.ok("hooks", "compare"))
+
+    def test_a_lock_file_of_another_shape(self):
+        self.sync()
+        for name in ("lock.json", "hooks-lock.json"):
+            path = self.folder / name
+            good = path.read_text() if path.is_file() else None
+            for text in ("null", "[]", "3", '{"files": []}', '{"files": {}, "runs": 3}', "{"):
+                with self.subTest(name=name, text=text):
+                    path.write_text(text)
+                    self.fails(f"cannot read {path}", "check")
+            path.write_text(good or '{"commit": "x", "files": {}}')
+
     def test_check_finds_a_hook_that_does_not_run(self):
         self.sync()
         written = self.settings.read_text()
