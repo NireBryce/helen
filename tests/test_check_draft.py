@@ -136,9 +136,35 @@ class CheckDraftTest(unittest.TestCase):
     def test_inline_code_in_three_backticks_is_not_a_fence(self):
         result = self.with_line("```make test``` fails.\n\nthem/theirs#12")
         self.assertIn("line 7: them/theirs#12", result.stdout)
-        # Four backticks open a block that three do not close.
+        # Four backticks open a block that three do not close, and neither do three with a
+        # language.
+        result = self.with_line("```\n```sh\nthem/theirs#12\n```")
+        self.assertEqual(result.returncode, 0, result.stdout)
         result = self.with_line("````md\n```\nthem/theirs#12\n````")
         self.assertEqual(result.returncode, 0, result.stdout)
+
+    def test_a_fence_in_a_list_or_a_quote(self):
+        for block in ("- ```sh\n  {}\n  ```\n", "12. ```\n    {}\n    ```\n",
+                      "> ```\n> {}\n> ```\n", "- a\n  - ~~~\n    {}\n    ~~~\n"):
+            with self.subTest(block):
+                result = self.with_line(block.format("them/theirs#12"))
+                self.assertEqual(result.returncode, 0, result.stdout)
+                result = self.with_line(block.format("x") + "\nthem/theirs#12")
+                self.assertIn("them/theirs#12 refers", result.stdout)
+
+    def test_a_fence_that_nothing_closes_is_named(self):
+        # In a list, the block ends with the item, and what follows is text.
+        for text, number in (("- a\n  ```\n  x\nthem/theirs#12", 6), ("```\nx", 5),
+                             ("- ```\n  x\n\nthem/theirs#12", 5)):
+            with self.subTest(text):
+                result = self.with_line(text)
+                self.assertEqual(result.returncode, 1, result.stdout)
+                self.assertIn(f"line {number}: nothing closes this block of code",
+                              result.stdout)
+
+    def test_a_backslash_that_is_escaped_escapes_nothing(self):
+        result = self.with_line("a \\\\`b` them/theirs#12 `c`")
+        self.assertIn("them/theirs#12 refers", result.stdout)
 
     def test_allow_accepts_one_reference(self):
         line = "them/theirs#12 and @someone"

@@ -1297,6 +1297,18 @@ class ShellVars(unittest.TestCase):
                 "repo=/a || git -C $repo status"):
             self.assertEqual(self.mod.resolve(command), command, command)
 
+    def test_a_name_that_changes_later_is_not_resolved(self):
+        for change in ("tree+=/x", "tree[0]=/x", "tree[1+1]+=x", "select tree in a; do :; done",
+                       "read -r tree", "for tree in a; do :; done"):
+            command = f"tree=/abs/path; {change}; git -C $tree reset --hard"
+            with self.subTest(change):
+                self.assertEqual(self.mod.resolve(command), command)
+        # Another name that ends or starts in the same way is not it.
+        for other in ("subtree+=x", "trees[0]=x"):
+            with self.subTest(other):
+                self.assertIn("git -C /abs/path", self.mod.resolve(
+                    f"tree=/abs/path; {other}; git -C $tree status"))
+
     def test_single_quotes_and_escapes_are_not_substituted(self):
         self.assertEqual(
             self.mod.resolve("repo=/a; bash -c 'git -C $repo status'; echo \\$repo"),

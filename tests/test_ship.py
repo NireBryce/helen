@@ -870,7 +870,8 @@ class ShipTest(unittest.TestCase):
         self.assertIn("Resolved by #7, merged into `main` as", self.log)
 
     def test_inline_code_in_three_backticks_does_not_hide_a_keyword(self):
-        self.state["pull"]["body"] = "```make``` works.\n\nCloses #1\n\n```Closes #4```"
+        self.state["pull"]["body"] = ("```make``` works.\n\nCloses #1\n\n```Closes #4```\n"
+                                      "\n```\n```sh\nCloses #4\n```\n")
         self.state["issues"] = {number: {"state": "open"} for number in "14"}
         self.landed()
         self.assertEqual([line.split()[1] for line in self.log.splitlines()

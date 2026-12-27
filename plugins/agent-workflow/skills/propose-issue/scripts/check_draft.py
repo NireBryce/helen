@@ -10,6 +10,8 @@ It files nothing. Fails when:
     reference to an issue on that issue's own page. A reference to another
     repository of the same owner passes;
   - it names someone as `@name`, which notifies them;
+  - nothing closes a block of code. The rest of the text is then code, or, in a
+    list, GitHub ends the block where the list ends;
   - the title is empty;
   - a heading is not one the repository uses, or the first or last line is
     not the one it requires;
@@ -55,12 +57,15 @@ DEFAULTS = {"repo": "", "headings": ["Problem", "Proposal"], "first-line": "",
 TITLE_LENGTH = 70
 SLUG = r"[A-Za-z0-9][\w.-]*/[\w.-]+"
 # The rest of the line has no backtick. With one it is inline code, as in ```x```.
-FENCE = re.compile(r"^ {0,3}(`{3,}(?!.*`)|~{3,})")
+FENCE = re.compile(r"^ {0,3}(?:(?:[-*+]|\d{1,9}[.)]|>)[ \t]+|>)*(`{3,}(?!.*`)|~{3,})")
+# In a list, the closing line has the indentation of the item.
+FENCE_END = re.compile(r"^[ \t>]*(`{3,}|~{3,})[ \t]*$")
 # Inline code. It ends with its paragraph, so it does not run over a blank line
 # or into a list item, heading, quote, table row or fence. A backtick after a
-# backslash starts none. Another skill's script has a copy of this; helen's
-# tests/test_copies.py fails when they differ.
-INLINE_CODE = (r"(?<![`\\])(?P<ticks>`+)(?!`)"
+# backslash starts none, unless that backslash comes after another one. Another
+# skill's script has a copy of this; helen's tests/test_copies.py fails when they
+# differ.
+INLINE_CODE = (r"(?<!`)(?<!(?<!\\)\\)(?P<ticks>`+)(?!`)"
                r"(?:(?!\n[ \t]*(?:\n|#{1,6}[ \t]|[-*+][ \t]|\d+[.)][ \t]|[>|]"
                r"|```|~~~)).)+?(?<!`)(?P=ticks)(?!`)")
 CODE = re.compile(INLINE_CODE, re.S)
@@ -116,20 +121,19 @@ def read_settings(repo):
 
 
 def outside_fences(text):
-    """[(line number, line)] for each line outside a fenced block."""
-    lines, fence = [], None
+    """([(line number, line)] for each line outside a fenced block, the number of the line
+    that opens a block which nothing closes, or None)"""
+    lines, fence, opened = [], "", None
     for number, line in enumerate(text.split("\n"), 1):
-        match = FENCE.match(line)
         if fence:
-            if match and match[1][0] == fence[0] and len(match[1]) >= len(
-                    fence) and not line.strip().strip(fence[0]):
-                fence = None
-            continue
-        if match:
-            fence = match[1]
-            continue
-        lines.append((number, line))
-    return lines
+            end = FENCE_END.match(line)
+            if end and end[1].startswith(fence):
+                fence, opened = "", None
+        elif match := FENCE.match(line):
+            fence, opened = match[1], number
+        else:
+            lines.append((number, line))
+    return lines, opened
 
 
 def without_code(lines):
@@ -175,7 +179,9 @@ def problems(title, body, settings, allowed=()):
                   references(text, settings["repo"], allowed)]
     if not body.strip():
         return found + ["body: empty"]
-    lines = outside_fences(body)
+    lines, opened = outside_fences(body)
+    if opened:
+        found.append(f"line {opened}: nothing closes this block of code")
     for number, line in lines:
         match = HEADING.match(line)
         if match and match[1] not in settings["headings"]:

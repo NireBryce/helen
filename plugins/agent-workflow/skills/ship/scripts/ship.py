@@ -135,14 +135,16 @@ CLOSES = re.compile(r"(?<![\w/-])(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?"
                     r"\s+#(\d+)\b", re.I)
 # Inline code. It ends with its paragraph, so it does not run over a blank line
 # or into a list item, heading, quote, table row or fence. A backtick after a
-# backslash starts none. Another skill's script has a copy of this; helen's
-# tests/test_copies.py fails when they differ.
-INLINE_CODE = (r"(?<![`\\])(?P<ticks>`+)(?!`)"
+# backslash starts none, unless that backslash comes after another one. Another
+# skill's script has a copy of this; helen's tests/test_copies.py fails when they
+# differ.
+INLINE_CODE = (r"(?<!`)(?<!(?<!\\)\\)(?P<ticks>`+)(?!`)"
                r"(?:(?!\n[ \t]*(?:\n|#{1,6}[ \t]|[-*+][ \t]|\d+[.)][ \t]|[>|]"
                r"|```|~~~)).)+?(?<!`)(?P=ticks)(?!`)")
 # GitHub acts on no keyword in a comment or in code. A line such as ```x``` starts no
 # block of code.
-UNREAD = re.compile(r"<!--.*?-->|^ {0,3}(```+(?![^\n]*`)|~~~+).*?(?:^ {0,3}\1|\Z)|"
+UNREAD = re.compile(r"<!--.*?-->|^ {0,3}(```+(?![^\n]*`)|~~~+).*?"
+                    r"(?:^ {0,3}\1[`~]*[ \t]*$|\Z)|"
                     + INLINE_CODE, re.S | re.M)
 # Other skills' scripts have a copy of `visible` and of what it uses. helen's
 # tests/test_copies.py fails when they differ.
