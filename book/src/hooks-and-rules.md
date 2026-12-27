@@ -33,9 +33,15 @@ change your other settings.
 
 When you remove a hook from the list, `hooks sync` deletes its scripts and its entry.
 
-`check` fails when the entry is missing or the script is not executable. Claude Code
-gives no error for a missing entry, so without `check` you might not notice that a guard
-has stopped running.
+`check` fails when the entry is missing, when the script is not executable, or when
+`.claude/settings.json` turns all hooks off with `disableAllHooks`. Claude Code gives no
+error for any of these, so without `check` you might not notice that a guard has stopped
+running. `check` does not read your own settings, in `.claude/settings.local.json` or in
+your home folder, and they can turn hooks off too.
+
+After an update, read `git diff` before you go on. Claude Code runs the new version of a
+hook from the next command on. To read the change before it is written, run
+`hooks compare --update`.
 
 A hook runs only in Claude Code, and only for the tools that its entry names. If an
 agent uses another program or another tool to run a command, the hook does not run.
@@ -50,8 +56,12 @@ stashes or branches.
 
 | Command | What the hook does |
 | --- | --- |
-| `git reset --hard`, `git checkout .`, `git clean -f`, a forced `git checkout` or `git switch`, `git checkout` with paths, `git restore` unless it only unstages, `git rm -f` | runs `git status`. If no changes would be lost, it allows the command. If some would be lost, it denies the command and lists them. If it cannot tell which repository the command is for, it asks you |
-| a forced push, also with a `+` before the refspec, `push --mirror`, `push --prune`, deleting a remote branch, `branch -D`, `stash drop` and `clear`, `restore .` and `restore --worktree` when no change would be lost, `read-tree -u`, `worktree remove --force`, `filter-branch` and `filter-repo`, moving a branch that exists | asks you |
+| `git reset --hard`, `git checkout .`, `git clean -f`, a forced `git checkout`, `git switch` or `git checkout-index`, `git checkout` with paths, `git restore` unless it only unstages, `git rm -f` | runs `git status`. If no changes would be lost, it allows the command. If some would be lost, it denies the command and lists them. If it cannot tell which repository the command is for, it asks you. It also asks you before a `git reset --hard` after which some commits would be in no branch, tag or remote branch |
+| a forced push, also with a `+` before the refspec, `push --mirror`, `push --prune`, deleting a remote branch, `branch -D`, `stash drop` and `clear`, `restore .` and `restore --worktree` when no change would be lost, `read-tree -u`, `worktree remove --force`, `filter-branch` and `filter-repo`, `reflog expire` and `delete`, `gc --prune=<when>`, `update-ref -d`, moving a branch that exists | asks you |
+
+One command can have several parts, such as `git stash pop && git reset --hard`. The hook
+counts what the earlier parts do: the files of a stash that comes back, a switch to another
+branch, and a `git reset` that moves the branch.
 
 Keep a rule in your `AGENTS.md` that agents ask before such commands. The hook reads
 only the text of a command and can miss one. The comment at the top of [the

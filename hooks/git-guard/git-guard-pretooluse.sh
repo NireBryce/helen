@@ -10,19 +10,25 @@
 # the name of a branch; that is for skill `ship`.
 #
 # 1. DECIDED BY THE STATE OF THE TREE -- `reset --hard`, `checkout .`, `clean -f`, a
-#    forced `checkout` or `switch`, `checkout [<tree-ish>] [--] <paths>`, a `restore`
-#    that writes files, and `rm -f` without --cached. The hook runs `git status --porcelain` in the repository that
-#    the command is for:
-#    - a clean tree: allowed, with no message, because nothing can be lost;
+#    forced `checkout`, `switch` or `checkout-index`, `checkout [<tree-ish>] [--] <paths>`,
+#    a `restore` that writes files, `rm -f` without --cached, and `mv -f`. The hook runs
+#    `git status --porcelain` in the repository that the command is for:
+#    - a clean tree: allowed, with no message, because no uncommitted work can be lost.
+#      Only a reset that would leave commits in no branch, tag or remote branch asks;
 #    - a dirty tree: denied, with the paths. An ask has no effect under
 #      `--permission-mode auto`, and a deny reaches the agent in every mode;
 #    - a repository that the hook cannot be sure of, or a status that fails: an ask.
 #    The forms with paths look only at those paths when they are plain words, so an
 #    unrelated change does not block them. `--pathspec-from-file` counts as the whole
 #    tree. Taking paths from a tree-ish counts the untracked and ignored files that it
-#    would overwrite too. `clean` counts what it deletes, the others tracked changes.
+#    would overwrite too. `clean` counts what it deletes, `mv` what is at the new path, and
+#    the others tracked changes.
 #    `--ours` and `--theirs`, for `checkout` and `restore`, do not count a path that a
 #    rebase, merge, cherry-pick or revert left in conflict.
+#    The status is from before the command (§22 in helen's lessons). So the files of a
+#    stash that the same command restores first, with `stash pop` or `stash branch`,
+#    count as changes too, and a `reset` after a `switch` is about the commits of the
+#    other branch.
 #    The repository is the payload's `cwd`, moved by each `cd <dir>` before the git
 #    command, then by `git -C <dir>`. The status runs without GIT_DIR, GIT_WORK_TREE
 #    and GIT_INDEX_FILE, with core.fsmonitor off so that it runs no program that the
@@ -31,10 +37,11 @@
 #
 # 2. AN ASK -- a forced push, with an option or a `+` before the refspec, deleting a
 #    remote branch, push --mirror, branch -D, filter-branch and filter-repo, stash drop
-#    and clear, `restore .` and `restore --worktree` also in a clean tree, read-tree -u, worktree remove --force, and `checkout -B`, `switch -C`,
-#    `branch -f` or a forced `branch -M|-C` onto a branch that exists. Each has a
-#    routine use and no status that settles it. The systemMessage reaches the person
-#    in every permission mode.
+#    and clear, `restore .` and `restore --worktree` also in a clean tree, read-tree -u,
+#    worktree remove --force, `reflog expire` and `delete`, `gc --prune=<when>`,
+#    `update-ref -d`, and `checkout -B`, `switch -C`, `branch -f`, `update-ref` or
+#    a forced `branch -M|-C` onto a branch that exists. Each has a routine use and no status that
+#    settles it. The systemMessage reaches the person in every permission mode.
 #
 #    A harness can take an ask for a yes. There, each of these is a deny, except two
 #    steps that skills run as cleanup: deleting a remote branch that is not one of the
@@ -89,12 +96,27 @@ if [[ $command == *'$'* && $command =~ (^|[[:space:]\;\&])[a-z_][a-z0-9_]*= ]]; 
     fi
 fi
 
+# The shell takes the quotes off a word, so `"--force"` is `--force`. Take them off each
+# word that means the same without them, so that the patterns below see the word. A word
+# with a space, `~`, `$` or a glob keeps its quotes, because there they matter.
+quoted_word='[A-Za-z0-9_./:@=+,^%-]+'
+command=$(sed -E "s/\"($quoted_word)\"/\\1/g; s/'($quoted_word)'/\\1/g" <<<"$command")
+
 # A short-option cluster or long flag carrying -f/--force (e.g. -f, -uf,
 # -fd, --force). --force-with-lease and --force-if-includes do not match: they
 # refuse to overwrite work they haven't seen.
 force_flag_re='(^|[[:space:]])-[a-zA-Z]*f[a-zA-Z]*([[:space:]]|$)|(^|[[:space:]])--force([[:space:]]|$)'
 
 # --- Tier 1: state-checked ----------------------------------------------
+
+# trim <variable>: take the space off both ends of its value. It starts no program,
+# because a long command has thousands of segments.
+trim() {
+    local value=${!1}
+    value=${value#"${value%%[![:space:]]*}"}
+    value=${value%"${value##*[![:space:]]}"}
+    printf -v "$1" '%s' "$value"
+}
 
 # resolve_dir <path-word> <base>: print an absolute dir, or nothing when it
 # can't be known without running the shell (variables, substitutions, `-`).
@@ -250,10 +272,67 @@ parse_rm() {
     [ "$force" = 1 ]
 }
 
+# parse_clean <args>: set clean_paths to the paths that `git clean <args>` is limited to
+# (empty: the whole tree). With -e it is the whole tree too, because what the pattern
+# keeps is not known here.
+clean_paths=()
+parse_clean() {
+    local word after_dashes=0
+    local -a words
+    read -ra words <<<"$1"
+    clean_paths=()
+    for word in "${words[@]}"; do
+        if [ "$after_dashes" = 1 ]; then clean_paths+=("$word"); continue; fi
+        case "$word" in
+            --) after_dashes=1 ;;
+            --exclude|--exclude=*) clean_paths=(); return 0 ;;
+            --*) ;;
+            -*e*) clean_paths=(); return 0 ;;
+            -*) ;;
+            *) clean_paths+=("$word") ;;
+        esac
+    done
+}
+
+# parse_mv <args> [<dir>]: succeed when `git mv <args>` replaces a file that is in its way
+# (-f, without a dry run), setting mv_paths to where the files go. <dir> is where the
+# command runs, to tell whether the last word is a folder.
+mv_paths=()
+parse_mv() {
+    local word target force=0 after_dashes=0
+    local -a words sources=()
+    read -ra words <<<"$1"
+    mv_paths=()
+    for word in "${words[@]}"; do
+        if [ "$after_dashes" = 1 ]; then sources+=("$word"); continue; fi
+        case "$word" in
+            --) after_dashes=1 ;;
+            --dry-run) return 1 ;;
+            --force) force=1 ;;
+            --*) ;;
+            -*n*) return 1 ;;
+            -*f*) force=1 ;;
+            -*) ;;
+            *) sources+=("$word") ;;
+        esac
+    done
+    [ "$force" = 1 ] && [ "${#sources[@]}" -ge 2 ] || return 1
+    target=${sources[${#sources[@]}-1]}
+    target=${target%/}
+    if [ -d "${2:-.}/$target" ] || [ "${#sources[@]}" -gt 2 ]; then
+        for word in "${sources[@]:0:${#sources[@]}-1}"; do
+            word=${word%/}
+            mv_paths+=("$target/${word##*/}")
+        done
+    else
+        mv_paths=("$target")
+    fi
+}
+
 # branch_reset <text>: print the branch a command would force onto a new
 # commit, if any: `checkout -B <b>`, `switch -C <b>` (--force-create),
-# `branch -f <b> [<start>]` (--force), and the target of a forced rename or
-# copy, `branch -M|-C [<old>] <new>` (or -m/-c with -f).
+# `branch -f <b> [<start>]` (--force), `update-ref refs/heads/<b> <commit>`, and the
+# target of a forced rename or copy, `branch -M|-C [<old>] <new>` (or -m/-c with -f).
 branch_reset() {
     local args word previous subcommand force move skip
     local -a words positional
@@ -270,6 +349,13 @@ branch_reset() {
             done
         done < <(sub_args "$1" "$subcommand")
     done
+    while IFS= read -r args; do
+        [[ " $args " =~ [[:space:]](-d|--delete|--stdin)[[:space:]] ]] && continue
+        if [[ " $args " =~ [[:space:]]refs/heads/([^[:space:]]+)[[:space:]] ]]; then
+            printf '%s\n' "${BASH_REMATCH[1]}"
+            return 0
+        fi
+    done < <(sub_args "$1" update-ref)
     while IFS= read -r args; do
         read -ra words <<<"$args"
         force=0; move=0; skip=0; positional=()
@@ -303,12 +389,15 @@ branch_reset() {
 # classify <segment> [loose]: which tier-1 operation this git segment is, if
 # any, keyed on git's subcommand position (sub_args).
 #   tracked   -- loses tracked changes (reset --hard, checkout ., forced
-#                checkout/switch)
-#   untracked -- loses untracked files (clean -f); untracked+ignored with -x
+#                checkout/switch/checkout-index)
+#   dot       -- the same in the folder that it runs in (`checkout .` and nothing more)
+#   untracked -- loses untracked files (clean -f); `ignored` with -x, which loses the
+#                ignored ones too, and `onlyignored` with -X
 #   paths     -- overwrites named paths (checkout [<tree-ish>] [--] <paths>,
 #                or a lone checkout word that may not be a commit)
 #   restore   -- overwrites named paths (restore, unless it only unstages)
 #   rmpaths   -- deletes named paths even when modified (rm -f)
+#   mvpaths   -- replaces what is at the new paths (mv -f)
 # With `loose`, a tier-1 verb and its flag anywhere in the text also count (as
 # `loose`). That test reads the whole command and decides whether the walk below runs,
 # so that git through a variable or an alias is not allowed without a message. The
@@ -319,15 +408,19 @@ classify() {
         if [[ " $args " =~ [[:space:]]--ha(r|rd)?[[:space:]] ]]; then echo tracked; return; fi
     done < <(sub_args "$segment" reset)
     while IFS= read -r args; do
+        if [[ $args =~ ^(--[[:space:]]+)?\.[[:space:]]*$ ]]; then echo dot; return; fi
         if [[ $args =~ ^(--[[:space:]]+)?\.([[:space:]]|$) ]]; then echo tracked; return; fi
     done < <(sub_args "$segment" checkout)
     while IFS= read -r args; do
         if grep -qE -- "$force_flag_re|--discard-changes\b" <<<"$args"; then echo tracked; return; fi
-    done < <(sub_args "$segment" checkout; sub_args "$segment" switch)
+    done < <(sub_args "$segment" checkout; sub_args "$segment" switch
+             sub_args "$segment" checkout-index)
     while IFS= read -r args; do
         if grep -qE -- "$force_flag_re" <<<"$args"; then
-            if grep -qE -- '(^|[[:space:]])-[a-zA-Z]*[xX][a-zA-Z]*([[:space:]]|$)' <<<"$args"; then
+            if grep -qE -- '(^|[[:space:]])-[a-zA-Z]*x[a-zA-Z]*([[:space:]]|$)' <<<"$args"; then
                 echo ignored
+            elif grep -qE -- '(^|[[:space:]])-[a-zA-Z]*X[a-zA-Z]*([[:space:]]|$)' <<<"$args"; then
+                echo onlyignored
             else
                 echo untracked
             fi
@@ -343,6 +436,9 @@ classify() {
     while IFS= read -r args; do
         if parse_rm "$args"; then echo rmpaths; return; fi
     done < <(sub_args "$segment" rm)
+    while IFS= read -r args; do
+        if parse_mv "$args"; then echo mvpaths; return; fi
+    done < <(sub_args "$segment" mv)
     [ "${2:-}" = loose ] || return 0
     # An `rm` where a program name goes -- the start of a line or a list
     # element, or the program a launcher runs (find -exec, xargs, sudo) --
@@ -394,7 +490,7 @@ tier1=$(classify "$command" loose)
 resets=$(branch_reset "$command")
 if [ -n "$tier1" ] || [ -n "$resets" ]; then
     while IFS= read -r segment; do
-        segment=$(sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//' <<<"$segment")
+        trim segment
         [ -n "$segment" ] || continue
         if ! [[ $segment =~ $plain_cd || $segment =~ $plain_git || $segment =~ $plain_set ]]; then
             unmodeled="'$segment' is outside the plain 'cd <path>' / 'git [-C <path>] <subcommand> <args>' shapes the guard can follow"
@@ -427,8 +523,114 @@ all_plain() {
     for word in "$@"; do [[ $word =~ $plain_word_re ]] || return 1; done
 }
 
+# What the segments before this one did in the same working tree, which the status and
+# HEAD do not show yet:
+#   seen_top     -- the working tree that the rest is about
+#   seen_stashes -- the stashes that came back into it
+#   seen_branch  -- the branch that is checked out by then, "" for none
+#   seen_tip     -- the commit that it is at by then, "" when it is not known
+#   seen_target  -- where a reset without --hard has moved the branch
+seen_top=""; seen_stashes=(); seen_branch=""; seen_tip=""; seen_target=""
+lost_why=""       # which commits a reset would leave in no branch
+
+# start_following <dir>: forget the working tree that was followed, when this is another.
+start_following() {
+    local top
+    top=$("${quiet_git[@]}" -C "$1" rev-parse --show-toplevel 2>/dev/null) || top=""
+    [ "$top" != "$seen_top" ] || return 0
+    seen_top=$top; seen_stashes=(); seen_tip=HEAD; seen_target=""
+    seen_branch=$("${quiet_git[@]}" -C "$1" symbolic-ref -q --short HEAD 2>/dev/null) || seen_branch=""
+}
+
+# first_word <args>: the one word that is not an option. Nothing when there are more, or
+# when a `--` comes before it, because then they are paths.
+first_word() {
+    local word found=""
+    local -a words
+    read -ra words <<<"$1"
+    for word in "${words[@]}"; do
+        case "$word" in
+            --) [ -n "$found" ] || return 0 ;;
+            -?*) ;;
+            *) [ -z "$found" ] || return 0; found=$word ;;
+        esac
+    done
+    printf '%s\n' "$found"
+}
+
+# follow <segment> <dir>: note what a segment changes for the ones after it.
+follow() {
+    local args word
+    local -a words
+    while IFS= read -r args; do
+        read -ra words <<<"$args"
+        case "${words[0]:-}" in
+            pop) word=$(first_word "${words[*]:1}") ;;
+            branch) word=${words[2]:-} ;;
+            *) continue ;;
+        esac
+        [[ $word =~ ^[0-9]*$ ]] && word="stash@{${word:-0}}"
+        seen_stashes+=("$word")
+    done < <(sub_args "$1" stash)
+    while IFS= read -r args; do
+        if [[ " $args " =~ [[:space:]](-[a-zA-Z]*[bBcC]|--orphan|--create|--force-create)[[:space:]=] ]]; then
+            seen_branch=""        # a new one, and the old one keeps its commits
+            continue
+        fi
+        word=$(first_word "$args")
+        [ -n "$word" ] || continue
+        if "${quiet_git[@]}" -C "$2" show-ref --verify -q "refs/heads/$word" 2>/dev/null; then
+            seen_branch=$word; seen_tip=refs/heads/$word; seen_target=""
+        elif "${quiet_git[@]}" -C "$2" rev-parse -q --verify "$word^{commit}" >/dev/null 2>&1 \
+            || [ "$word" = - ]; then
+            seen_branch=""; seen_tip=""; seen_target=""
+        fi
+    done < <(sub_args "$1" checkout; sub_args "$1" switch)
+    while IFS= read -r args; do
+        [[ " $args " =~ [[:space:]]--ha(r|rd)?[[:space:]] ]] || seen_target=$(first_word "$args")
+    done < <(sub_args "$1" reset)
+}
+
+# lost_commits <dir> <target>: how many commits of the branch are in no other branch, tag
+# or remote branch once the branch is at the target. Then only the reflog has them. A
+# target that does not exist makes the reset fail, so it loses none.
+lost_commits() {
+    local target
+    local -a others
+    [ -n "$seen_tip" ] || { echo 0; return; }
+    target=$("${quiet_git[@]}" -C "$1" rev-parse -q --verify "$2^{commit}" 2>/dev/null) \
+        || { echo 0; return; }
+    others=("$target")
+    [ -z "$seen_branch" ] || others+=("--exclude=$seen_branch")
+    "${quiet_git[@]}" -C "$1" rev-list --count "$seen_tip" --not "${others[@]}" \
+        --branches --tags --remotes 2>/dev/null || echo 0
+}
+
+# restored_files <dir> <operation> [-- <pathspec>...]: the files of the stashes that came
+# back which the operation would discard.
+restored_files() {
+    local stash directory=$1 operation=$2
+    shift 2
+    for stash in "${seen_stashes[@]}"; do
+        case "$operation" in
+            untracked|ignored|onlyignored)
+                "${quiet_git[@]}" -C "$directory" ls-tree -r --name-only "$stash^3" 2>/dev/null || true ;;
+            *) "${quiet_git[@]}" -C "$directory" diff --name-only "$stash^1" "$stash" "$@" 2>/dev/null || true ;;
+        esac
+    done
+}
+
+# A segment that has none of these subcommands of git changes nothing that is followed or
+# checked here. This test starts no program, and the ones below start several.
+git_options='([[:space:]]+-[Cc][[:space:]]+[^[:space:]]+|[[:space:]]+-[^[:space:]]+)*'
+followed_re="(^|[^[:alnum:]_-])git${git_options}[[:space:]]+(reset|checkout|checkout-index|switch|clean|restore|rm|mv|stash|branch|update-ref)([[:space:]]|\$)"
+# Claude Code stops the hook after the seconds in its settings, and then runs the command
+# without a check. So ask before that (§23 in helen's lessons).
+time_limit=20
+SECONDS=0
+
 while IFS= read -r segment; do
-    segment=$(sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//' <<<"$segment")
+    trim segment
     [ -n "$segment" ] || continue
     if [[ $segment =~ ^cd([[:space:]]+([^[:space:]]+))?[[:space:]]*$ ]]; then
         if [ -n "${BASH_REMATCH[2]:-}" ]; then
@@ -444,7 +646,11 @@ while IFS= read -r segment; do
         dir=""
         continue
     fi
-    [[ $segment =~ $git_word_re ]] || continue
+    [[ $segment =~ $followed_re ]] || continue
+    if [ "$SECONDS" -ge "$time_limit" ]; then
+        unverified="found the command too long to check in time"
+        break
+    fi
 
     repo_dir=$dir
     if [[ $segment =~ (^|[[:space:]])git[[:space:]]+-C[[:space:]]+([^[:space:]]+) ]]; then
@@ -469,6 +675,26 @@ while IFS= read -r segment; do
     fi
 
     operation=$(classify "$segment")
+    if [ -n "$repo_dir" ] && [ -n "$tier1" ]; then
+        start_following "$repo_dir"
+        if [[ $operation = tracked || $operation = dot ]] && [ -z "$lost_why" ]; then
+            target=$seen_target
+            hard=$(sub_args "$segment" reset | head -n 1)
+            word=$(first_word "$hard")
+            case "$word" in
+                ''|HEAD|@) ;;
+                # From where the branch is by then, and not from where it is now.
+                HEAD[~^]*) target=${seen_target:-$seen_tip}${word#HEAD} ;;
+                *) target=$word ;;
+            esac
+            if [ -n "$target" ]; then
+                lost=$(lost_commits "$repo_dir" "$target")
+                [ "$lost" = 0 ] \
+                    || lost_why="$lost commit(s) of ${seen_branch:-the detached HEAD} are in no other branch, tag or remote branch"
+            fi
+        fi
+        follow "$segment" "$repo_dir"
+    fi
     [ -n "$operation" ] || continue
 
     # Global options before the subcommand: only a lone `-C <path>` is modelled.
@@ -488,9 +714,22 @@ while IFS= read -r segment; do
     treeish=""
     pathspec=()
     case "$operation" in
-        tracked)   status_flags=(-uno) ;;
-        untracked) status_flags=(-unormal) ;;
-        ignored)   status_flags=(-unormal --ignored) ;;
+        tracked) status_flags=(-uno) ;;
+        dot) status_flags=(-uno); pathspec=(-- .) ;;
+        untracked|ignored|onlyignored)
+            status_flags=(-unormal)
+            [ "$operation" = untracked ] || status_flags+=(--ignored)
+            parse_clean "$(sub_args "$segment" clean | head -n 1)"
+            if [ "${#clean_paths[@]}" -gt 0 ] && all_plain "${clean_paths[@]}"; then
+                pathspec=(-- "${clean_paths[@]}")
+            fi
+            ;;
+        mvpaths)
+            # A file that git does not track, or ignores, can be in the way too.
+            status_flags=(-uall --ignored)
+            parse_mv "$(sub_args "$segment" mv | head -n 1)" "$repo_dir" || true
+            if all_plain "${mv_paths[@]}"; then pathspec=(-- "${mv_paths[@]}"); fi
+            ;;
         paths|restore)
             status_flags=(-uno)
             if [ "$operation" = restore ]; then
@@ -542,9 +781,10 @@ while IFS= read -r segment; do
         done
     fi
     # clean leaves tracked changes alone: count only what it deletes.
-    if [ "$operation" = untracked ] || [ "$operation" = ignored ]; then
-        status=$(grep -E '^(\?\?|!!) ' <<<"$status" || true)
-    fi
+    case "$operation" in
+        untracked|ignored) status=$(grep -E '^(\?\?|!!) ' <<<"$status" || true) ;;
+        onlyignored) status=$(grep '^!! ' <<<"$status" || true) ;;
+    esac
     # Checking paths out of a tree-ish also overwrites untracked and ignored
     # files that exist in that tree-ish.
     if [ -n "$treeish" ]; then
@@ -558,6 +798,10 @@ while IFS= read -r segment; do
             overwritten=$(grep -Fx -f <(sed 's/^/?? /' <<<"$overwritten"; sed 's/^/!! /' <<<"$overwritten") <<<"$untracked" || true)
             status+="${status:+$'\n'}$overwritten"
         fi
+    fi
+    restored=$(restored_files "$repo_dir" "$operation" "${pathspec[@]}")
+    if [ -n "$restored" ]; then
+        status+="${status:+$'\n'}$(sed 's/^/from the stash that comes back first: /' <<<"$restored")"
     fi
     if [ -n "$status" ]; then
         count=$((count + $(grep -c . <<<"$status")))
@@ -602,7 +846,12 @@ fi
 # onto an existing branch: moves its pointer, leaving commits only on the old
 # tip reachable from the reflog alone.
 if [ -z "$reason" ] && [ -n "$branch_why" ]; then
-    reason="This resets a branch pointer ('checkout -B' / 'switch -C' / 'branch -f' / 'branch -M|-C') and $branch_why. Commits only on its current tip stop being reachable from any branch. Confirm they are safe to drop, or create a new branch instead."
+    reason="This resets a branch pointer ('checkout -B' / 'switch -C' / 'branch -f' / 'branch -M|-C' / 'update-ref') and $branch_why. Commits only on its current tip stop being reachable from any branch. Confirm they are safe to drop, or create a new branch instead."
+fi
+
+# git reset to a commit that does not have those of the branch.
+if [ -z "$reason" ] && [ -n "$lost_why" ]; then
+    reason="This moves a branch back, and $lost_why. Only the reflog has them afterwards. Confirm that they can go, or make a branch or a tag there first."
 fi
 
 # git read-tree -u (with -m or --reset): writes the read tree into the
@@ -633,6 +882,16 @@ fi
 # git push --prune: deletes each remote branch that this clone does not have.
 if [ -z "$reason" ] && push_args_match '(^|[[:space:]])--prune([[:space:]]|$)'; then
     reason="'git push --prune' deletes every remote branch that has no local branch of the same name, also those of other people. Confirm that is really intended."
+fi
+
+# git reflog expire or delete, gc --prune=<when> and update-ref -d: they delete what a lost
+# commit could be found with, or a ref without a check.
+if [ -z "$reason" ]; then
+    if grep -qE '^(expire|delete)([[:space:]]|$)' < <(sub_args "$command" reflog) \
+        || grep -qE '(^|[[:space:]])--prune=' < <(sub_args "$command" gc) \
+        || grep -qE '(^|[[:space:]])(-d|--delete)([[:space:]]|$)' < <(sub_args "$command" update-ref); then
+        reason="This deletes a ref, or the entries of the reflog or the objects that a lost commit could be brought back from. Confirm that nothing in them is needed."
+    fi
 fi
 
 # git push --delete / -d <ref>, or the :branch colon-refspec deletion form

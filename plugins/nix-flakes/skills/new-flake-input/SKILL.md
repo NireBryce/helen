@@ -136,10 +136,10 @@ possible cause.
 
 ## If something fails
 
-- **`lock_changes.py` says another input moved.** Restore the lock file with
-  `git -C <repo> checkout HEAD -- <flake>/flake.lock` if it held no other
-  uncommitted change, then lock again with the input's name. `nix flake update`
-  with no name moves every input.
+- **`lock_changes.py` says another input moved.** Put the lock file away with
+  `git -C <repo> stash push -- <flake>/flake.lock`, which restores the committed
+  one, then lock again with the input's name. `nix flake update` with no name
+  moves every input.
 - **It reports a second copy of an input that has a `follows` line.** The name
   in the line is probably misspelled. Nix prints `input '<name>' has an
   override for a non-existent input` as a warning and goes on.

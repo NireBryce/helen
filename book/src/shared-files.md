@@ -226,9 +226,9 @@ $ git diff .github | grep '^[-+][^-+]'
 +<!-- CI runs `make test`. Say here what it cannot see. -->
 ```
 
-This `sync` needed no key, because helen wrote the file that it changed. `compare` does
-not show changes to files that helen wrote. After `sync --update`, read `git diff` to
-see them.
+This `sync` needed no key, because helen wrote the file that it changed. `compare` prints
+such a change too. To see what a newer version of helen would change, run `compare --update`
+before `sync --update`.
 
 ## Remove the hook
 

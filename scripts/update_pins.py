@@ -5,6 +5,7 @@ security advisories on GitHub.
   update_pins.py routine  [--days N] [--write] [--pins FILE]
   update_pins.py review   [--days N] [--write] [--pins FILE]
   update_pins.py security [--write] [--also OWNER/REPO]... [--pins FILE]
+  update_pins.py own      [--write] [--workflows DIR] [--pins FILE]
 
 `routine` takes the newest release with the same major version that GitHub published at
 least N days ago (10 by default), so that there is time for somebody to find a problem.
@@ -18,13 +19,19 @@ that no advisory affects. With --also it reads the workflows of a repository too
 names what is affected there. It does not change them. It looks up one advisory that is
 known first, because a lookup that is broken finds nothing too.
 
+`own` compares helen's own workflows, in .github/workflows, with the pins, and asks GitHub
+nothing. The other three change only the file with the pins, because a token needs one
+more permission to push a change to a workflow. So a person runs `own --write`, which sets
+the versions in the workflows.
+
 Each one prints what it would change, and changes the file with --write. The age of a
 version is the time that GitHub recorded, and not the date in a commit. A version is
 taken only when its commit is on the main branch of the action. A draft, a prerelease,
 and a release that an advisory affects are not taken.
 
 The exit status is 1 when something needs a person: a tag that is not at the pinned
-commit any more, an action that cannot be read, or an advisory that no release fixes.
+commit any more, an action that cannot be read, an advisory that no release fixes, or a
+workflow of helen that is not at the pinned version.
 What can be changed is changed all the same. It reads GitHub through `gh api`.
 """
 import argparse
@@ -37,7 +44,9 @@ import tomllib
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-PINS = Path(__file__).resolve().parent.parent / "actions/pins.toml"
+HELEN = Path(__file__).resolve().parent.parent
+PINS = HELEN / "actions/pins.toml"
+WORKFLOWS = HELEN / ".github/workflows"
 # An advisory that is known. When it cannot be found, an empty answer says nothing.
 KNOWN = ("tj-actions/changed-files", "v45.0.7")
 RELEASE = re.compile(r"v?(\d+)\.(\d+)\.(\d+)")
@@ -45,6 +54,11 @@ DAY = re.compile(r"\d{4}-\d\d-\d\d")
 BOUND = re.compile(r"(>=|<=|>|<|=)\s*v?(\d+(?:\.\d+)*)")
 USES = re.compile(r"^[ \t]*(?:-[ \t]+)?uses:[ \t]*[\"']?([\w.-]+/[\w.-]+)[^\s@]*@"
                   r"([^\s\"'#]+)[\"']?[ \t]*(?:#[ \t]*(\S+))?", re.M)
+
+
+# One `uses:` line with a commit, in parts, so that the version can be replaced.
+OWN_USE = re.compile(r"^([ \t]*(?:-[ \t]+)?uses:[ \t]*[\"']?)([\w.-]+/[\w.-]+)([^\s@]*@)"
+                     r"[0-9a-f]{40,64}([\"']?)[ \t]*(?:#.*)?$", re.M)
 
 
 class Problem(Exception):
@@ -233,19 +247,51 @@ def elsewhere(repository):
     return problems
 
 
+def set_own(folder, pins, write):
+    """([what a person has to do], how many workflows have another version than the pins).
+    With `write` it sets the versions, and nothing is left to do."""
+    def at_pin(use):
+        start, name, below, quote = use.groups()
+        if name not in pins:
+            return use[0]
+        commit, version = pins[name]["commit"], pins[name]["version"]
+        return f"{start}{name}{below}{commit}{quote} # {version}"
+
+    problems, count = [], 0
+    for path in sorted(folder.glob("*.y*ml")):
+        old = path.read_text()
+        new = OWN_USE.sub(at_pin, old)
+        for name in dict.fromkeys(use[2] for use in OWN_USE.finditer(old)
+                                  if at_pin(use) != use[0]):
+            print(f"{path.name}: {name} is not at {pins[name]['version']}")
+        count += new != old
+        if new != old and write:
+            path.write_text(new)
+        elif new != old:
+            problems.append(f"{path.name} does not have the pinned versions. Run "
+                            "scripts/update_pins.py own --write, and commit it")
+    return problems, count
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("lane", choices=("routine", "review", "security"))
+    parser.add_argument("lane", choices=("routine", "review", "security", "own"))
     parser.add_argument("--days", type=int, default=10,
                         help="how old a version has to be (not for security)")
     parser.add_argument("--write", action="store_true", help="change the file")
     parser.add_argument("--also", action="append", default=[], metavar="OWNER/REPO",
                         help="with security, read the workflows of this one too")
     parser.add_argument("--pins", type=Path, default=PINS, help="the file")
+    parser.add_argument("--workflows", type=Path, default=WORKFLOWS, metavar="DIR",
+                        help="with own, the workflows")
     args = parser.parse_args()
     cutoff = datetime.now(timezone.utc) - timedelta(days=args.days)
     text, problems, changes = args.pins.read_text(), [], 0
-    for name, pin in tomllib.loads(text).items():
+    pins = tomllib.loads(text)
+    if args.lane == "own":
+        problems, changes = set_own(args.workflows, pins, args.write)
+        pins = {}
+    for name, pin in pins.items():
         try:
             change, why = look(args.lane, name, pin, cutoff)
         except Problem as problem:

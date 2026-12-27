@@ -118,6 +118,9 @@ After that, `cmd_compare` prints the versions that would change in the repositor
 workflows, the entries that would be added to the settings of Claude Code, and `Plan.notes`,
 such as a rule of the repository that has the name of a shared one.
 
+`Plan.rewritten` and `Plan.removed` list the files that helen wrote before and that `sync`
+would change or remove. `cmd_compare` prints them too, and they need no key.
+
 `Plan.key` returns the key for `--seen`, a hash of the old and the new content. It
 returns an empty string if no confirmation is needed.
 
@@ -125,7 +128,8 @@ returns an empty string if no confirmation is needed.
 
 A `ClaudeSettings` object represents `.claude/settings.json`. `has` checks whether a
 hook has an entry, `add` adds one, and `drop` removes it. `write` keeps the indentation
-of the file, and does not write the file if nothing changed.
+of the file, and does not write the file if nothing changed. `all_off` says whether
+`disableAllHooks` turns every hook off, for `check` and `sync`.
 
 ## Checking
 

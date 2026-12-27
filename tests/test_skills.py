@@ -1,6 +1,8 @@
 """Every skill is shaped as AGENTS.md says, and every shared one is linked."""
 import json
 import re
+import subprocess
+import sys
 import unittest
 from pathlib import Path
 
@@ -36,7 +38,61 @@ def problems(folder_name, text, shared=True):
     return found
 
 
+def commands(text):
+    """[(script, the rest of the command)] of each script that a skill runs."""
+    text = text.replace("\\\n", " ")
+    return re.findall(r"<skill>/scripts/(\w+\.py)([^\n`]*)", text)
+
+
+def unknown_options(folder, text):
+    """The scripts and options in a skill's commands that do not exist, one string each."""
+    found = []
+    for name, rest in commands(text):
+        script = folder / "scripts" / name
+        if not script.is_file():
+            found.append(f"no script {name}")
+            continue
+        shown = options_of(script, *(word for word in rest.split() if word.isalpha()))
+        found += [f"{name} has no {option}"
+                  for option in re.findall(r"(?<!\S)--[a-z][\w-]*", rest)
+                  if option not in shown]
+    return found
+
+
+def options_of(script, *words):
+    """What `--help` prints, for the script and for the subcommand in the words."""
+    def text_of(*arguments):
+        return subprocess.run([sys.executable, "-B", str(script), *arguments, "--help"],
+                              capture_output=True, text=True).stdout
+    shown = text_of()
+    for listed in re.findall(r"\{([\w,-]+)\}", shown)[:1]:
+        shown += "".join(text_of(word) for word in words if word in listed.split(","))
+    return shown
+
+
+def unknown_skills(text, known):
+    return sorted(set(re.findall(r"skills?\s+`([a-z][a-z0-9-]+)`", text)) - known)
+
+
 class SkillTest(unittest.TestCase):
+    def test_each_command_has_a_script_and_options_that_exist(self):
+        self.assertTrue(any(commands(path.read_text()) for path in SKILL_FILES))
+        for path in SKILL_FILES + OWN_SKILL_FILES:
+            with self.subTest(path=path):
+                self.assertEqual(unknown_options(path.parent, path.read_text()), [])
+        ship = next(path.parent for path in SKILL_FILES if path.parent.name == "ship")
+        self.assertEqual(unknown_options(
+            ship, "`<skill>/scripts/ship.py ready 1 --head x --timeout 3`\n"
+                  "`<skill>/scripts/gone.py`"),
+            ["ship.py has no --head", "no script gone.py"])
+
+    def test_each_skill_that_is_named_exists(self):
+        known = {path.parent.name for path in SKILL_FILES + OWN_SKILL_FILES}
+        for path in SKILL_FILES + OWN_SKILL_FILES:
+            with self.subTest(path=path):
+                self.assertEqual(unknown_skills(path.read_text(), known), [])
+        self.assertEqual(unknown_skills("use skill `ship`, or\nskill `gone`", known), ["gone"])
+
     def test_there_are_skills(self):
         self.assertTrue(SKILL_FILES)
 

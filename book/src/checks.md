@@ -50,8 +50,8 @@ To allow a face, write `no-faces: allow` in its line. The check has no settings.
 ## `short-names`
 
 `short_names.py check` fails when a Python file gets a new variable, parameter, function,
-class or `import ... as` name of one letter. `_` is allowed. To allow another name, write
-`# short-name: ok` at the end of its line.
+class, `match` pattern or `import ... as` name of one letter. `_` is allowed. To allow
+another name, write `# short-name: ok` at the end of its line.
 
 If your code has such names already, run `short_names.py update` once. It writes a
 **baseline**: the number of these names in each file. The number of a file can then only

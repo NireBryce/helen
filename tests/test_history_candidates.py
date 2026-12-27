@@ -58,6 +58,11 @@ class HistoryCandidatesTest(unittest.TestCase):
             self.assertIn("After (historical)", said)
             self.assertNotIn("     retired: superseded", said)
 
+    def test_inline_code_in_three_backticks_is_not_a_code_block(self):
+        self.page("wiki/code.md", "## Setup\n\n```ls``` lists.\n\n"
+                  "## After (historical)\n\nIt ran.\n")
+        self.assertIn("After (historical)", self.listed())
+
     def test_the_highest_score_comes_first(self):
         self.page("wiki/one.md", "## One\n\nIt used to run.\n")
         self.page("wiki/two.md", "## Two (historical)\n\nIt ran.\n")

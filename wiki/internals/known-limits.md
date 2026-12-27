@@ -13,28 +13,21 @@ delete its section in the same pull request.
 
 ## Contents
 
-- [`compare` does not show changes to files that helen wrote](#compare-does-not-show-changes-to-files-that-helen-wrote)
 - [The lock file can name a commit that was never pushed](#the-lock-file-can-name-a-commit-that-was-never-pushed)
 - [helen does not report a misspelled table](#helen-does-not-report-a-misspelled-table)
 - [`compare` does not understand all YAML](#compare-does-not-understand-all-yaml)
 - [`check` does not report old copies](#check-does-not-report-old-copies)
 - [The `list` commands need a helen checkout](#the-list-commands-need-a-helen-checkout)
 - [The tests do not run the workflows](#the-tests-do-not-run-the-workflows)
-
-## `compare` does not show changes to files that helen wrote
-
-`compare --update` prints `nothing that this repository has changes` even if
-`sync --update` would write a newer version of a workflow, a template, a hook, a rule or a
-check. `compare` shows only changes to files that helen did not write.
-
-**Workaround:** run `sync --update` for that table, such as `hooks sync --update`, then read
-`git diff`.
+- [A new version of an action does not reach helen's own workflows](#a-new-version-of-an-action-does-not-reach-helens-own-workflows)
 
 ## The lock file can name a commit that was never pushed
 
 `sync --from <checkout>` records the commit of the checkout if it has no uncommitted
 changes. If that commit was never pushed to helen, `check` still passes, but the next
-`sync` without `--update` fails with `reference is not a tree`.
+`sync` without `--update` fails with `reference is not a tree`. `sync` prints a note when
+the checkout knows no remote branch that has the commit. `check` cannot find it, because it
+uses no network.
 
 **Workaround:** commit the copies only after the commit is on helen's `main`. To repair
 a lock file, run `sync --update`. For the lock file of a table, such as `hooks-lock.json`,
@@ -79,5 +72,13 @@ The tests check the text of the workflows that `sync` writes. They cannot show w
 GitHub accepts a workflow.
 
 **Workaround:** run `actionlint` on the workflow, and start it once on GitHub.
+
+## A new version of an action does not reach helen's own workflows
+
+The workflow `update-pins` changes `actions/pins.toml`, and not the workflows in
+`.github/workflows/`, because its token has no permission for them. When the two differ, its
+lane `own` fails, and it opens an issue.
+
+**Workaround:** run `python3 scripts/update_pins.py own --write`, and open a pull request.
 
 See also: [design-notes.md](design-notes.md) · [changing helen](00-INDEX.md)

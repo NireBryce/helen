@@ -64,7 +64,12 @@ the details.
 - Add a time to each date that you pass to git, as in `2026-12-26 00:00`. Git otherwise
   adds the current time of day.
 - Pass options such as `--no-color` and `--no-ext-diff`, because the user's git settings
-  can change git's output.
+  can change git's output. `git log` needs `--no-show-signature` even with `--format`
+  (§20).
+- When you skip blocks of code in Markdown, read a line such as ` ```x``` ` as inline code. A
+  fence of backticks has no other backtick on its first line (§19).
+- Before you write to a path, find out whether it is a link. A write goes to the file that
+  the link leads to, which can be outside the repository (§21).
 - Name the branch in `git fetch origin <branch>`. In a clone of a single branch,
   `git fetch origin` does not update `origin/<other branch>`.
 

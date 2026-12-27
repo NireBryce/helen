@@ -34,6 +34,7 @@ import tomllib
 from pathlib import Path
 
 CONFIG_PATHS = (".helen/config.toml", ".agents/.helen/config.toml")
+DEFAULTS = {"flake": "."}
 LOCAL_GIT_VARIABLES = {
     "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR",
     "GIT_PREFIX", "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES"}
@@ -44,22 +45,27 @@ def git(*args, cwd):
                           text=True)
 
 
-def configured_flake(top):
-    """The `flake` setting of the repository's helen config, or "."."""
-    found = [top / name for name in CONFIG_PATHS if (top / name).is_file()]
+def read_table(top, name, defaults):
+    """The settings of one skill: `defaults`, changed by its table in the repository's
+    config. Other skills' scripts have a copy; helen's tests/test_copies.py fails when they
+    differ."""
+    found = [Path(top) / path for path in CONFIG_PATHS if (Path(top) / path).is_file()]
     if len(found) > 1:
         sys.exit(f"refusing: both {found[0]} and {found[1]} exist; keep one")
-    if not found:
-        return "."
-    try:
-        table = tomllib.loads(found[0].read_text()).get("new-flake-input", {})
-    except ValueError as error:
-        sys.exit(f"refusing: cannot read {found[0]}: {error}")
-    if not isinstance(table, dict) or set(table) - {"flake"} or \
-            not isinstance(table.get("flake", "."), str):
-        sys.exit(f"refusing: [new-flake-input] in {found[0]} takes only "
-                 "`flake`, a directory")
-    return table.get("flake", ".")
+    table = {}
+    if found:
+        try:
+            table = tomllib.loads(found[0].read_text()).get(name, {})
+        except (OSError, ValueError) as error:
+            sys.exit(f"refusing: cannot read {found[0]}: {error}")
+    if not isinstance(table, dict) or set(table) - set(defaults):
+        sys.exit(f"refusing: [{name}] in {found[0]} takes only " + ", ".join(defaults))
+    for key, value in table.items():
+        if type(value) is not type(defaults[key]) or (
+                isinstance(value, list)
+                and not all(isinstance(item, str) for item in value)):
+            sys.exit(f"refusing: {key} in {found[0]} has the wrong type")
+    return {**defaults, **table}
 
 
 def inputs_of(lock):
@@ -149,7 +155,7 @@ def main(argv=None):
     if top.returncode:
         sys.exit(f"refusing: {args.repo} is not in a git working tree")
     top = Path(top.stdout.strip())
-    flake = args.flake or configured_flake(top)
+    flake = args.flake or read_table(top, "new-flake-input", DEFAULTS)["flake"]
     lock_file = top / flake / "flake.lock"
     if not lock_file.is_file():
         sys.exit(f"refusing: no {lock_file}; name the flake's directory "

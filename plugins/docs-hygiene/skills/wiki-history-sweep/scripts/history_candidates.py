@@ -89,31 +89,32 @@ KEEPERS = [
 ]
 
 HEADING = re.compile(r'^(##+) (.+)$', re.M)
-# A block of code, to its end or to the end of the page. A `##` in it is a comment.
-CODE_BLOCK = re.compile(r'^ {0,3}(`{3,}|~{3,}).*?(?:^ {0,3}\1[`~]*[ \t]*$|\Z)', re.M | re.S)
+# A block of code, to its end or to the end of the page. A `##` in it is a comment. With
+# another backtick on its first line it is inline code, as in ```x```.
+CODE_BLOCK = re.compile(r'^ {0,3}(`{3,}(?![^\n]*`)|~{3,}).*?(?:^ {0,3}\1[`~]*[ \t]*$|\Z)', re.M | re.S)
 
 
-def read_settings(top):
-    """DEFAULTS, changed by the repository's config."""
-    found = [top / name for name in CONFIG_PATHS if (top / name).is_file()]
+def read_table(top, name, defaults):
+    """The settings of one skill: `defaults`, changed by its table in the repository's
+    config. Other skills' scripts have a copy; helen's tests/test_copies.py fails when they
+    differ."""
+    found = [Path(top) / path for path in CONFIG_PATHS if (Path(top) / path).is_file()]
     if len(found) > 1:
         sys.exit(f"refusing: both {found[0]} and {found[1]} exist; keep one")
     table = {}
     if found:
         try:
-            table = tomllib.loads(found[0].read_text()).get(
-                "wiki-history-sweep", {})
-        except ValueError as error:
+            table = tomllib.loads(found[0].read_text()).get(name, {})
+        except (OSError, ValueError) as error:
             sys.exit(f"refusing: cannot read {found[0]}: {error}")
-        if not isinstance(table, dict) or set(table) - set(DEFAULTS):
-            sys.exit(f"refusing: [wiki-history-sweep] in {found[0]} takes only "
-                     + ", ".join(DEFAULTS))
-        for key, value in table.items():
-            if type(value) is not type(DEFAULTS[key]) or (
-                    isinstance(value, list)
-                    and not all(isinstance(name, str) for name in value)):
-                sys.exit(f"refusing: {key} in {found[0]} has the wrong type")
-    return {**DEFAULTS, **table}
+    if not isinstance(table, dict) or set(table) - set(defaults):
+        sys.exit(f"refusing: [{name}] in {found[0]} takes only " + ", ".join(defaults))
+    for key, value in table.items():
+        if type(value) is not type(defaults[key]) or (
+                isinstance(value, list)
+                and not all(isinstance(item, str) for item in value)):
+            sys.exit(f"refusing: {key} in {found[0]} has the wrong type")
+    return {**defaults, **table}
 
 
 def matches(page, patterns):
@@ -173,7 +174,7 @@ def main(argv=None):
     if result.returncode:
         sys.exit(f"refusing: {args.repo} is not in a git working tree")
     top = Path(result.stdout.rstrip("\n"))
-    settings = read_settings(top)
+    settings = read_table(top, "wiki-history-sweep", DEFAULTS)
     if args.page:
         pages = [args.page]
         if not (top / args.page).is_file():

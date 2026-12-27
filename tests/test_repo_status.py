@@ -117,6 +117,17 @@ class RepoStatusTest(unittest.TestCase):
         # Without the network it cannot know, so it asks for a look.
         self.assertIn("40 days", self.run_("--offline"))
 
+    def test_code_blocks(self):
+        old = f"Last checked: {ago(400)}\n"
+        for text, due in ((f"```\n{old}```\n", False),
+                          (f"````\n```\n{old}````\n", False),
+                          (f"~~~\n```\n~~~\n{old}", True),
+                          (f"```\nx\n```\n{old}", True),
+                          (f"```make``` runs.\n\n{old}", True)):
+            with self.subTest(text):
+                self.page(text)
+                self.assertEqual("nothing is due" not in self.run_(), due)
+
     def test_the_ref_of_the_config(self):
         self.lock("lock.json", 9)
         # Its name ends like the one of the branch, and it sorts first.

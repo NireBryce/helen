@@ -46,6 +46,7 @@ that varies, such as a file name.
 | `is not pinned to a commit` | an action in a workflow has a tag or a branch as its version | replace it with a full commit; see [Versions of actions](workflows.md#versions-of-actions) |
 | `Dependabot changes the versions of actions too` | helen and Dependabot would change the same lines | see [Versions of actions](workflows.md#versions-of-actions) |
 | `… does not run on …, by …` | the settings of Claude Code have no entry for the hook | run `hooks sync` |
+| `… turns every hook off, with \`disableAllHooks\`` | somebody set `disableAllHooks` to `true` in the settings of Claude Code | take it out of the file in the message, if the hooks should run |
 | `is gone from config.toml, and what it wrote is still here` | somebody deleted a table before `sync` deleted its files | add the table again with an empty list, and run `sync` for it |
 
 ## Other messages

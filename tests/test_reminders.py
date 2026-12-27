@@ -249,13 +249,20 @@ class ChoicesReminderTest(HookCase):
     def test_commands_that_change_something(self):
         for command in ("git commit -m x", "git -C /r push origin feat/x",
                         "gh pr create --title x", "sed -i s/a/b/ f", "just switch",
+                        "git -c user.name=x commit -m y", "git --no-pager -C /x push",
+                        "gh api -X POST repos/x/y/issues -f title=z",
+                        "gh api repos/x/y/issues -f title=z", "gh api --method=DELETE x",
+                        "gh api repos/x/y/pulls/1 -XPATCH --input body.json",
                         "just host=laptop boot"):
             with self.subTest(command=command):
                 self.assertIsNotNone(self.stop(*self.after(
                     self.tool("Bash", command=command))))
 
     def test_commands_that_do_not(self):
-        for command in ("git status", "gh pr view 1", "just switcher", "just check"):
+        for command in ("git status", "gh pr view 1", "just switcher", "just check",
+                        "git log --grep commit", "gh api repos/x/y/issues",
+                        "gh api -X GET search/issues -f q=x",
+                        "gh api repos/x/y --jq .name; ls -f"):
             with self.subTest(command=command):
                 self.assertIsNone(self.stop(*self.after(
                     self.tool("Bash", command=command), self.tool("Read"))))

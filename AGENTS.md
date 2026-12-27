@@ -142,6 +142,8 @@ back to that repo.
   version, 10 days after its release, one for what a person has to read, and one for a
   security fix, with no wait. Do not make the security one merge by itself: a release
   that is described as a security fix skips the wait, so a person has to read it first.
+  It cannot change helen's own workflows. When its lane `own` fails, run
+  `python3 scripts/update_pins.py own --write` and open a pull request.
 - Lines that start with `#: ` are for `helen.py` and are not written: a setting with its
   default (`#: base = ""`; an empty one has to be set), `#: if <setting>` up to `#: end`,
   and `#: needs: ` for what a person has to do on GitHub. `#: text name = ""` is a
@@ -221,8 +223,8 @@ bodies, where a face carries no meaning. A subagent skips the turn prefix.
 
 ## Before calling it done
 
-- **Run the tests**: `python3 -m unittest discover -t . -s tests`. CI runs the
-  same command.
+- **Run the tests**: `python3 -m unittest discover -t . -s tests`. CI runs the same
+  tests, one process for each file; `wiki/internals/developing.md` has that command.
 - **Say which rung you reached, never more.** *Read*: you re-read the file
   after writing it. *Installed*: the skill was synced or installed into a second
   repo and appeared in its listing. *Ran*: an agent followed the skill on a

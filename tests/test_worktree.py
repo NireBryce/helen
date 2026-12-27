@@ -257,6 +257,20 @@ class PruneTest(Base):
             {branch: [{'number': 3, 'state': 'closed', 'merged_at': 'then',
                        'head': {'sha': oid}}]}))
 
+    def test_it_names_the_ignored_files_that_go_too(self):
+        (self.repo / ".git/info/exclude").write_text(".env\nbuild/\n")
+        path = self.new("feat/ignored")
+        (path / ".env").write_text("x\n")
+        (path / "build").mkdir()
+        (path / "build/out").write_text("x\n")
+        said = self.run_("prune", "--root", str(self.root), "--min-age", "0").stdout
+        self.assertIn("not on origin; its ignored files go too: .env, build/\n", said)
+        for number in range(9):
+            (path / f"{number}.env").write_text("x\n")
+        (self.repo / ".git/info/exclude").write_text("*.env\nbuild/\n")
+        said = self.run_("prune", "--root", str(self.root), "--min-age", "0").stdout
+        self.assertRegex(said, r"go too: .*, and 6 more\n")
+
     def test_merged_pr_counts_as_landed(self):
         # pushed, nothing ahead, and gh records a merged PR whose head is
         # this tip: a merge-commit landing, which patch-id can't see
@@ -534,7 +548,7 @@ class SettingsTest(Base):
             '[use-a-worktree]\nbse = "origin/experimental"\n')
         result = self.run_('new', 'feat/x', '--root', str(self.root))
         self.assertEqual(result.returncode, 1)
-        self.assertIn('unknown key', result.stderr)
+        self.assertIn('takes only base, root, protected', result.stderr)
 
 
 if __name__ == '__main__':

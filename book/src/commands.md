@@ -31,7 +31,7 @@ Each of these has four commands. In this table, `<kind>` is `actions`, `template
 | Command | What it does | Files it writes |
 | --- | --- | --- |
 | `<kind> list` | prints helen's files of that kind, with their settings and defaults. It works only in a helen checkout | none |
-| `<kind> compare` | prints what `sync` would change in files that helen did not write, and a key to confirm the change | none |
+| `<kind> compare` | prints what `sync` would change. For files that helen did not write, it also prints a key to confirm the change | none |
 | `<kind> sync` | writes the files listed in `config.toml`, and deletes files that it wrote before and that are no longer listed | the files, and the lock file of that kind |
 | `<kind> check` | does the part of `helen.py check` that is about that kind | none |
 
@@ -51,6 +51,9 @@ Each of these has four commands. In this table, `<kind>` is `actions`, `template
 
 For every kind, it also lists each line in your repository that mentions the name of a file
 that `sync` would replace.
+
+For a file that helen wrote before, `compare` prints a diff if `sync` would change it, and
+its name if `sync` would remove it. Such a change needs no key.
 
 `compare` can miss behavior of a workflow, because it reads only the text and knows only
 common YAML. Read the old workflow yourself before you replace it.

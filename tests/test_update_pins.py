@@ -230,6 +230,23 @@ class SecurityTest(UpdatePinsTest):
         self.answer("some/action", [release("v1.3.0", 1)], [advisory("before x")])
         self.fails("cannot read", "security")
 
+    def test_helens_own_workflows(self):
+        folder = self.tmp / "workflows"
+        folder.mkdir()
+        text = (f"steps:\n  - uses: some/action@{FIRST} # v1.1.0\n"
+                f"  - uses: 'some/action/below@{FIRST}'\n  - uses: odd/one@{FIRST}\n"
+                f"  # - uses: some/action@{FIRST}\n")
+        (folder / "check.yml").write_text(text)
+        own = ("own", "--workflows", str(folder))
+        self.fails("check.yml: some/action is not at v1.2.0", *own)
+        self.assertEqual((folder / "check.yml").read_text(), text)
+        self.ok(*own, "--write")
+        self.assertEqual((folder / "check.yml").read_text(),
+                         f"steps:\n  - uses: some/action@{OLD} # v1.2.0\n"
+                         f"  - uses: 'some/action/below@{OLD}' # v1.2.0\n"
+                         f"  - uses: odd/one@{FIRST}\n  # - uses: some/action@{FIRST}\n")
+        self.assertIn("nothing to change", self.ok(*own))
+
     def test_the_workflows_of_other_repositories(self):
         workflow = (f"steps:\n  - uses: other/thing@{FIRST} # v3.1.0\n"
                     f"  - uses: other/thing/below@{FIRST} # v3.1.0\n"

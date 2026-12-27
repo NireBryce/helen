@@ -18,6 +18,7 @@ you are about to do.
 
 - [Before you write or change a skill's script](#before-you-write-or-change-a-skills-script)
 - [Before you change `helen.py`](#before-you-change-helenpy)
+- [Before you change a hook](#before-you-change-a-hook)
 - [Before you write a test](#before-you-write-a-test)
 - [Before you write docs or a skill](#before-you-write-docs-or-a-skill)
 - [Add a lesson](#add-a-lesson)
@@ -35,11 +36,20 @@ you are about to do.
 - **§15** A failed step after a merge is not a refusal — Use different exit statuses for "nothing was changed" and "changed, with something left to do". Seen: 2026-12-26, `ship.py land` returned 1 for a pull request that it had merged, because it could not delete the branch. A loop over six pull requests stopped there (dd54aeb). Home: `wiki/internals/writing-a-script.md`. Enforced: `tests/test_ship.py`.
 - **§17** argparse keeps only the last value — Collect every value of an option that somebody can give twice, with `action="append"`. Seen: 2026-12-27, `helen.py check --repo one --repo two` read only the second repository and printed `ok`, although the first one had a problem (1e04407). Home: `wiki/internals/writing-a-script.md`. Enforced: `tests/test_helen.py`, for that command.
 - **§18** A push can succeed and change nothing — Ask `origin` after a push that deletes a branch. Seen: 2026-12-27, `ship.py land` reported a deletion because `git push` exited with 0. A proxy can answer a push without passing it on (1e04407). Home: `wiki/internals/writing-a-script.md`. Enforced: `tests/test_ship.py`.
+- **§19** Three backticks can be inline code — Treat a line as the start of a block of code only if no other backtick follows on it. Seen: 2026-12-27, `check_draft.py` and five other scripts took a line that starts with ` ```x``` ` for the start of a block, and did not read the rest of the text (1be7591). Home: `wiki/internals/writing-a-script.md`. Enforced: a test for each of those scripts.
+- **§20** `--format` does not turn off the check of signatures — Pass `--no-show-signature` to `git log`. Seen: 2026-12-27, with `log.showSignature` set, git printed the check before the subject, and `ship.py open` counted two commits where there was one (1be7591). Home: `wiki/internals/writing-a-script.md`. Enforced: `tests/test_ship.py`, for that script.
 
 ## Before you change `helen.py`
 
 - **§1** A link that `sync` did not create — Replace or remove a link only if it points into the config folder. Refuse if anything else is at the path. Seen: 2026-12-24, `sync` replaced a link in `.agents/skills/` that it had not created (a4f532d). Home: `scripts/helen.py`. Enforced: `tests/test_helen.py`.
 - **§3** Claude Code reads only `.claude/skills` — Check that Claude Code can reach each skill through `.claude/skills`. Seen: 2026-12-25, `check` passed although Claude Code could not find the skills, because `.claude/skills` was a folder instead of a link (cfca5f9). Home: `scripts/helen.py`. Enforced: `tests/test_helen.py`.
+- **§21** A write follows a link — Find out whether a path is a link before you write to it, and replace the link. Seen: 2026-12-27, `hooks sync` wrote to the file outside the repository that a link led to, and `check` compared only the name of that file (77ca3e7). Home: `scripts/helen.py`; `wiki/internals/writing-a-script.md`. Enforced: `tests/test_hooks.py`.
+
+## Before you change a hook
+
+- **§22** A hook sees the state from before the command — Follow what the earlier parts of a command do before you judge a later one. Seen: 2026-12-27, `git-guard` had to learn to count a restored stash, a switch and a reset in the same command (55eb5ff). Home: `hooks/git-guard/git-guard-pretooluse.sh`. Enforced: `tests/test_git_guard.py`.
+- **§23** A hook that takes too long does not count — Start no program for each line of a command, and answer before the limit in the settings. Seen: 2026-12-27, `git-guard` needed 5 seconds for 100 lines that name git, and its limit is 30 seconds (0569fdb). Home: `hooks/git-guard/git-guard-pretooluse.sh`. Enforced: `tests/test_git_guard.py`.
+- **§24** Examples that you think of are not enough — Compare a script that reads a language, such as shell or Markdown, with a program that knows it, on generated input. Seen: 2026-12-27, a comparison of `shell_vars.py` with bash, and of `check_draft.py` with a parser of CommonMark, found cases that the tests did not have (ab89c09). Home: `wiki/internals/developing.md`. Enforced: none.
 
 ## Before you write a test
 

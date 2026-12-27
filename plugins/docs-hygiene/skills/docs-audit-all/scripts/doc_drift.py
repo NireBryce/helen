@@ -38,7 +38,7 @@ def change_log(root):
     # No path has a NUL, so a line that starts with one is a commit. quotePath=off,
     # because git writes a letter such as an umlaut as a number otherwise.
     log = docscope.git(root, "-c", "core.quotePath=off", "log",
-                       "--format=%x00%H %cs", "--name-only", "--no-renames")
+                       "--no-show-signature", "--format=%x00%H %cs", "--name-only", "--no-renames")
     history = defaultdict(dict)
     sha = date = None
     for line in log.split("\n"):
