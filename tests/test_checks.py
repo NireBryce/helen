@@ -2,6 +2,7 @@
 import importlib.util
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -425,6 +426,27 @@ class StepRefsTest(CheckCase):
             self.assertIn("AGENTS.md:1: ", found[0])
         self.assertIn("Its steps: 0, 5", found[0])
 
+    def test_several_steps(self):
+        for text in ("`ship` steps 1 and 2", "`ship`, steps 1-2", "steps 1, 2 of `ship`",
+                     "`deploy` steps 0 to 5"):
+            self.assertEqual(self.finds(text + "\n"), [], text)
+        for text in ("`ship` steps 1 and 3", "`ship` steps 1-3", "steps 1, 2 and 3 of `ship`",
+                     "`ship` steps 3 or 1"):
+            found, = self.finds(text + "\n")
+            self.assertIn("no step 3", found)
+
+    def test_a_name_with_markup(self):
+        for text in ("**`ship`** step {}", "[`ship`](../a/SKILL.md) step {}",
+                     "[`ship`](../a/SKILL.md), step {}", "step {} of [`ship`](../a/SKILL.md)",
+                     "step {} of **`ship`**"):
+            self.assertEqual(self.finds(text.format(1) + "\n"), [], text)
+            self.assertEqual(len(self.finds(text.format(9) + "\n")), 1, text)
+
+    def test_headings_that_say_step(self):
+        self.skill("look", "## Step 1: Look\n\nx\n\n## Step 2 - Do\n\n1. An item.\n")
+        self.assertEqual(self.finds('`look` step 2 "do"\n'), [])
+        self.assertEqual(len(self.finds("`look` step 3\n")), 1)
+
     def test_a_number_that_means_another_step_now(self):
         found, = self.finds('See `ship` step 1 "push".\n')
         self.assertIn("does not have the words push", found)
@@ -451,6 +473,9 @@ class StepRefsTest(CheckCase):
         self.assertEqual(self.finds("Go to step 3.\n\n3. Mine. See `deploy` step 5.\n",
                                     name), [])
         self.assertEqual(self.finds("Step 7\n", ".helen/skills/extensions/gone.md"), [])
+        # A step of something else, and of the skill in words.
+        self.assertEqual(self.finds("In CI, step 8 of the workflow fails.\n", name), [])
+        self.assertEqual(len(self.finds("Step 8 of the shared skill.\n", name)), 1)
 
     def test_what_is_not_a_reference(self):
         self.assertEqual(self.finds(
@@ -464,6 +489,12 @@ class StepRefsTest(CheckCase):
 
     def test_wrong_use(self):
         self.assertEqual(self.run_check("update")[0], 2)
+
+    def test_outside_a_git_repository(self):
+        shutil.rmtree(self.repo / ".git")
+        status, said = self.run_check()
+        self.assertEqual(status, 2)
+        self.assertIn("git ls-files failed", said)
 
 
 if __name__ == "__main__":

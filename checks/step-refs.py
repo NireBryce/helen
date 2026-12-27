@@ -9,9 +9,9 @@
 Somebody who changes the steps of a skill does not see who refers to them by number, above
 all when the skill comes from another repository. This script reads each Markdown file that
 git tracks, and looks for these forms:
-  `ship` step 4, `ship`, step 4, step 4 of `ship`
-      a step of the skill in backticks. Another name in backticks, such as a command, does
-      not count.
+  `ship` step 4, `ship`, step 4, step 4 of `ship`, `ship` steps 4 and 5
+      a step of the skill in backticks. The name can be bold or a link. Another name in
+      backticks, such as a command, does not count.
   step 4
       in `skills/extensions/<name>.md`: a step of the skill <name>, or of the extension.
   `ship` step 4 "push"
@@ -39,11 +39,17 @@ COPIES = (".helen/skills/remote/", ".agents/.helen/skills/remote/")
 EXTENSION = re.compile(r"(?:\.agents/)?\.helen/skills/extensions/([\w-]+)\.md")
 ALLOW_MARKER = "step-refs: allow"
 
-NAME = r"`(?P<skill>[a-z][a-z0-9-]*)`"
-STEP = r'\b[Ss]teps?\s+(?P<number>\d+)\b(?:\s*"(?P<words>[^"\n]+)")?'
-WITH_NAME = (re.compile(NAME + r",?\s+" + STEP), re.compile(STEP + r"\s+of\s+(?:skill\s+)?" + NAME))
-ALONE = re.compile(STEP)
-HEADING = re.compile(r"#{2,4}\s+(\d+)[.:)]?\s+(.*)")
+# The name can be bold, or the text of a link.
+NAME = r"(?:\*\*|\[)?`(?P<skill>[a-z][a-z0-9-]*)`(?:\*\*|\]\([^)\n]*\))?"
+# One number, or several: 1 and 2; 1, 2 or 3; 1-3; 1 to 3.
+BETWEEN = r"(?:,\s+(?:and\s+|or\s+)?|\s+(?:and|or|to)\s+|[-\u2013])"
+STEP = (rf"\b[Ss]teps?\s+(?P<numbers>\d+(?:{BETWEEN}\d+)*)\b"
+        r'(?:\s*"(?P<words>[^"\n]+)")?')
+WITH_NAME = (re.compile(NAME + r",?\s+" + STEP),
+             re.compile(STEP + r"\s+of\s+(?:skill\s+)?" + NAME))
+# "Step 8 of the workflow" is not about a skill.
+ALONE = re.compile(STEP + r"(?!\s+of\s+(?!(?:the|this)\s+(?:shared\s+)?skill\b))")
+HEADING = re.compile(r"#{2,4}\s+(?:Step\s+)?(\d+)(?:[.:)]|\s+[-\u2013\u2014])?\s+(.*)")
 ITEM = re.compile(r"(\d+)\.\s+(.*)")
 FENCE = re.compile(r"\s*(```|~~~)")
 
@@ -87,18 +93,23 @@ def references(text, extended=None):
     for pattern in WITH_NAME:
         for match in pattern.finditer(text):
             taken.append(match.span())
-            yield text.count("\n", 0, match.start()) + 1, match["skill"], int(
-                match["number"]), match["words"]
+            for number in re.findall(r"\d+", match["numbers"]):
+                yield (text.count("\n", 0, match.start()) + 1, match["skill"], int(number),
+                       match["words"])
     for match in ALONE.finditer(text) if extended else ():
         if not any(start <= match.start() < end for start, end in taken):
-            yield text.count("\n", 0, match.start()) + 1, extended, int(
-                match["number"]), match["words"]
+            for number in re.findall(r"\d+", match["numbers"]):
+                yield (text.count("\n", 0, match.start()) + 1, extended, int(number),
+                       match["words"])
 
 
 def markdown_files():
     listed = subprocess.run(["git", "-C", str(REPO), "ls-files", "-z", "--", "*.md"],
-                            capture_output=True, text=True, check=True).stdout
-    for name in filter(None, listed.split("\0")):
+                            capture_output=True, text=True)
+    if listed.returncode:
+        print(f"git ls-files failed: {listed.stderr.strip()}", file=sys.stderr)
+        sys.exit(2)
+    for name in filter(None, listed.stdout.split("\0")):
         path = REPO / name
         if not name.startswith(COPIES + EXCLUDED) and path.is_file() \
                 and not path.is_symlink():
