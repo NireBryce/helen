@@ -17,8 +17,8 @@ comment, a commit message or a PR body:
    vendor's interface, an upstream behavior, a path or a version, stated with
    more confidence than you observed.
 2. **A status "as of `<date>`"** of something that can change: a key is set, a
-   service is reachable, a consumer has switched. The date reads as freshly
-   checked, and nothing checks it again.
+   service is reachable, a consumer has switched. A reader takes the date as a
+   recent check, and no tool repeats the check.
 3. **A cross-reference to something else in the repository**, stated as true now
    ("X and Y both do Z"). A later rename or removal does not update it.
 4. **A derived fact that a command or the cited file already gives**: a count of
@@ -78,11 +78,11 @@ Other docs cite the numbers in this file, so an extension keeps them.
    changed. If you can check it now, do that and do not rely on the date.
 4. If you cannot check because you have no access, do not guess, and do not put
    today's date on it. Write down the open question, or ask.
-5. Do not be more precise than what you checked. A vaguer statement that is true
-   outlives a sharper one that is false.
-6. When you condense a text, keep its qualifiers word for word. They look like
-   hedging, and they say how sure the claim is. If there is no room for both the
-   claim and its qualifier, drop the claim.
+5. Do not be more precise than what you checked. If you saw only that a file is
+   large, do not write its size.
+6. When you condense a text, keep its qualifiers word for word. A qualifier can
+   look like padding, but it says how sure the claim is. If there is no room for
+   both the claim and its qualifier, drop the claim.
 7. When you remove or rename something, search the whole repository for its exact
    name, and not only the files you changed. A mention that does not say "since
    removed" or "since renamed" was missed.

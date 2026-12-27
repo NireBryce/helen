@@ -16,9 +16,9 @@ why it is shaped this way and what breaks if it changes. Use it when the user as
 directly ("explain this like a talk", "make these comments clearer for someone
 new"), or offer it when a comment rewrite keeps coming back as still confusing.
 
-The technique is to write the comments the way you would give a talk to an
-audience with mixed experience. Start from the problem, build up, add small
-diagrams, and explain what the code alone does not show.
+Write the comments as you would explain the code in a talk to people with
+different experience. Start from the problem, build up, add small diagrams, and
+explain what the code alone does not show.
 
 The result is several times longer than an ordinary comment. Use it only where
 the mechanism needs it, and say so when you offer it, because the user decides
@@ -95,9 +95,8 @@ that line, where that matters.
 
 ## Diagrams
 
-Draw one wherever the explanation would otherwise start with "imagine a folder
-that holds ...". Write it as plain text in the comment, inside the file's line
-width:
+Draw one wherever the explanation would otherwise start with "imagine a folder that
+contains ...". Write it as plain text in the comment, inside the file's line width:
 
 - **A tree**, as `tree` prints it, with a note on each node in a right-hand column.
 - **A flow or a decision**, as a small table of input, branch and result:
@@ -116,15 +115,15 @@ claim.
 
 Comments in this style make many claims that sound certain, so check each one:
 
-- **Search for every "always", "never", "every" and "only"** that you wrote. Each
-  is a claim about other files: grep for a counterexample, and read each match. A
-  search that finds nothing proves nothing until you have seen the same search
-  find something.
+- **Search for every "always", "never", "every" and "only"** that you wrote. Each is
+  a claim about other files: grep for a counterexample, and read each match. Before
+  you rely on a search that finds nothing, show that the same search can find
+  something.
 - **Run the real code on the diagram's input**, and compare the output with the
   diagram line by line.
 - **Look up each path and name** that you used as an example.
-- **Read a tool's source before you write "X catches Y".** A check that never
-  fires on that case catches nothing.
+- **Read a tool's source before you write "X catches Y".** The tool may not check
+  that case.
 - **Read the code again, and do not rely on what you remember of it**, before you
   write how many results it gives or in which cases.
 - **Count what you state as a number**, or leave the number out (skill

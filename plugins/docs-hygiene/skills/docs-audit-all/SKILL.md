@@ -24,10 +24,10 @@ Do not use it for:
 
 ## Why this exists
 
-A doc checker can pass while the docs are wrong, because it sees links, dates and names, and
-not whether a described behavior is true. An agent that is asked to "check the docs" reads each
-page for how plausible it sounds. The steps give every file one owner, and check each report
-against the source.
+A doc checker can pass while the docs are wrong, because it checks links, dates and names, and
+cannot check whether a described behavior is true. An agent that is asked to "check the docs"
+often accepts a page because it sounds plausible. The steps give every file one owner, and
+check each report against the source.
 
 ## Before you start
 
@@ -104,8 +104,7 @@ against the source.
 
 ## How far to go
 
-An audit that touches code has left its scope. Propose those findings with skill
-`propose-issue`.
+Do not change code in an audit. Propose those findings with skill `propose-issue`.
 
 ## If something fails
 

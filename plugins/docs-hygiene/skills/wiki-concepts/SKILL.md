@@ -91,10 +91,10 @@ subscription, so the user decides each time.
 
 **The direct route:** pass `--direct`. The script ignores the variables that select an API key
 or a cloud provider, and refuses a login of either kind, because they bill each use. When it
-says that the login is an `oauth_token`, tell the user that it cannot be seen whose
-subscription such a token uses, and pass `--oauth-token` only on a yes. On any other refusal,
-stop and tell the user. Do not change to the other route by yourself: they chose one, and the
-other costs more.
+says that the login is an `oauth_token`, tell the user that the script cannot find out whose
+subscription the token uses, and pass `--oauth-token` only on a yes. On any other refusal, stop
+and tell the user. Do not change to the other route by yourself: they chose one, and the other
+costs more.
 
 **The route with subagents:**
 
@@ -103,8 +103,8 @@ other costs more.
    the text, or the path of the file and the instruction to read that file, open no other, run
    no command, and answer only with the lines that the first paragraph asks for. The runs must
    not see each other's answers.
-3. Save each answer to a file of its own, as it came. When one is cut short, such as `KEEP
-   <term>...`, start that run again.
+3. Save each answer to a file of its own, without changing it. When one is cut short, such as
+   `KEEP <term>...`, start that run again.
 4. Run the command again with `--replies <file> <file> <file>` and the same options. It prints
    the same report as the direct route.
 

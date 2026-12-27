@@ -24,9 +24,9 @@ Do not use it for:
 
 ## Why this exists
 
-Stories collect on a page, because each one was worth writing when it happened. The reader
-who wants to know how something works then reads all of them first. No check asks for
-such a story to be moved, so it stays until somebody decides to move it.
+A page gets more of these stories over time, because each one was worth writing when it
+happened. The reader who wants to know how something works then reads all of them first. No
+check asks for such a story to be moved, so it stays until somebody decides to move it.
 
 ## The test
 

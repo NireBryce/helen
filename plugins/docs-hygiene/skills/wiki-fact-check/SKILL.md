@@ -24,8 +24,8 @@ Do not use it for:
 
 ## Why this exists
 
-A clean run of a doc checker says that links and names hold. It does not say that what a
-page describes is what the code does.
+A doc checker finds broken links and wrong names. It does not find a page that describes
+something other than what the code does.
 
 **The agents only read.** Agents that only read cannot overwrite each other's edits. You check
 each finding against the source before you correct a doc, so a mistaken finding costs a short
@@ -44,8 +44,8 @@ is right.
   If neither exists, look in `AGENTS.md` or `CLAUDE.md` for the command that checks the docs,
   and for commands that an agent must not run.
 - Do all the work in a worktree (skill `use-a-worktree`). The agents read it.
-- In a harness without agents, do the reading yourself, one group after the other, by the same
-  prompt.
+- In a harness without agents, read the docs yourself, one group after the other, and follow
+  the same prompt.
 
 ## Steps
 
@@ -54,9 +54,9 @@ is right.
    thousand words for each agent, by `wc -w`: one that reads more checks the prose and not the
    code.
 
-2. **Hold the state still.** Commit first, and name the commit. Do not switch branches or edit
-   the docs while agents read them. Edit a doc that several agents read, such as a glossary,
-   only when all reports are in.
+2. **Keep the files as they are while agents read them.** Commit first, and name the commit. Do
+   not switch branches or edit the docs until the reports are in. Edit a doc that several
+   agents read, such as a glossary, only when all reports are in.
 
 3. **Start one agent for each group**, in the background, read-only, with a capable model. A
    weak one confirms a claim by reading other prose. Use this prompt:
