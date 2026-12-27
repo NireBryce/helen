@@ -2,6 +2,7 @@
 import importlib.util
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -387,6 +388,113 @@ class TrailersTest(CheckCase):
         self.commit("one")
         self.assertEqual(self.run_check("absent..main")[0], 2)
         self.assertEqual(self.run_check()[0], 2)
+
+
+class StepRefsTest(CheckCase):
+    config = '[checks]\nnames = ["step-refs"]\n[checks.step-refs]\nexclude = ["vendor/"]\n'
+    file = "step_refs.py"
+
+    def setUp(self):
+        super().setUp()
+        self.skill("ship", "1. **Fetch.**\n2. **Push**, and\n   open the pull request.\n")
+        self.skill("deploy", "## 0. Look\n\n1. An item.\n9. An item.\n\n### 5. The port\n")
+
+    def skill(self, name, body):
+        self.write(f".agents/skills/{name}/SKILL.md", f"---\nname: {name}\n---\n\n{body}")
+
+    def finds(self, text, name="AGENTS.md"):
+        """The problems in a file with this text, without the line of the summary."""
+        path = self.write(name, text)
+        status, said = self.run_check()
+        path.unlink()
+        self.git("rm", "-q", "--cached", name)
+        lines = said.splitlines()
+        self.assertEqual(status, int(len(lines) > 1), said)
+        return lines[:-1]
+
+    def test_a_step_that_exists(self):
+        self.assertEqual(self.finds(
+            "See `ship` step 1, skill `ship`, step 2, and step 0 of `deploy`.\n"
+            'Then step 5 of skill `deploy`, `deploy` step 5 "port", and\n'
+            '`ship` step 2 "pull request".\n'), [])
+
+    def test_a_step_that_does_not_exist(self):
+        for text in ("See `ship` step 3.", "See skill `ship`, step 3.", "Step 3 of `ship`.",
+                     "Do step 3 of skill `ship`.", "See `ship`\nstep 3.", "`deploy` step 9"):
+            found = self.finds(text + "\n")
+            self.assertEqual(len(found), 1, text)
+            self.assertIn("AGENTS.md:1: ", found[0])
+        self.assertIn("Its steps: 0, 5", found[0])
+
+    def test_several_steps(self):
+        for text in ("`ship` steps 1 and 2", "`ship`, steps 1-2", "steps 1, 2 of `ship`",
+                     "`deploy` steps 0 to 5"):
+            self.assertEqual(self.finds(text + "\n"), [], text)
+        for text in ("`ship` steps 1 and 3", "`ship` steps 1-3", "steps 1, 2 and 3 of `ship`",
+                     "`ship` steps 3 or 1"):
+            found, = self.finds(text + "\n")
+            self.assertIn("no step 3", found)
+
+    def test_a_name_with_markup(self):
+        for text in ("**`ship`** step {}", "[`ship`](../a/SKILL.md) step {}",
+                     "[`ship`](../a/SKILL.md), step {}", "step {} of [`ship`](../a/SKILL.md)",
+                     "step {} of **`ship`**"):
+            self.assertEqual(self.finds(text.format(1) + "\n"), [], text)
+            self.assertEqual(len(self.finds(text.format(9) + "\n")), 1, text)
+
+    def test_headings_that_say_step(self):
+        self.skill("look", "## Step 1: Look\n\nx\n\n## Step 2 - Do\n\n1. An item.\n")
+        self.assertEqual(self.finds('`look` step 2 "do"\n'), [])
+        self.assertEqual(len(self.finds("`look` step 3\n")), 1)
+
+    def test_a_number_that_means_another_step_now(self):
+        found, = self.finds('See `ship` step 1 "push".\n')
+        self.assertIn("does not have the words push", found)
+
+    def test_a_skill_that_gets_other_steps(self):
+        self.write("wiki/page.md", "Follow `ship` step 2.\n")
+        self.assertEqual(self.run_check()[0], 0)
+        self.skill("ship", "1. **Do everything.**\n")
+        status, said = self.run_check()
+        self.assertEqual(status, 1)
+        self.assertIn("wiki/page.md:1: `ship` has no step 2", said)
+
+    def test_a_skill_that_is_a_link_to_a_copy(self):
+        self.write(".helen/skills/remote/far/SKILL.md", "1. One, not as `ship` step 9.\n")
+        (self.repo / ".agents/skills/far").symlink_to("../../.helen/skills/remote/far")
+        self.assertEqual(self.finds("`far` step 1\n"), [])
+        self.assertEqual(len(self.finds("`far` step 2\n")), 1)
+
+    def test_an_extension(self):
+        name = ".helen/skills/extensions/ship.md"
+        self.assertEqual(self.finds("- **Step 2:** run it.\n", name), [])
+        self.assertEqual(len(self.finds("- **Step 7:** run it.\n", name)), 1)
+        # It can have steps of its own, and name a step of another skill.
+        self.assertEqual(self.finds("Go to step 3.\n\n3. Mine. See `deploy` step 5.\n",
+                                    name), [])
+        self.assertEqual(self.finds("Step 7\n", ".helen/skills/extensions/gone.md"), [])
+        # A step of something else, and of the skill in words.
+        self.assertEqual(self.finds("In CI, step 8 of the workflow fails.\n", name), [])
+        self.assertEqual(len(self.finds("Step 8 of the shared skill.\n", name)), 1)
+
+    def test_what_is_not_a_reference(self):
+        self.assertEqual(self.finds(
+            "Step 9, `just` step 9, steps 9.\n\n```\n`ship` step 9\n```\n"
+            "`ship` step 9 <!-- step-refs: allow -->\n"), [])
+        self.assertEqual(self.finds("`ship` step 9\n", "vendor/page.md"), [])
+
+    def test_the_docs_of_helen(self):
+        self.script.REPO, self.script.SKILLS = ROOT, ROOT / ".agents/skills"
+        self.assertEqual(list(self.script.problems()), [])
+
+    def test_wrong_use(self):
+        self.assertEqual(self.run_check("update")[0], 2)
+
+    def test_outside_a_git_repository(self):
+        shutil.rmtree(self.repo / ".git")
+        status, said = self.run_check()
+        self.assertEqual(status, 2)
+        self.assertIn("git ls-files failed", said)
 
 
 if __name__ == "__main__":
