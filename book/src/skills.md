@@ -85,6 +85,7 @@ that is not listed here has no settings.
 | --- | --- | --- |
 | `repo` | the remote `origin` | `owner/name` on GitHub |
 | `base` | the default branch | the branch that work lands on |
+| `promote-to` | none | the branch that `base` is brought to with `--promote`, such as `"main"`. Both branches stay |
 | `protected` | `[]` | branches that are never deleted, in addition to `main`, `master` and the default branch |
 | `method` | `"auto"` | how to merge: `"merge"`, `"rebase"`, `"squash"` or `"auto"`. `"auto"` rebases a single commit, and uses a merge commit for several |
 | `checks` | `true` | set it to `false` if the repository has no CI checks |

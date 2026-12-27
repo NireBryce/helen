@@ -42,7 +42,10 @@ pull = state["pull"]
 if path in state["broken"]:
     fail("HTTP 502")
 if path == "":
-    finish({"default_branch": "main"})
+    finish({"default_branch": "main",
+            "delete_branch_on_merge": state.get("delete_on_merge", False)})
+if path.startswith("branches/"):
+    finish({"protected": state.get("branch_is_protected", True)})
 if path == "pulls/7/merge":
     if state["refuse_merge"]:
         fail("HTTP 405")
@@ -170,7 +173,7 @@ class ShipTest(unittest.TestCase):
         self.git("commit", "-qm", name, cwd=cwd)
         return self.git("rev-parse", "HEAD", cwd=cwd)
 
-    def ship(self, command, *args, repo=None, cwd=None):
+    def ship(self, command, *args, repo=None, cwd=None, stderr=""):
         (self.base / "state.json").write_text(json.dumps(self.state))
         (self.base / "log").write_text("")
         result = subprocess.run(
@@ -179,7 +182,10 @@ class ShipTest(unittest.TestCase):
             env=self.environment, cwd=cwd or self.base)
         self.state = json.loads((self.base / "state.json").read_text())
         self.log = (self.base / "log").read_text()
-        self.assertEqual(result.stderr, "", result.stdout)
+        if stderr:
+            self.assertIn(stderr, result.stderr)
+        else:
+            self.assertEqual(result.stderr, "", result.stdout)
         return result
 
     def ready(self, *args, timeout="60"):
@@ -216,6 +222,97 @@ class ShipTest(unittest.TestCase):
 
     def branches(self):
         return self.git("branch", "--format=%(refname:short)").splitlines()
+
+    # ---- promote: from the branch that work lands on to another one
+
+    PROMOTE = f'base = "{BRANCH}"\npromote-to = "main"\n'
+
+    def test_a_promotion_keeps_the_branch(self):
+        self.config(self.PROMOTE)
+        # Every open pull request goes to that branch. That is no problem here.
+        self.state["stacked"] = [{"number": 9}]
+        result = self.ready("--promote")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn("by merge", result.stdout)
+        self.assertIn(f"{BRANCH} is kept", result.stdout)
+        self.assertNotIn("is based on", result.stdout)
+        self.assertRegex(result.stdout, r"land 7 .*--promote\n")
+        self.assertEqual(self.log, "")
+        said = self.landed("--promote")
+        self.assertIn('"merge_method": "merge"', self.log)
+        self.assertIn(f"kept {BRANCH}", said)
+        self.assertNotIn("left to do", said)
+        self.assertTrue(self.on_origin())
+        self.assertIn(BRANCH, self.branches())
+        # The local copy of the other branch has moved too.
+        self.assertEqual(self.git("rev-parse", "main"),
+                         self.git("ls-remote", "origin", "refs/heads/main").split()[0])
+
+    def test_a_promotion_from_its_own_checkout(self):
+        self.config(self.PROMOTE)
+        self.git("switch", "-q", BRANCH)
+        self.landed("--promote")
+        self.assertEqual(self.git("branch", "--show-current"), BRANCH)
+
+    def test_a_promotion_has_to_be_asked_for(self):
+        self.config(self.PROMOTE)
+        self.not_ready("to promote feat/thing to main, pass --promote")
+        self.refused("pass --promote")
+
+    def test_only_the_landing_branch_is_promoted(self):
+        self.config('base = "other"\npromote-to = "main"\n')
+        self.not_ready("a promotion comes from other", "--promote")
+        self.refused("a promotion comes from other", "--head", self.head, "--promote")
+
+    def test_a_promotion_without_the_setting(self):
+        result = self.ship("ready", "--promote", stderr="set `promote-to`")
+        self.assertEqual(result.returncode, 1)
+        self.config(f'base = "{BRANCH}"\npromote-to = "{BRANCH}"\n')
+        result = self.ship("ready", "--promote", stderr="set `promote-to`")
+        self.assertEqual(result.returncode, 1)
+
+    def test_a_promotion_when_github_would_delete_the_branch(self):
+        self.config(self.PROMOTE)
+        self.state.update(delete_on_merge=True, branch_is_protected=False)
+        self.not_ready(f"GitHub would delete {BRANCH}", "--promote")
+        self.refused(f"GitHub would delete {BRANCH}", "--head", self.head, "--promote")
+        self.state["branch_is_protected"] = True
+        self.assertEqual(self.ready("--promote").returncode, 0)
+
+    def test_a_promoted_branch_that_is_gone(self):
+        self.config(self.PROMOTE)
+        self.state["auto_delete"] = True
+        said = self.landed("--promote", code=3)
+        self.assertIn(f"{BRANCH} is gone from origin", said)
+        self.assertIn(f"push origin {self.head}:refs/heads/{BRANCH}", said)
+
+    def test_a_promotion_checks_what_every_pull_request_needs(self):
+        self.config(self.PROMOTE)
+        self.state["checks"] = [check(conclusion="failure")]
+        self.not_ready("failed: test", "--promote")
+
+    def test_open_a_promotion(self):
+        self.config(self.PROMOTE)
+        before = self.git("ls-remote", "origin")
+        self.state["pull"]["state"] = "closed"
+        fields, said = self.opened("--promote", "--title", "Promote")
+        self.assertEqual((fields["head"], fields["base"]), (BRANCH, "main"))
+        self.assertRegex(said, r"ready 8 .*--promote\n")
+        self.assertEqual(self.git("ls-remote", "origin"), before)
+
+    def test_open_a_promotion_refuses(self):
+        self.config(self.PROMOTE)
+        self.commit("not pushed")
+        self.not_opened("is empty", "--promote", body=" ")
+        self.git("push", "-q", "origin", f"{BRANCH}:main", "--force")
+        self.not_opened(f"{BRANCH} has no commit that main lacks", "--promote")
+
+    def test_the_landing_branch_is_never_deleted(self):
+        """Also when it goes to another branch than the one in the settings."""
+        self.config(self.PROMOTE)
+        self.state["pull"]["base"]["ref"] = "other"
+        self.refused("is protected, and landing deletes the branch", "--head", self.head,
+                     "--base", "other")
 
     # ---- open
 
