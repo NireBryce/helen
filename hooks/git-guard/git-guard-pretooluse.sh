@@ -625,7 +625,7 @@ restored_files() {
 git_options='([[:space:]]+-[Cc][[:space:]]+[^[:space:]]+|[[:space:]]+-[^[:space:]]+)*'
 followed_re="(^|[^[:alnum:]_-])git${git_options}[[:space:]]+(reset|checkout|checkout-index|switch|clean|restore|rm|mv|stash|branch|update-ref)([[:space:]]|\$)"
 # Claude Code stops the hook after the seconds in its settings, and then runs the command
-# without a check. So ask before that.
+# without a check. So ask before that (§23 in helen's lessons).
 time_limit=20
 SECONDS=0
 

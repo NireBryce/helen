@@ -14,7 +14,8 @@ the hook does nothing, so it cannot loop.
 
 A turn is everything after the last message of the user. `git commit`, `push`, `merge`,
 `rebase` and `cherry-pick`, the `gh` commands that write to an issue or a pull request,
-`sed -i` and `tee` count as a change, and so do the `changing-commands` of the repository.
+a request of `gh api` that is not a GET, `sed -i` and `tee` count as a change, and so do
+the `changing-commands` of the repository.
 
 It is a reminder and not a gate: when it cannot read the transcript, it does nothing.
 """
@@ -27,8 +28,12 @@ PHRASE = "choices i made"
 EDIT_TOOLS = {"Edit", "Write", "MultiEdit", "NotebookEdit"}
 # `name=value` can come between the words, as in `just host=laptop switch`.
 CHANGES = re.compile("|".join([
-    r"(?:^|[^\w-])(?:git\s+(?:-C\s+\S+\s+)?(?:commit|push|merge|rebase|cherry-pick)\b"
+    r"(?:^|[^\w-])(?:git\s+(?:-[cC]\s+\S+\s+|--\S+\s+)*"
+    r"(?:commit|push|merge|rebase|cherry-pick)\b"
     r"|gh\s+(?:pr|issue)\s+(?:create|merge|close|comment|edit)\b"
+    # A field makes a request of `gh api` a POST, unless it says that it is a GET.
+    r"|gh\s+api\b(?![^|;&\n]*\s(?:-X|--method)[\s=]*GET\b)"
+    r"(?=[^|;&\n]*\s(?:-X|--method\b|-[fF]\b|--(?:raw-)?field\b|--input\b))"
     r"|sed\s+-[a-zA-Z]*i\b|tee\s)",
     *(r"(?:^|[^\w-])" + r"\s+(?:\w+=\S+\s+)*".join(map(re.escape, command.split()))
       + r"(?![\w-])" for command in CHANGING_COMMANDS if command.split())]))

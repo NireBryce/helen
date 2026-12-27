@@ -207,6 +207,11 @@ class ShortNamesTest(CheckCase):
         source = "try:\n    pass\nexcept OSError as e:\n    raise\n"
         self.assertEqual(self.names_in(source), ["e"])
 
+    def test_catches_names_in_patterns(self):
+        source = ("match value:\n    case [a, *b]: pass\n    case {'x': c, **d}: pass\n"
+                  "    case int() as e: pass\n    case [first, *_]: pass\n")
+        self.assertEqual(self.names_in(source), ["a", "b", "c", "d", "e"])
+
     def test_catches_function_class_and_import_alias_names(self):
         source = "import json as j\n\n\ndef f():\n    pass\n\n\nclass C:\n    pass\n"
         self.assertEqual(sorted(self.names_in(source)), ["C", "f", "j"])

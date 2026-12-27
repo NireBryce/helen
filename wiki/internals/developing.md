@@ -44,6 +44,10 @@ python3 -m unittest discover -t . -s tests
 To run a single file, name it:
 `python3 -m unittest tests.test_helen`.
 
+If you change a script that reads a language, such as the hooks for shell or `check_draft.py`
+for Markdown, also compare it with a program that knows the language, such as bash or a
+CommonMark parser, on generated input (§24). Add each difference that matters as a test.
+
 ## What the tests cover
 
 The text at the top of each test file says what the file covers. There are four groups:
