@@ -2,6 +2,12 @@
 
 _Last modified: 2026-12-26_
 
+<!-- block:llm-notice -- from .agents/blocks/llm-notice.md; edit it there -->
+
+_An LLM (Claude, through Claude Code) wrote this page. The maintainer checks it, but mistakes can slip through._
+
+<!-- /block:llm-notice -->
+
 This page has pairs of passages. The first of each pair is what an agent wrote, and the
 second is the same passage in plain prose. Read it when a problem in the table of the
 skill [`plain-prose`](../../plugins/docs-hygiene/skills/plain-prose/SKILL.md) is not

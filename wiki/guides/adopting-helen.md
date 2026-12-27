@@ -2,6 +2,12 @@
 
 _Last modified: 2026-12-27_
 
+<!-- block:llm-notice -- from .agents/blocks/llm-notice.md; edit it there -->
+
+_An LLM (Claude, through Claude Code) wrote this page. The maintainer checks it, but mistakes can slip through._
+
+<!-- /block:llm-notice -->
+
 This guide is for a repository that already has skills, hooks or workflows. It replaces
 them with helen's versions one at a time, so that you can review and revert each change
 separately. If your repository has none of these, the book's

@@ -2,6 +2,12 @@
 
 _Last modified: 2026-12-27_
 
+<!-- block:llm-notice -- from .agents/blocks/llm-notice.md; edit it there -->
+
+_An LLM (Claude, through Claude Code) wrote this page. The maintainer checks it, but mistakes can slip through._
+
+<!-- /block:llm-notice -->
+
 This page defines terms that helen introduced, with the newest first. If the page gets
 longer than its word limit, `concepts.py rotate` moves the oldest entries to the
 [glossary](glossary.md). The skill `wiki-concepts` explains how to add an entry.

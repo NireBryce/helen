@@ -1,5 +1,11 @@
 # Setting up helen
 
+<!-- block:llm-notice -- from .agents/blocks/llm-notice.md; edit it there -->
+
+_An LLM (Claude, through Claude Code) wrote this page. The maintainer checks it, but mistakes can slip through._
+
+<!-- /block:llm-notice -->
+
 ## What it needs
 
 - **Python 3.11 or newer, and git**, for every script. The scripts use no Python

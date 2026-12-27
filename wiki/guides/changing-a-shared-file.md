@@ -2,6 +2,12 @@
 
 _Last modified: 2026-12-27_
 
+<!-- block:llm-notice -- from .agents/blocks/llm-notice.md; edit it there -->
+
+_An LLM (Claude, through Claude Code) wrote this page. The maintainer checks it, but mistakes can slip through._
+
+<!-- /block:llm-notice -->
+
 This guide is for correcting a mistake in a skill, workflow, template, hook, rule or
 check that helen wrote into your repository. Do not edit the copy: `helen.py check` fails
 on an edit, and the next `sync` refuses to run. Make the change in helen, test it in your

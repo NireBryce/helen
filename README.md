@@ -1,6 +1,21 @@
 # helen
 
+<!-- block:llm-notice-full -- from .agents/blocks/llm-notice-full.md; edit it there -->
+
+**An LLM wrote this page.** Claude wrote it, through the maintainer's
+use of Claude Code, as it wrote the rest of the text in this
+repository: the README, `AGENTS.md`, the skills, the wiki and the book.
+The maintainer checks that it is factually correct and works to make it
+more readable than most LLM-written text, but mistakes still slip
+through, especially when the underlying model changes.
+
+<!-- /block:llm-notice-full -->
+
 Agent skills that work in any repo, with the scripts they run.
+
+helen comes from how [@NireBryce](https://github.com/NireBryce) works with repos: agent
+skills and memory go in the repo, and not in one person's local setup. The agents and
+people who contribute can then use them, instead of creating their own or guessing.
 
 A skill is a `SKILL.md` file that a coding agent loads when a task matches it. helen's
 skills are developed for use across several repos. Each repo keeps only what is specific

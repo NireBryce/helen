@@ -12,6 +12,7 @@ import json
 import re
 import subprocess
 import sys
+import tomllib
 import unittest
 from pathlib import Path
 
@@ -272,6 +273,32 @@ class ReadmeTest(unittest.TestCase):
             (ROOT / ".claude-plugin/marketplace.json").read_text())["plugins"]
         for plugin in plugins:
             self.assertIn(f"`{plugin['name']}`", text)
+
+
+class NoticeTest(unittest.TestCase):
+    """The README, each chapter and each wiki page say near the top that an LLM wrote them.
+    factcheck's check `blocks` compares the text with `.agents/blocks/`."""
+
+    def pages(self):
+        yield "llm-notice-full", ROOT / "README.md"
+        for page in sorted([*(ROOT / "book/src").rglob("*.md"),
+                            *(ROOT / "wiki").rglob("*.md")]):
+            if page.name != "SUMMARY.md" and not page.is_symlink():
+                yield "llm-notice", page
+
+    def test_each_page_has_the_notice(self):
+        for name, page in self.pages():
+            with self.subTest(page=str(page.relative_to(ROOT))):
+                lines = [line for line in page.read_text().splitlines() if line
+                         and not line.startswith("_Last modified: ")]
+                self.assertTrue(lines[0].startswith("# "))
+                self.assertTrue(lines[1].startswith(f"<!-- block:{name} "), lines[1])
+
+    def test_the_check_of_the_text_is_on(self):
+        config = tomllib.loads((ROOT / ".agents/factcheck").read_text())
+        self.assertEqual(config["blocks"]["dir"], ".agents/blocks")
+        for name in {name for name, _ in self.pages()}:
+            self.assertTrue((ROOT / f".agents/blocks/{name}.md").is_file())
 
 
 if __name__ == "__main__":

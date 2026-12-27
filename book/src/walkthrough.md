@@ -1,5 +1,11 @@
 # A walk-through
 
+<!-- block:llm-notice -- from .agents/blocks/llm-notice.md; edit it there -->
+
+_An LLM (Claude, through Claude Code) wrote this page. The maintainer checks it, but mistakes can slip through._
+
+<!-- /block:llm-notice -->
+
 This chapter copies two of helen's skills into a small repository. For the first skill,
 you copy it, write an extension for it, and see how helen reports an edit to the copy.
 The second one replaces a skill that the repository already has.

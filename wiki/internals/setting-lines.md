@@ -2,6 +2,12 @@
 
 _Last modified: 2026-12-27_
 
+<!-- block:llm-notice -- from .agents/blocks/llm-notice.md; edit it there -->
+
+_An LLM (Claude, through Claude Code) wrote this page. The maintainer checks it, but mistakes can slip through._
+
+<!-- /block:llm-notice -->
+
 Helen's workflows, templates, hooks, rules and checks contain lines that start with `#: `.
 `helen.py` reads them when it copies the file, and leaves them out of the copy. They
 declare the settings of the file, its path, and when a hook runs. You can also use them

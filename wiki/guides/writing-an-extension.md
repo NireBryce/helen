@@ -2,6 +2,12 @@
 
 _Last modified: 2026-12-26_
 
+<!-- block:llm-notice -- from .agents/blocks/llm-notice.md; edit it there -->
+
+_An LLM (Claude, through Claude Code) wrote this page. The maintainer checks it, but mistakes can slip through._
+
+<!-- /block:llm-notice -->
+
 An extension is a file in which you write what your repository adds to a shared skill,
 or does differently. The extension of the skill `<name>` is
 `.helen/skills/extensions/<name>.md`. The first step of the skill tells the agent to

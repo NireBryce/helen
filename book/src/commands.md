@@ -1,5 +1,11 @@
 # Commands
 
+<!-- block:llm-notice -- from .agents/blocks/llm-notice.md; edit it there -->
+
+_An LLM (Claude, through Claude Code) wrote this page. The maintainer checks it, but mistakes can slip through._
+
+<!-- /block:llm-notice -->
+
 All commands belong to one script, `helen.py`. In your repository, run the copy that
 `sync` wrote: `python3 .helen/helen.py <command>`. In a helen checkout, run
 `python3 scripts/helen.py <command>`.

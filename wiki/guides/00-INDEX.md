@@ -2,6 +2,12 @@
 
 _Last modified: 2026-12-26_
 
+<!-- block:llm-notice -- from .agents/blocks/llm-notice.md; edit it there -->
+
+_An LLM (Claude, through Claude Code) wrote this page. The maintainer checks it, but mistakes can slip through._
+
+<!-- /block:llm-notice -->
+
 These guides are for people and agents who use helen in a repository. Each one gives the
 steps for a task, and says how to make the decisions in it. For a list of all commands
 and settings, see the book's chapters on [commands](../../book/src/commands.md) and [the

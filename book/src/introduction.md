@@ -1,7 +1,12 @@
 # Introduction
 
-_An LLM (Claude, through Claude Code) wrote this book and the wiki, and mistakes can
-slip through. Where a page and the code disagree, trust the code._
+<!-- block:llm-notice -- from .agents/blocks/llm-notice.md; edit it there -->
+
+_An LLM (Claude, through Claude Code) wrote this page. The maintainer checks it, but mistakes can slip through._
+
+<!-- /block:llm-notice -->
+
+Where a page and the code disagree, trust the code.
 
 helen keeps files for coding agents in one repository, and copies the ones you choose
 into yours. The main kind of file is the **skill**: a `SKILL.md` with the steps for one
