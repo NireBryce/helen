@@ -1,5 +1,6 @@
 """docs-audit-all's doc_drift.py and doc_partition.py."""
 import importlib.util
+import json
 import os
 import subprocess
 import sys
@@ -122,6 +123,12 @@ class Drift(Fixture):
         said = self.run_("doc_drift.py", "--top", "2")
         self.assertIn("wiki/hot.md  [src/a/one.nix (1)]", said)
         self.assertIn("2 of 8 docs", said)
+
+    def test_json_has_every_doc(self):
+        rows = json.loads(self.run_("doc_drift.py", "--json", "--top", "1"))
+        self.assertEqual([row["doc"] for row in rows],
+                         [row["doc"] for row in doc_drift.rank(self.r)])
+        self.assertGreater(len(rows), 1)
 
 
 class Partition(Fixture):

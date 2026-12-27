@@ -24,6 +24,7 @@ Working in a repository as an agent.
 | [`planted-defects`](../../plugins/agent-workflow/skills/planted-defects/SKILL.md) | showing that a checker still catches what it should | |
 | [`propose-issue`](../../plugins/agent-workflow/skills/propose-issue/SKILL.md) | drafting an issue for a bug found along the way, and asking before filing it | `check_draft.py`, `find_issues.py` |
 | [`record-a-lesson`](../../plugins/agent-workflow/skills/record-a-lesson/SKILL.md) | writing down a mistake or a surprise, with a rule that prevents it, for the next session | |
+| [`repo-status`](../../plugins/agent-workflow/skills/repo-status/SKILL.md) | listing what is due: newer files in helen, old dates, open pull requests and docs whose code changed | `repo_status.py` |
 | [`ship`](../../plugins/agent-workflow/skills/ship/SKILL.md) | landing work through a pull request, one question to the user, the merge and the cleanup | `ship.py` |
 | [`suggest-features`](../../plugins/agent-workflow/skills/suggest-features/SKILL.md) | suggesting a feature for a tool when a missing one cost the agent extra steps, and filing it when asked | |
 | [`task-report`](../../plugins/agent-workflow/skills/task-report/SKILL.md) | keeping long evidence in a file while its task is open | |
@@ -128,6 +129,18 @@ that is not listed here has no settings.
 | `wiki` | `"wiki"` | the directory of the wiki |
 | `skip` | `["*-for-agents.md", "*-history.md"]` | pages to leave out |
 | `companion` | `["*"]` | pages whose history moves to a file `<page>-history.md` in the same folder. For any other page, a person decides where it goes |
+
+### `[repo-status]`
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `helen-days` | `7` | how many days after the last comparison with helen its files are due, if helen has newer commits |
+| `pull-days` | `7` | after how many days an open pull request is due |
+| `expires-days` | `21` | how many days before its expiry date something is due |
+| `drift-commits` | `20` | how many commits to the files that a doc cites make the doc due |
+| `dates` | `["Last checked: 90"]` | labels of dates in Markdown files, each with the number of days after which the date is due |
+| `exclude` | `[]` | starts of paths that are not read |
+| `command` | the path of the script | the command that shows the whole list in this repository, such as `just repo-status` |
 
 ### `[docs-audit-all]`
 

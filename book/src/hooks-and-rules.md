@@ -79,6 +79,10 @@ tells the agent that it did.
 | --- | --- | --- |
 | `trunk` | `"main"` | the branch that work is merged into |
 
+If the repository has the skill [`repo-status`](skills.md), the hook also runs its script, and
+adds one line when something is due. The script asks helen for its newest commit when the files
+from helen have not been compared with it for a week. Nothing else in the hook uses the network.
+
 To tell the agent more, add an executable file `.agents/hooks/session-start-extra`, in
 any language. The hook runs it at the top of the repository and adds its output. The
 file has 10 seconds to finish.

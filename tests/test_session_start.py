@@ -112,6 +112,25 @@ class SessionStartTest(unittest.TestCase):
         git(self.repo, "switch", "-qc", "dev")
         self.assertIn("behind origin/dev: 1 commit(s)", self.context())
 
+    def status_script(self, body):
+        script = self.repo / ".helen/skills/remote/repo-status/scripts/repo_status.py"
+        script.parent.mkdir(parents=True)
+        script.write_text(body)
+
+    def test_what_is_due(self):
+        self.status_script("import sys\nprint('2 thing(s) due', *sys.argv[1:])\n")
+        said = self.context()
+        self.assertIn("2 thing(s) due", said)
+        self.assertIn("--brief", said)
+
+    def test_nothing_is_due(self):
+        self.status_script("")
+        self.assertNotIn("repo-status", self.context())
+
+    def test_a_status_script_that_fails(self):
+        self.status_script("raise SystemExit('refusing: x')\n")
+        self.assertIn("repo-status failed", self.context())
+
     def test_outside_a_repository(self):
         self.assertIn("is not inside a git repository", self.context(self.tmp))
 
