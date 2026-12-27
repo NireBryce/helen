@@ -1,5 +1,6 @@
 """The hook `git-guard`, as `helen.py hooks sync` writes it, against throwaway git
-repositories. It needs bash, git and jq, and skips without them."""
+repositories. It needs bash and git, and skips without them."""
+import ast
 import json
 import os
 import pathlib
@@ -8,10 +9,11 @@ import subprocess
 import sys
 import tempfile
 import time
+import types
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-TOOLS = all(map(shutil.which, ("bash", "git", "jq")))
+TOOLS = all(map(shutil.which, ("bash", "git")))
 # A person's git config can sign commits, and would then wait for an approval.
 os.environ["GIT_CONFIG_GLOBAL"] = os.devnull
 os.environ["GIT_CONFIG_NOSYSTEM"] = "1"
@@ -30,7 +32,7 @@ message-commands = ["just agent commit"]
 
 def setUpModule():
     if not TOOLS:
-        raise unittest.SkipTest("needs bash, git and jq")
+        raise unittest.SkipTest("needs bash and git")
     git(REPO, "init", "-q")
     (REPO / ".helen").mkdir()
     (REPO / ".helen/config.toml").write_text(CONFIG)
@@ -335,11 +337,97 @@ class GitGuardPreToolUse(GuardCase):
 
     def test_a_command_that_takes_too_long_to_check_asks(self):
         repo = self.repo()
-        hurried = self.script.with_name("hurried.sh")
-        hurried.write_text(self.script.read_text().replace("time_limit=20", "time_limit=0"))
-        self.addCleanup(hurried.unlink)
+        hurried = self.changed_guard("TIME_LIMIT = 20", "TIME_LIMIT = 0")
         self.assertAsk(hurried, "git status; git reset --hard", "too long to check", cwd=repo)
         self.assertPass(hurried, "git status; git add x", cwd=repo)
+
+    def changed_guard(self, old, new):
+        """The hook in a folder of its own, with a change in git_guard.py."""
+        folder = pathlib.Path(tempfile.mkdtemp(prefix="git-guard-changed-"))
+        self.addCleanup(shutil.rmtree, folder, ignore_errors=True)
+        for name in (self.script.name, "git_guard.py", "shell_vars.py", "heredoc_data.py"):
+            shutil.copy(HOOKS / name, folder)
+        text = (folder / "git_guard.py").read_text()
+        self.assertIn(old, text)
+        (folder / "git_guard.py").write_text(text.replace(old, new))
+        return folder / self.script.name
+
+    def test_an_error_inside_the_guard_asks(self):
+        broken = self.changed_guard("def decide(payload):", "def decide(payload):\n    1 / 0")
+        self.assertAsk(broken, "git status", "ZeroDivisionError")
+        # Far more than Python follows into each other.
+        self.assertAsk(self.script, "git reset --hard " + '"$(' * 3000 + ')"' * 3000)
+
+    def test_a_clean_that_needs_no_force_asks(self):
+        self.assertAsk(self.script, "git -c clean.requireForce=false clean", cwd=self.repo())
+
+    def test_a_dry_run_discards_nothing(self):
+        repo = self.dirty_repo()
+        (repo / "new.txt").write_text("x\n")
+        for cmd in ("git clean -nfd", "git clean -f --dry-run", "git rm -n -f tracked.txt"):
+            with self.subTest(cmd):
+                self.assertPass(self.script, cmd, cwd=repo)
+
+    def test_a_guard_that_fails_says_so(self):
+        broken = self.changed_guard("def main():", "def main():\n    raise SystemExit(3)\n\n\ndef other():")
+        self.assertIn("NOT checked", run_guard(broken, bash_payload("git status"))[
+            "systemMessage"])
+
+    def test_what_only_prints_or_searches_is_no_git_command(self):
+        repo = self.dirty_repo()
+        for cmd in ('grep -rn "git reset --hard" docs', "rg 'git push --force' | head -5",
+                    "echo git reset --hard", 'printf "%s" "git stash drop"',
+                    'git log --grep "stash drop"', "git grep -n restore .",
+                    'git commit -m "say why git reset --hard is denied"',
+                    "git commit -m 'fix: a; git reset --hard; b'",
+                    "cat > notes.md <<'EOF'\ngit reset --hard\nEOF",
+                    'gh pr create --title x --body "asks before git push --force"',
+                    "git status # and not git reset --hard"):
+            with self.subTest(cmd):
+                self.assertPass(self.script, cmd, cwd=repo)
+
+    def test_what_can_run_the_text_makes_it_a_command_again(self):
+        repo = self.dirty_repo()
+        for cmd in ('echo "git reset --hard" | bash',
+                    "cat > do.sh <<'EOF'\ngit reset --hard\nEOF\nbash do.sh",
+                    "cat <<EOF\n$(git reset --hard)\nEOF", "echo `git reset --hard`",
+                    'echo "$(git reset --hard)"', "cat <(git reset --hard)",
+                    "x=$(git reset --hard)", 'eval "git reset --hard"',
+                    "printf tracked.txt | xargs git checkout --",
+                    'git submodule foreach "git reset --hard"',
+                    'git rebase --exec "git reset --hard" main',
+                    "python3 -c \"import os; os.system('git reset --hard')\"",
+                    "grep '$(' x; git reset --hard", "echo ${x:-$(git reset --hard)}"):
+            with self.subTest(cmd):
+                out = run_guard(self.script, bash_payload(cmd, repo))
+                self.assertIn((out or {}).get("hookSpecificOutput", {}).get(
+                    "permissionDecision"), ("ask", "deny"))
+
+    def test_words_are_read_as_the_shell_reads_them(self):
+        clean, dirty = self.repo(), self.dirty_repo()
+        spaced = dirty.with_name(dirty.name + " x")
+        dirty.rename(spaced)
+        self.addCleanup(shutil.rmtree, spaced, ignore_errors=True)
+        for cmd in ("git reset \\\n  --hard", "git reset --hard # a note", "\\git reset --hard",
+                    "git reset --ha''rd", 'git "reset" "--hard"', "git checkout 'tracked.txt'",
+                    "git checkout -- 'no such' tracked.txt"):
+            with self.subTest(cmd):
+                self.assertPass(self.script, cmd, cwd=clean)
+                self.assertDeny(self.script, cmd, "tracked.txt", cwd=spaced)
+        for cmd in (f"git -C '{spaced}' reset --hard", f'cd "{spaced}" && git checkout .'):
+            with self.subTest(cmd):
+                self.assertDeny(self.script, cmd, "tracked.txt", cwd=clean)
+                self.assertPass(self.script, cmd.replace(str(spaced), str(clean)), cwd=spaced)
+
+    def test_a_text_that_has_no_end_asks(self):
+        repo = self.repo()
+        for cmd in ("git reset --hard 'x", 'git reset --hard "$(x"', "git reset --hard <<EOF\nx",
+                    "git reset --hard ${x", "git reset --hard `x"):
+            with self.subTest(cmd):
+                self.assertAsk(self.script, cmd, cwd=repo)
+        for cmd in ("git status 'x", "git log <<EOF\nx"):
+            with self.subTest(cmd):
+                self.assertPass(self.script, cmd, cwd=repo)
 
     def test_untracked_only(self):
         # reset --hard leaves untracked files alone (-uno); clean deletes
@@ -1139,18 +1227,6 @@ class GitGuardPreToolUse(GuardCase):
             self.assertPass(self.script, cmd)
 
 
-def path_without_jq():
-    """A PATH holding symlinks to every tool the hooks use except jq --
-    jq usually shares a directory with the rest (/run/current-system/sw/
-    bin), so dropping a whole directory from PATH can't isolate it."""
-    directory = pathlib.Path(tempfile.mkdtemp(prefix="nojq-"))
-    for tool in ("bash", "cat", "git", "grep", "sed", "awk", "head", "wc",
-                 "env", "dirname", "hostname", "uname", "python3"):
-        found = shutil.which(tool)
-        if found:
-            (directory / tool).symlink_to(found)
-    return directory
-
 
 class TakingOneSide(GuardCase):
     """`checkout --ours` and `--theirs` on a path in conflict. Both sides are in the
@@ -1243,15 +1319,74 @@ class TakingOneSide(GuardCase):
                         "tracked.txt", cwd=repo)
 
 
-class MissingJq(unittest.TestCase):
-    def test_it_says_that_it_did_not_check(self):
-        directory = path_without_jq()
-        self.addCleanup(shutil.rmtree, directory, ignore_errors=True)
-        returncode, out = run_hook_raw(
-            HOOKS / "git-guard-pretooluse.sh", bash_payload("git reset --hard"),
-            {**os.environ, "PATH": str(directory)})
+class Launcher(unittest.TestCase):
+    """git-guard-pretooluse.sh, which only starts git_guard.py."""
+
+    def test_without_python_it_says_that_it_did_not_check(self):
+        with tempfile.TemporaryDirectory() as directory:
+            for name in ("bash", "cat"):
+                os.symlink(shutil.which(name), pathlib.Path(directory) / name)
+            returncode, out = run_hook_raw(
+                HOOKS / "git-guard-pretooluse.sh", bash_payload("git reset --hard"),
+                {**os.environ, "PATH": directory})
         self.assertEqual(returncode, 0)
-        self.assertIn("jq not on PATH", json.loads(out)["systemMessage"])
+        self.assertIn("python3 is missing", json.loads(out)["systemMessage"])
+
+    def test_an_old_python_can_read_it(self):
+        # macOS has 3.9, and a syntax error would let each command run.
+        for name in ("git_guard.py", "shell_vars.py", "heredoc_data.py"):
+            with self.subTest(name):
+                ast.parse((HOOKS / name).read_text(), feature_version=(3, 9))
+
+    def test_input_of_another_shape_is_no_command(self):
+        for payload in ({}, [], {"tool_input": None}, {"tool_input": {"command": 3}},
+                        {"tool_input": ["git reset --hard"]}):
+            with self.subTest(payload):
+                self.assertEqual(run_hook_raw(HOOKS / "git-guard-pretooluse.sh", payload),
+                                 (0, ""))
+
+
+class ReadsLikeBash(unittest.TestCase):
+    """The words that git_guard.py finds are the ones that bash passes on."""
+
+    LINES = (
+        "p a 'b c' \"d e\" \\f g\\ h 'i\\j' \"k\\\"l\"", "p a'b'\"c\"d '' \"\"", "p a#b # c; p d",
+        "p \\\n a \"b\\\nc\"", "p ~ ~/x \"~\" a~b --x=~", "p s@{1} {a} a{b}c \"{a,b}\" '*' \\$x '$x'",
+        "p a;p b && p c\np d", "p a >/dev/null 2>&1 b", "p a 3>&1 {fd}</dev/null b", "p a &>/dev/null b",
+        "p a <<<\"b c\" d", "p a <<EOF b\nx; p y '\nEOF\np c", "p a <<-'E F'\n\tx\n\tE F\np b",
+        "p a <<A <<B\n1\nA\n2\nB\np b", "if true; then p a; fi", "( p a ); { p b; }",
+        "! p a", "while p a; true; do p b; break; done", "p \\\\ \"\\\\\" '\\'", "p [ ] = % ^ + , : @", "p \u00fc")
+
+    def test_the_words(self):
+        module = types.ModuleType("git_guard")
+        exec(compile((HOOKS / "git_guard.py").read_text(), "git_guard.py", "exec"),
+             module.__dict__)
+        start = 'cd /; p() { printf "<" >&9; printf "%s|" "$@" >&9; printf ">" >&9; }\n'
+        for line in self.LINES:
+            with self.subTest(line):
+                words = [[word.text for word in command.words[1:]]
+                         for command in module.read_commands(line)
+                         if command.words[:1] and command.words[0].text == "p"]
+                with tempfile.TemporaryFile() as passed:
+                    subprocess.run(["bash", "-c", f"exec 9>&{passed.fileno()}\n{start}{line}"],
+                                   pass_fds=[passed.fileno()], check=False,
+                                   stdin=subprocess.DEVNULL, capture_output=True)
+                    passed.seek(0)
+                    real = passed.read().decode()
+                self.assertTrue(real)
+                self.assertEqual("".join(
+                    "<" + "".join(f"{word}|" for word in group or [""]) + ">"
+                    for group in words), real)
+
+    def test_a_word_that_only_the_shell_knows_is_not_certain(self):
+        module = types.ModuleType("git_guard")
+        exec(compile((HOOKS / "git_guard.py").read_text(), "git_guard.py", "exec"),
+             module.__dict__)
+        for word in ("$x", '"$x"', "${x}", "a$1", "$(p)", '"$(p)"', "`p`", "*", "a?", "[ab]",
+                     "{a,b}", "{1..3}", "~root", "<(p)", "$((1+1))", "$@", "a\"$x\"b", "$'a'"):
+            with self.subTest(word):
+                command, = module.read_commands(f"p {word}")
+                self.assertFalse(command.words[1].sure)
 
 
 class ShellVars(unittest.TestCase):

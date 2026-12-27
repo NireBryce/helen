@@ -134,8 +134,9 @@ A script says when it runs with a line `#: on: <event> [<tools>] [<seconds>]`. s
 an entry only where none runs the script yet, and changes nothing else in the
 settings. It takes the entry out again with the script. `check` fails when a hook does
 not run any more, or when these settings turn all hooks off, because a guard that is off
-looks the same as one that has nothing to say. It does not read a person's own settings. From another repository, a name is that of the file, and the entries are those
-of its settings.
+looks the same as one that has nothing to say. It does not read a person's own settings.
+From another repository, a name is that of the file, and the entries are those of its
+settings.
 
 `rules` writes files with `paths:` into `.claude/rules/helen/`, beside the rules of the
 repository and never over them:

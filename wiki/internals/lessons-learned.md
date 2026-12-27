@@ -47,9 +47,9 @@ you are about to do.
 
 ## Before you change a hook
 
-- **§22** A hook sees the state from before the command — Follow what the earlier parts of a command do before you judge a later one. Seen: 2026-12-27, `git-guard` had to learn to count a restored stash, a switch and a reset in the same command (55eb5ff). Home: `hooks/git-guard/git-guard-pretooluse.sh`. Enforced: `tests/test_git_guard.py`.
-- **§23** A hook that takes too long does not count — Start no program for each line of a command, and answer before the limit in the settings. Seen: 2026-12-27, `git-guard` needed 5 seconds for 100 lines that name git, and its limit is 30 seconds (0569fdb). Home: `hooks/git-guard/git-guard-pretooluse.sh`. Enforced: `tests/test_git_guard.py`.
-- **§24** Examples that you think of are not enough — Compare a script that reads a language, such as shell or Markdown, with a program that knows it, on generated input. Seen: 2026-12-27, a comparison of `shell_vars.py` with bash, and of `check_draft.py` with a parser of CommonMark, found cases that the tests did not have (ab89c09). Home: `wiki/internals/developing.md`. Enforced: none.
+- **§22** A hook sees the state from before the command — Follow what the earlier parts of a command do before you judge a later one. Seen: 2026-12-27, `git-guard` had to learn to count a restored stash, a switch and a reset in the same command (55eb5ff). Home: `hooks/git-guard/git_guard.py`. Enforced: `tests/test_git_guard.py`.
+- **§23** A hook that takes too long does not count — Start no program for each line of a command, and answer before the limit in the settings. Seen: 2026-12-27, `git-guard` needed 5 seconds for 100 lines that name git, and its limit is 30 seconds (0569fdb). Home: `hooks/git-guard/git_guard.py`. Enforced: `tests/test_git_guard.py`.
+- **§24** Examples that you think of are not enough — Compare a script that reads a language, such as shell or Markdown, with a program that knows it, on generated input. Seen: 2026-12-27, a comparison of `shell_vars.py` with bash, and of `check_draft.py` with a parser of CommonMark, found cases that the tests did not have (ab89c09). Home: `wiki/internals/developing.md`. Enforced: `tests/test_git_guard.py` compares `git_guard.py` with bash, on examples from such a comparison.
 
 ## Before you write a test
 

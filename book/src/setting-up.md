@@ -14,7 +14,7 @@ _An LLM (Claude, through Claude Code) wrote this page. The maintainer checks it,
   `propose-issue`, `ship` and `use-a-worktree`. Sign it in to an account that can read
   the repository. `ship` also opens and merges pull requests, so it needs an account that
   can write to the repository.
-- **`jq`**, for the hooks `git-guard`, `nix-untracked` and `untrusted-output`.
+- **`jq`**, for the hooks `nix-untracked` and `untrusted-output`.
 - **`claude`**, for one optional part of the skill `wiki-concepts`, in which a small
   model checks definitions. The skill asks before it uses the model, and never uses it
   in CI.

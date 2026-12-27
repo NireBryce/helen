@@ -127,6 +127,7 @@ you saw: if the settings file or the hook changes first, `sync` refuses again.
 ```console
 $ python3 .helen/helen.py hooks sync --seen c9c52dc903
 wrote .agents/hooks/git-guard-pretooluse.sh
+wrote .agents/hooks/git_guard.py
 wrote .agents/hooks/heredoc_data.py
 wrote .agents/hooks/shell_vars.py
 wrote .claude/settings.json
@@ -256,6 +257,7 @@ verified = "CI runs `make test`. Say here what it cannot see."
 ```console
 $ python3 .helen/helen.py hooks sync
 removed .agents/hooks/git-guard-pretooluse.sh, which is not listed any more
+removed .agents/hooks/git_guard.py, which is not listed any more
 removed .agents/hooks/heredoc_data.py, which is not listed any more
 removed .agents/hooks/shell_vars.py, which is not listed any more
 wrote .claude/settings.json
