@@ -104,7 +104,8 @@ jobs, the inputs of each action, messages, and commands. It names the places in
 the repository that describe the old one, and each action whose version would
 change. It reads the text of a workflow and does not run it, so read the old one
 too. Then it prints a key. sync changes a file that it did not write only with
-that key, --seen KEY, and only when git holds the workflow that it replaces.
+that key, --seen KEY, and only when git holds the workflow that it replaces. For a
+file that sync wrote before, compare prints the whole change, and no key is needed.
 
 `templates` works in the same way, with these differences:
 
@@ -132,8 +133,8 @@ The forms that are not listed stay as they are.
 A script says when it runs with a line `#: on: <event> [<tools>] [<seconds>]`. sync adds
 an entry only where none runs the script yet, and changes nothing else in the
 settings. It takes the entry out again with the script. `check` fails when a hook does
-not run any more, because a guard that is off looks the same as one that has nothing to
-say. From another repository, a name is that of the file, and the entries are those
+not run any more, or when these settings turn all hooks off, because a guard that is off
+looks the same as one that has nothing to say. It does not read a person's own settings. From another repository, a name is that of the file, and the entries are those
 of its settings.
 
 `rules` writes files with `paths:` into `.claude/rules/helen/`, beside the rules of the
@@ -170,6 +171,7 @@ import importlib.util
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -377,8 +379,14 @@ def clone(source, wanted, commit, scratch):
 def local_source(path):
     """A local helen checkout -> (path, commit, or None when it is dirty)."""
     checkout = Path(git("rev-parse", "--show-toplevel", cwd=path))
-    dirty = git("status", "--porcelain", cwd=checkout)
-    return checkout, None if dirty else git("rev-parse", "HEAD", cwd=checkout)
+    if git("status", "--porcelain", cwd=checkout):
+        return checkout, None
+    commit = git("rev-parse", "HEAD", cwd=checkout)
+    if git("remote", cwd=checkout) and not git(
+            "for-each-ref", "--contains", commit, "refs/remotes", cwd=checkout):
+        print(f"note: {commit[:12]} is in no remote branch that {checkout} knows. Push it "
+              "before you commit the copies, or the next sync fails for everybody else")
+    return checkout, commit
 
 
 def check_links_free(target, replaced):
@@ -785,6 +793,9 @@ SETTINGS = ".claude/settings.json"
 RULE_FOLDERS = (".agents/rules", ".claude/rules")
 REPOSITORY = re.compile(r"[A-Za-z0-9][\w.-]*/[\w.-]+")
 COMMIT = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
+# A file below a folder such as `.agents` in a command, from that folder on. The path can
+# be relative, and can have such a folder more than once.
+NAMED_FILE = re.compile(r"(?<![\w.-])(?=(\.[\w-]+/[\w./-]+))")
 RUNS = re.compile(r"^#: on: (\w+)(?: ([A-Za-z_][\w|.*]*))?(?: (\d+))?$", re.M)
 # `uses:` with an action on GitHub. One that starts with `./` or `docker://` is
 # not one, and neither is a line that is a comment.
@@ -1223,6 +1234,11 @@ class ClaudeSettings:
         except (ValueError, AttributeError, TypeError) as error:
             sys.exit(f"cannot read {self.shown}: {error}")
 
+    def all_off(self):
+        """What to tell the user when no hook runs, or ""."""
+        return (f"{self.shown} turns every hook off, with `disableAllHooks`"
+                if self.data.get("disableAllHooks") is True else "")
+
     def commands(self, place):
         """[(event, group, hook)] of the hooks that run this file."""
         file = os.path.realpath(self.top / place)
@@ -1231,7 +1247,7 @@ class ClaudeSettings:
                 for group in groups for hook in group.get("hooks", [])
                 # The folder in the command can be a link to the one of the file.
                 if any(os.path.realpath(self.top / named) == file for named
-                       in re.findall(r"/(\.[\w-]+/[\w./-]+)", hook.get("command", "")))]
+                       in NAMED_FILE.findall(hook.get("command", "")))]
 
     def runs_of(self, place):
         return [(event, group.get("matcher") or "", hook.get("timeout", 0))
@@ -1370,6 +1386,7 @@ class Managed:
                 found += self.pin_problems(path)
         if self.lock.get("runs"):
             settings = ClaudeSettings(self.target.top)
+            found += filter(None, [settings.all_off()])
             for place, runs in self.lock["runs"].items():
                 found += [f"{Path(place).name} does not run on {when(event, tools)}, "
                           f"by {settings.shown}; {command}"
@@ -1439,6 +1456,12 @@ class Plan:
         self.replaced = [
             name for name in self.texts if self.shown(name) not in owned
             and (self.path(name).exists() or self.path(name).is_symlink())]
+        # What sync wrote before, and would change or remove now.
+        self.rewritten = [
+            name for name, text in self.texts.items() if self.shown(name) in owned
+            and self.path(name).is_file()
+            and self.path(name).read_text(errors="replace") != text]
+        self.removed = sorted(set(owned) - set(map(self.shown, self.texts)))
         self.notes = {"actions": self.version_notes, "rules": self.rule_notes,
                       "templates": self.template_notes, "checks": self.check_notes}.get(
                           managed.kind.name, list)()
@@ -1469,6 +1492,8 @@ class Plan:
         self.runs = {self.shown(name): self.setup.runs[name] for name in self.texts}
         self.added = [(place, *run) for place, runs in self.runs.items()
                       for run in runs if not self.claude.has(place, *run[:2])]
+        if self.runs and self.claude.all_off():
+            self.notes = [*self.notes, self.claude.all_off()]
 
     def check_neighbors(self):
         """Refuse a script that uses one beside it which is not listed."""
@@ -1569,9 +1594,17 @@ class Plan:
         return []
 
 
+def show_change(old, new):
+    for line in difflib.unified_diff(old.splitlines(), new.splitlines(), "old", "new",
+                                     lineterm="", n=1):
+        print(f"    {line}")
+
+
 def show_comparison(plan, name):
     managed, shown = plan.managed, plan.shown(name)
-    texts = plan.path(name).read_text(errors="replace"), plan.texts[name]
+    # A link can lead to nothing.
+    texts = (plan.path(name).read_text(errors="replace")
+             if plan.path(name).exists() else ""), plan.texts[name]
     describe = {"actions": behaviors, "templates": outline}.get(managed.kind.name)
     old, new = map(describe, texts) if describe else ([], [])
     gone = [line for line in old if line not in new]
@@ -1585,9 +1618,7 @@ def show_comparison(plan, name):
             print(f"  + {line}")
     if describe is not behaviors:
         print("  the whole change:")
-        for line in difflib.unified_diff(*(text.splitlines() for text in texts),
-                                         "old", "new", lineterm="", n=1):
-            print(f"    {line}")
+        show_change(*texts)
         name_sections(managed.target, gone)
     name_places(managed.target, shown, gone)
 
@@ -1655,6 +1686,11 @@ def cmd_compare(args):
     for place, event, tools, _ in plan.added:
         print(f"{plan.claude.shown} would run {Path(place).name} on "
               + when(event, tools))
+    for name in plan.rewritten:
+        print(f"{plan.shown(name)}, which sync wrote, would change:")
+        show_change(plan.path(name).read_text(errors="replace"), plan.texts[name])
+    for shown in plan.removed:
+        print(f"{shown}, which sync wrote, would be removed")
     for note in plan.notes:
         print(note)
     if plan.key():
@@ -1663,6 +1699,9 @@ def cmd_compare(args):
               f"of it.\nA setting can keep what it has (`{command} list` has them). "
               f"To go on, run {command} sync\nwith the same options and --seen "
               + plan.key())
+    elif plan.rewritten or plan.removed:
+        print(f"\nTo go on, run {managed.kind.name} sync with the same options. It needs "
+              "no key,\nbecause it changes only what sync wrote")
     else:
         print("nothing that this repository has changes")
     return 0
@@ -1702,14 +1741,22 @@ def remove_unlisted(plan):
 
 def write_files(plan):
     for name, text in plan.texts.items():
-        path = plan.path(name)
+        path, link = plan.path(name), ""
         path.parent.mkdir(parents=True, exist_ok=True)
+        if path.is_symlink():
+            # Writing through it would change the file that it leads to, which can be
+            # outside the repository.
+            link = os.readlink(path)
+            path.unlink()
         if not path.is_file() or path.read_text() != text:
             path.write_text(text)
             print(f"wrote {plan.shown(name)}")
         if text.startswith("#!"):
             path.chmod(path.stat().st_mode | 0o111)
-        if name in plan.replaced:
+        if link:
+            print(f"  it was a link to {link}, which is still there"
+                  if (path.parent / link).exists() else f"  it was a link to {link}")
+        elif name in plan.replaced:
             print(f"  to read the old one, run git show HEAD:{plan.shown(name)}")
 
 
@@ -1751,6 +1798,10 @@ def cmd_write(args):
     else:
         origin = "uncommitted edits"
     print(f"synced {len(managed.names)} {managed.kind.word}(s) from {origin}")
+    if plan.claude and plan.rewritten:
+        print("left to do: read what changed in the hooks, because Claude Code runs them "
+              "from now on: git diff -- "
+              + shlex.join(plan.shown(name) for name in plan.rewritten))
     for need in [*plan.needs, *plan.notes]:
         print(f"left to do: {need}")
     return 0

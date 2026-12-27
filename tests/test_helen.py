@@ -107,6 +107,15 @@ class SyncTest(Base):
         self.assertIn("Claude Code does not see one", self.ok("sync"))
         self.fails("Claude Code does not see one", "check")
 
+    def test_a_commit_of_a_checkout_that_nobody_pushed(self):
+        git(self.tmp, "clone", "-q", str(self.source), "fork")
+        fork = self.tmp / "fork"
+        self.assertNotIn("note:", self.ok("sync", "--from", str(fork)))
+        write(fork / "new", "x\n")
+        git(fork, "add", ".")
+        git(fork, "commit", "-qm", "only here")
+        self.assertIn("is in no remote branch", self.ok("sync", "--from", str(fork)))
+
     def test_the_copied_tool_checks_without_helen(self):
         self.ok("sync")
         shutil.rmtree(self.source)

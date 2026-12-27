@@ -147,6 +147,82 @@ class HooksTest(HooksBase):
         (self.repo / ".agents/hooks/guard.sh").chmod(0o644)
         self.fails(".agents/hooks/guard.sh is not executable", "check")
 
+    def test_check_finds_that_all_hooks_are_off(self):
+        self.sync()
+        self.settings.write_text(json.dumps({**self.read_settings(),
+                                             "disableAllHooks": True}))
+        self.fails(".claude/settings.json turns every hook off, with `disableAllHooks`",
+                   "hooks", "check")
+        self.save()
+        self.assertIn("left to do: .claude/settings.json turns every hook off",
+                      self.sync())
+        self.settings.write_text(json.dumps({**self.read_settings(),
+                                             "disableAllHooks": False}))
+        self.ok("hooks", "check")
+
+    def test_a_hook_that_already_runs_by_a_relative_path(self):
+        for command in ("bash .agents/hooks/guard.sh", "./.agents/hooks/guard.sh",
+                        ".agents/hooks/guard.sh",
+                        "sh '.agents/hooks/guard.sh' --fast",
+                        "/home/user/.config/x/.agents/hooks/guard.sh"):
+            with self.subTest(command):
+                write(self.settings, json.dumps({"hooks": {
+                    "PreToolUse": [{"matcher": "Bash", "hooks": [
+                        {"type": "command", "command": command}]}],
+                    "Stop": [{"hooks": [{"type": "command", "command": command}]}]}}))
+                self.assertNotIn("would run", self.ok("hooks", "compare"))
+        write(self.settings, json.dumps({"hooks": {"Stop": [{"hooks": [
+            {"type": "command", "command": "bash old.agents/hooks/guard.sh"}]}]}}))
+        self.assertIn("would run guard.sh on Stop", self.ok("hooks", "compare"))
+
+    def test_a_script_that_is_a_link(self):
+        outside = self.tmp / "outside.sh"
+        write(outside, "mine\n")
+        script = self.repo / ".agents/hooks/guard.sh"
+        script.parent.mkdir(parents=True)
+        script.symlink_to(outside)
+        self.save()
+        said = self.sync()
+        self.assertIn(f"it was a link to {outside}, which is still there", said)
+        self.assertEqual(outside.read_text(), "mine\n")
+        self.assertFalse(script.is_symlink())
+        self.ok("hooks", "check")
+        script.write_text("changed\n")
+        self.fails("edited: .agents/hooks/guard.sh", "check")
+
+    def test_a_script_that_is_a_link_to_nothing(self):
+        script = self.repo / ".agents/hooks/guard.sh"
+        script.parent.mkdir(parents=True)
+        script.symlink_to("gone.sh")
+        self.save()
+        self.assertIn("would be replaced", self.ok("hooks", "compare"))
+        self.sync()
+        self.assertIn('echo "stop"', script.read_text())
+        self.assertFalse((script.parent / "gone.sh").exists())
+
+    def test_compare_shows_a_newer_version_of_what_sync_wrote(self):
+        self.sync()
+        self.assertIn("nothing that this repository has changes",
+                      self.ok("hooks", "compare", "--update"))
+        write(self.source / "hooks/guard/guard.sh", GUARD.replace("echo", "printf"))
+        self.commit("newer")
+        said = self.ok("hooks", "compare", "--update")
+        self.assertIn(".agents/hooks/guard.sh, which sync wrote, would change:", said)
+        self.assertIn('    -echo "stop"\n', said)
+        self.assertIn('    +printf "stop"\n', said)
+        self.assertNotIn("nothing that this repository has changes", said)
+        self.assertNotIn("--seen", said)
+        # Claude Code runs the new script from the next command on.
+        self.assertIn("left to do: read what changed in the hooks",
+                      self.ok("hooks", "sync", "--update"))
+        self.assertNotIn("read what changed", self.ok("hooks", "sync"))
+
+    def test_compare_names_a_file_that_goes(self):
+        self.sync()
+        self.table("[hooks]\nscripts = []\n")
+        self.assertIn(".agents/hooks/guard.sh, which sync wrote, would be removed",
+                      self.ok("hooks", "compare"))
+
     def test_a_hook_that_is_not_listed_any_more(self):
         write(self.settings, json.dumps(OWN))
         self.save()

@@ -33,9 +33,15 @@ change your other settings.
 
 When you remove a hook from the list, `hooks sync` deletes its scripts and its entry.
 
-`check` fails when the entry is missing or the script is not executable. Claude Code
-gives no error for a missing entry, so without `check` you might not notice that a guard
-has stopped running.
+`check` fails when the entry is missing, when the script is not executable, or when
+`.claude/settings.json` turns all hooks off with `disableAllHooks`. Claude Code gives no
+error for any of these, so without `check` you might not notice that a guard has stopped
+running. `check` does not read your own settings, in `.claude/settings.local.json` or in
+your home folder, and they can turn hooks off too.
+
+After an update, read `git diff` before you go on. Claude Code runs the new version of a
+hook from the next command on. To read the change before it is written, run
+`hooks compare --update`.
 
 A hook runs only in Claude Code, and only for the tools that its entry names. If an
 agent uses another program or another tool to run a command, the hook does not run.
