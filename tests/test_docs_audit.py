@@ -109,6 +109,15 @@ class Drift(Fixture):
         self.assertEqual(rows["wiki/types.md"]["top"],
                          [("@types/app/one.d.ts", 1)])
 
+    def test_a_path_that_git_would_quote(self):
+        write(self.r, "src/\u00fc/one.nix", "1\n")
+        write(self.r, "wiki/letters.md",
+              "_Last modified: 2026-01-10_\n\nSee `src/\u00fc/one.nix`.\n")
+        git(self.r, "add", "-A")
+        git(self.r, "commit", "-qm", "letters", date="2026-02-02")
+        rows = {row["doc"]: row for row in doc_drift.rank(self.r)}
+        self.assertEqual(rows["wiki/letters.md"]["top"], [("src/\u00fc/one.nix", 1)])
+
     def test_cli_exits_zero(self):
         said = self.run_("doc_drift.py", "--top", "2")
         self.assertIn("wiki/hot.md  [src/a/one.nix (1)]", said)

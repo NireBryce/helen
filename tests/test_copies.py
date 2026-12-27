@@ -16,6 +16,7 @@ SHARED = {"visible": [SHIP, READ_HANDOFF,
                       SKILLS / "investigate-bug/scripts/find_records.py",
                       SKILLS / "propose-issue/scripts/find_issues.py"],
           "quoted": [SHIP, READ_HANDOFF],
+          "reason": [SHIP, SKILLS / "investigate-bug/scripts/find_records.py"],
           "INLINE_CODE": [SHIP, SKILLS / "propose-issue/scripts/check_draft.py"]}
 
 

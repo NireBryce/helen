@@ -1,6 +1,6 @@
 # Developing helen
 
-_Last modified: 2026-12-26_
+_Last modified: 2026-12-27_
 
 This page explains how to run helen's tests, what CI runs, and how to get a change
 merged.
@@ -17,8 +17,8 @@ merged.
 ## What you need
 
 Install Python 3.11 or newer, git, bash and `jq`. helen has no other dependencies and no
-build step. Without `jq`, the tests of the hooks are skipped, and the result still says
-`OK`.
+build step. Without `jq`, the tests of the hooks that need it are skipped, and the result
+still says `OK`.
 
 ## Run the tests
 
@@ -39,14 +39,17 @@ Its exit status is not 0 if a test in any file failed. To run a single file, nam
 
 ## What the tests cover
 
-The text at the top of each test file says what the file covers. There are three groups:
+The text at the top of each test file says what the file covers. There are four groups:
 
 - **Tests of a skill's script**, such as `tests/test_ship.py`. They create a temporary
   repository and replace `gh` and `claude` with fake programs, so they never contact
   GitHub or run a model.
 - **Tests of `helen.py`**, in `tests/test_helen.py`, `tests/test_actions.py`,
-  `tests/test_templates.py` and `tests/test_hooks.py`. They create a small copy of helen
-  and a repository that uses it.
+  `tests/test_templates.py`, `tests/test_hooks.py` and `tests/test_sync_all.py`. They
+  create a small copy of helen and a repository that uses it.
+- **Tests of the hooks and checks**, in `tests/test_git_guard.py`,
+  `tests/test_reminders.py`, `tests/test_session_start.py` and `tests/test_checks.py`.
+  They run each script in the form that `helen.py` writes into a repository.
 - **Tests of helen's own files.** `tests/test_skills.py` checks the format of each
   skill, `tests/test_copies.py` checks functions that are copied between scripts, and
   `tests/test_docs.py` and `tests/test_book.py` check the [docs](../meta/00-INDEX.md).
@@ -70,7 +73,8 @@ change one, [check it with `actionlint`](adding-a-shared-file.md#check-it).
 ## Get a change merged
 
 1. Create a worktree with a new branch. The skill `use-a-worktree` has the steps.
-2. Write a test that fails without your change.
+2. Write a test that fails without your change. If the test expects success before a time
+   limit, make the limit long, because a CI runner can be slow (§10).
 3. Make the change.
 4. Correct the docs in the same pull request. The skill `docs-sync` explains how to find
    the pages.

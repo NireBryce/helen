@@ -12,7 +12,7 @@ when_to_use: Asked to audit the docs, or to find stale or wrong docs everywhere,
 
 Use this skill when the user asks for an audit of the docs across the repository: each claim in
 the wiki, the rule files, the skills and `AGENTS.md`, checked against the source. That request
-covers the agents that steps 3 and 4 start.
+is also the permission to start the agents in steps 3 and 4.
 
 Do not use it for:
 
@@ -44,8 +44,8 @@ against the source.
 
 ## Steps
 
-1. **Collect leads.** Run the repository's checks on its docs, and keep the output. These are
-   leads, and not findings.
+1. **Collect leads.** Run the repository's checks on its docs, and keep the output. Check each
+   problem that they report against the source before you correct anything.
 
 2. **Rank the docs, and split them:**
 
@@ -56,11 +56,19 @@ against the source.
 
    The first ranks docs by how often the files that they cite changed since the doc did. Audit
    the top of that list first. The second gives every doc exactly one owner, in groups of about
-   the same length, and fails when it cannot. A page stays with its short version for agents
-   and its history. `--help` says which docs there are, and which settings change that.
+   the same length, and fails when it cannot. A page `X.md` stays with `X-for-agents.md` and
+   `X-history.md`.
+
+   **Check that no doc is missing from the groups.** By default, the scripts read only the
+   Markdown files at the top, in `docs/`, `doc/` and `wiki/`, the rules and skills in
+   `.agents/`, and helen's extensions. They leave out every other folder, such as
+   `.claude/rules/` or `book/`. Compare the groups with `git -C <repo> ls-files '*.md'`. If a
+   doc is missing, set `docs` in the repository's `config.toml`, as the text at the top of
+   `<skill>/scripts/docscope.py` describes, or add the file to a group yourself.
 
    A skill that is a link to a shared copy is not in the groups, because an edit to the copy is
-   lost. Its extension is. When a shared skill is wrong, correct it where it comes from.
+   lost. The extension of that skill is in the groups. When a shared skill is wrong, correct it
+   where it comes from.
 
 3. **Start one agent for each group**, in the background, each with files of its own. Use this
    prompt:
@@ -77,8 +85,8 @@ against the source.
 
    When the repository has concept pages (skill `wiki-concepts`), their owner uses that skill's
    relevance pass on every entry, and does not read each `Where` file whole. That pass calls a
-   small model, so ask the user for its route before you start the agents, and put the answer
-   in the prompt. On "not now", the owner reads what `concepts.py brief --all` prints.
+   small model, so ask the user which route to use before you start the agents, and put the
+   answer in the prompt. On "not now", the owner reads what `concepts.py brief --all` prints.
 
 4. **Run a second pass.** Where an agent checked a large group only for paths, names and counts,
    start a fresh one to check behavior: does the code do what the prose says?

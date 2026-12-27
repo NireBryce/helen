@@ -97,11 +97,12 @@ repository that needed it.
 5. **Write the shared skill** in the plugin for the tool it is about, as
    `AGENTS.md` says: first step reads the extension, no repository's names, no
    incident history. Link it from `.agents/skills/<name>`. A new plugin needs a
-   `plugin.json` and an entry in `.claude-plugin/marketplace.json`. Add the
-   skill to `book/src/skills.md`, in the table of its plugin, and its settings below.
+   `plugin.json`, an entry in `.claude-plugin/marketplace.json`, a section in
+   `book/src/skills.md` and a row in `README.md`. Add the skill to
+   `book/src/skills.md`, in the table of its plugin, and its settings below.
 
    Correct what step 4 showed to be wrong, and otherwise keep the skill's scope.
-   A new case or section hides in a diff that a reviewer reads as a move, so
+   A reviewer who reads the diff as a move can miss a new case or section, so
    put it in a later PR, or ask the user first.
 
 6. **Run the tests**, including new ones for the script that show it failing on

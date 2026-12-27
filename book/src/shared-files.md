@@ -1,13 +1,13 @@
 # Sharing hooks, rules and templates
 
 helen also has files that are not skills: GitHub Actions workflows, templates for pull
-requests and issues, and hooks and rules for Claude Code. This chapter adds a hook, a
-rule and a template to a repository that already has settings for Claude Code. When one
-of these files would change something that you already have, helen shows you the change
-and waits for your confirmation.
+requests and issues, hooks and rules for Claude Code, and scripts that check a
+repository. This chapter adds a hook, a rule and a template to a repository that already
+has settings for Claude Code. When one of these files would change something that you
+already have, helen shows you the change and waits for your confirmation.
 
-Read [A walk-through](walkthrough.md) first. This chapter reads its blocks in the same
-way, and starts again in an empty directory.
+Read [A walk-through](walkthrough.md) first. The blocks in this chapter work in the same
+way. Start again in an empty directory.
 
 ## Create the example repository
 
@@ -66,7 +66,8 @@ synced 0 skill(s) from helen 28fad7beba54
 
 `helen.py sync` copies only skills and `helen.py` itself. Hooks, rules and templates
 have separate commands: `helen.py hooks sync`, `helen.py rules sync` and
-`helen.py templates sync`.
+`helen.py templates sync`. This chapter runs them one at a time. `helen.py sync --all`
+runs `sync` for the skills and for every table at once.
 
 ## Add the rule and the template
 
@@ -255,11 +256,13 @@ wrote .claude/settings.json
 synced 0 hook(s) from helen 28fad7beba54
 ```
 
-Delete the `[hooks]` table only after this `sync`. If you delete it first, the files
-stay, and `check` reports them.
+If the hook has a table with settings, such as `[hooks.git-guard]`, delete that table
+before you run `sync`. Delete the `[hooks]` table only after this `sync`. If you delete it
+first, the files stay, and `check` reports them.
 
 ## Next
 
-- [Workflows](workflows.md), [Templates](templates.md) and [Hooks and
-  rules](hooks-and-rules.md) list helen's files and their settings.
+- [Workflows](workflows.md), [Templates](templates.md), [Hooks and
+  rules](hooks-and-rules.md) and [Checks](checks.md) list helen's files and their
+  settings.
 - [How it works](how-it-works.md) explains the lock file and the key.

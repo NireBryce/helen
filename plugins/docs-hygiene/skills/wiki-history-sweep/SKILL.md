@@ -25,8 +25,8 @@ Do not use it for:
 ## Why this exists
 
 Stories collect on a page, because each one was worth writing when it happened. The reader
-who wants to know how something works then reads all of them first. No check asks for this,
-so it happens only on purpose.
+who wants to know how something works then reads all of them first. No check asks for
+such a story to be moved, so it stays until somebody decides to move it.
 
 ## The test
 
@@ -65,9 +65,10 @@ is now shows that, so read it.
    python3 <skill>/scripts/history_candidates.py --repo <repo> --page <page>
    ```
 
-   It ranks sections by their words, and changes nothing. Most of what it lists has to
-   stay, so it is a list to read, and not a list of work. Its help says what the scores
-   mean, and which settings say where the wiki is.
+   It ranks sections by phrases in them, such as "superseded" or "used to", and changes
+   nothing. Most of what it lists has to stay, so read each section before you move it.
+   The text at the top of the script says what the scores mean, and which settings say
+   where the wiki is.
 
 2. **Read each candidate, and apply the test.** Try to name what works that way today and
    needs this section. If you can, it stays. Look at the code or the configuration, and not
@@ -96,7 +97,7 @@ is now shows that, so read it.
 
 - **A link to the old heading breaks.** Point it at the history page if it is about the
   story, and at the page if it is about the present.
-- **The table of contents no longer matches.** Run the tool that makes it, on the pages that
-  you changed only.
+- **The table of contents no longer matches.** Run the tool that makes it, only on the pages
+  that you changed.
 - **The script lists nothing.** Check that `wiki` in its settings names the right folder, and
   try `--min 1`.

@@ -12,11 +12,13 @@ that varies, such as a file name.
 | `no lock.json; run sync` | nobody has run `sync` in this repository | run `sync` from a helen checkout |
 | `refusing to overwrite:` | somebody edited a file that `sync` wrote | run `git diff` to read the edit. To keep it, move it to an extension, a setting or [helen](../../wiki/guides/changing-a-shared-file.md). Then run `sync --force` |
 | `edited: …` | somebody edited a file that `sync` wrote | do the same as for `refusing to overwrite:` |
+| `missing: …` | somebody deleted a file that `sync` wrote | run `sync --force`, which writes it again |
+| `not from helen: …` | there is a file in `skills/remote/` that `sync` did not write | move it out of the folder if you need it, because `sync --force` deletes it |
 | `already there and not made by sync:` | your repository has a skill with the same name | run `add <skill>` to replace it. To keep it, move it to `skills/local/` and rename it |
 | `both shared and local: …` | the skill is in the list `skills` and also in `skills/local/` | delete one of the two |
 | `helen has no skill named …` | the name is wrong, or helen got the skill after the commit in your lock file | check the name in [The skills](skills.md), then run `sync --update` |
 | `extension of no listed skill: …` | there is an extension for a skill that is not in the list `skills` | add the skill to the list, or rename or delete the extension |
-| `Claude Code does not see …` | `.claude/skills` is a folder instead of a link, so Claude Code does not find the skills in `.agents/skills/` | move the skills in that folder to `skills/local/`, delete the folder, and run `sync` |
+| `Claude Code does not see …` | `.claude/skills` is a folder instead of a link, so Claude Code does not find the skills in `.agents/skills/` | delete each skill in that folder that a shared skill of the same name replaces. Move the others to `skills/local/`, delete the folder, and run `sync` |
 | `synced from uncommitted edits; …` | you ran `sync --from` with a helen checkout that had uncommitted changes | merge the changes into helen, then run `sync --update` |
 | `not synced: …` | `sync --all` updated the other kinds of files, and these refused | read the message above it, under the name of the kind |
 | `refusing to remove …` | `add` would delete a file with uncommitted changes | commit the file. If the changes are not yours, ask their author first |
@@ -27,9 +29,11 @@ that varies, such as a file name.
 | Message | Cause | What to do |
 | --- | --- | --- |
 | `this changes what this repository has: …` | `sync` would change a file that helen did not write | run `compare`, read the output, and run `sync --seen` with its key |
-| `refusing to replace …` | the file has uncommitted changes, or was never committed | commit it |
+| `refusing to replace …`, `refusing to change …` | the file has uncommitted changes, or was never committed | commit it |
+| `… was never synced; …` | the table is in `config.toml`, and nobody has run `sync` for it | run the `sync` command in the message |
 | `… changed since the last sync; …` | somebody changed the table in `config.toml` after the last `sync` | run the `sync` command in the message |
 | `takes only` | a key in the table does not exist | compare it with the keys in the message |
+| `is for a … that is not listed` | `config.toml` has a table with the settings of a file, and the file is not in the list | add the file to the list, or delete its table |
 | `has to set` | a required setting is missing | set it |
 | `cannot be used here` | the value contains a character that has a special meaning in YAML or in a shell | choose a value with letters, digits, spaces and `. : / , * _ + -` |
 | `belongs to another owner, who could change what runs here` | `source` is a repository of a different owner | read the files that you would copy, then add the repository to `trusted` |
@@ -43,9 +47,10 @@ that varies, such as a file name.
 - **`git … failed:` with `reference is not a tree`.** The lock file names a commit that
   helen's repository does not have. The cause is usually `sync --from` with a commit
   that was never pushed. Push the commit, or run `sync --update`.
-- **`invalid choice`.** Your copy of `helen.py` is older than the command. Run
-  `sync --update`.
-- **`no skills here`, or `this helen has no …/` from a `list` command.** `list` works
-  only in a helen checkout.
+- **`invalid choice` or `unrecognized arguments`.** Your copy of `helen.py` is older than
+  the command or the option, or you misspelled it. Run `sync --update` to get the newest
+  copy.
+- **`this file is not in a helen checkout` from a `list` command.** `list` works only in a
+  helen checkout.
 - **`this helen has no …/` from another command.** The commit in the lock file is older
   than that kind of file. Use `--update`.

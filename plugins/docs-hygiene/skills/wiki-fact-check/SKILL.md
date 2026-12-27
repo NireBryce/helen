@@ -12,7 +12,7 @@ when_to_use: Asked to fact-check or verify some wiki pages, a section of the doc
 
 Use this skill when the user asks to check that chosen docs say what the code does: a few
 pages, a section, the pages that a refactoring may have made stale, or a page that somebody
-is about to rely on. That request covers the agents that step 3 starts.
+is about to rely on. That request is also the permission to start the agents in step 3.
 
 Do not use it for:
 
@@ -27,10 +27,10 @@ Do not use it for:
 A clean run of a doc checker says that links and names hold. It does not say that what a
 page describes is what the code does.
 
-**The agents only read.** Agents that read cannot get in each other's way over a file. Each
-correction passes one reader who checks it against the source, and a mistaken finding costs
-one line of triage and not a bad edit. Use this skill where judgment decides whether a
-finding is right.
+**The agents only read.** Agents that only read cannot overwrite each other's edits. You check
+each finding against the source before you correct a doc, so a mistaken finding costs a short
+check and does not become a bad edit. Use this skill where judgment decides whether a finding
+is right.
 
 ## Before you start
 
@@ -85,10 +85,11 @@ finding is right.
 
    - The doc is wrong: correct it.
    - The doc is right, and a comment or another doc disagrees with it: correct that one at its
-     source, as a small fix beside the change (skill `boyscouting`). Do not bend the doc.
+     source, as a small fix beside the change (skill `boyscouting`). Do not change the
+     doc to agree with it.
    - The code has a defect, such as a check that cannot fail: use skill `propose-issue`. Let
-     the doc state what the code does now, and link the issue, so that the doc does not turn
-     false when the fix lands.
+     the doc state what the code does now, and link the issue, so that a reader can see
+     whether the behavior has changed since.
    - The repository cannot answer it: mark it as unverified (skill `fact-hygiene`). Do not
      guess.
 
@@ -106,7 +107,7 @@ finding is right.
 | WRONG | the source says something else |
 | STALE | it was true, and the source has changed |
 | UNSUPPORTED | no file says it: it was inferred, or written from memory |
-| MISLEADING | true as far as it goes, and so incomplete or overstated that it misleads |
+| MISLEADING | true as far as it goes, but so incomplete or overstated that it misleads |
 | UNCHECKABLE | the repository cannot answer it |
 
 ## What a repository cannot answer
@@ -117,9 +118,9 @@ Mark a claim about these as unverified, or as read and not run. Do not turn it i
 
 ## How far to go
 
-Correct what the evidence shows, and no more: no restyling, and no wider scope. When the code
-decides what happens and the doc may say what was meant, state both, and ask before you
-overwrite it. Propose changes to code, and do not make them in the same pass.
+Correct what the evidence shows, and no more: no restyling, and no wider scope. When the
+code does one thing and the doc may describe what was intended, report both, and ask before
+you overwrite the doc. Propose changes to code, and do not make them in the same pass.
 
 ## If something fails
 

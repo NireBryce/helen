@@ -79,8 +79,8 @@ change in how it reads this repository's settings, paths and files.
 
 - **A defect is not reported.** Check the defect first. Read in the check's source
   what it matches: a link in a code block, for example, is not a link. If the defect is
-  right, the checker is wrong. Report that, and do not change the defect until
-  something fires.
+  right, the checker is wrong. Report that, and do not keep changing the defect until
+  the checker reports something.
 - **Every version misses the same defect.** The check never caught it here. Report it
   as a gap, and not as something that the change broke.
 - **The unmodified copy has findings.** It may differ from what CI checks, in its base

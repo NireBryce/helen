@@ -44,8 +44,8 @@ stashes or branches.
 
 | Command | What the hook does |
 | --- | --- |
-| `git reset --hard`, `git checkout .`, `git clean -f`, a forced `git checkout` or `git switch`, `git checkout` with paths, `git rm -f` | runs `git status`. If no changes would be lost, it allows the command. If some would be lost, it denies the command and lists them. If it cannot tell which repository the command is for, it asks you |
-| a forced push, deleting a remote branch, `branch -D`, `stash drop` and `clear`, `restore` onto the worktree, `worktree remove --force`, `filter-branch`, moving a branch that exists | asks you |
+| `git reset --hard`, `git checkout .`, `git clean -f`, a forced `git checkout` or `git switch`, `git checkout` with paths, `git restore` unless it only unstages, `git rm -f` | runs `git status`. If no changes would be lost, it allows the command. If some would be lost, it denies the command and lists them. If it cannot tell which repository the command is for, it asks you |
+| a forced push, also with a `+` before the refspec, `push --mirror`, `push --prune`, deleting a remote branch, `branch -D`, `stash drop` and `clear`, `restore .` and `restore --worktree` when no change would be lost, `read-tree -u`, `worktree remove --force`, `filter-branch` and `filter-repo`, moving a branch that exists | asks you |
 
 Keep a rule in your `AGENTS.md` that agents ask before such commands. The hook reads
 only the text of a command and can miss one. The comment at the top of [the
@@ -87,7 +87,7 @@ file has 10 seconds to finish.
 
 `nix-untracked` runs before each command of the `Bash` tool, and is for repositories with a
 Nix flake. A flake ignores files that git does not track. If you write a new module and
-forget `git add`, Nix evaluates the flake without the module and gives no error.
+forget `git add`, Nix can evaluate the flake without the module and give no error.
 
 The hook warns you and the agent when a command evaluates the flake while git does not track
 one of the `.nix` files. It never stops the command. It gives the warning once in a session
@@ -95,7 +95,7 @@ for the same files.
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
-| `recipes` | `"build check"` | the recipes of `just` that evaluate the flake, separated by spaces. The hook always checks `nix eval`, `build`, `run`, `develop`, `profile` and `flake`, and `nh` |
+| `recipes` | `"build check"` | the recipes of `just` that evaluate the flake, separated by spaces. The hook always checks `nix eval`, `build`, `run`, `develop`, `profile` and `flake`, `nh os`, `home` and `darwin`, `nixos-rebuild`, `darwin-rebuild` and `home-manager` |
 
 The hook needs `jq`. If `jq` is missing, it prints a warning that the command was not
 checked.

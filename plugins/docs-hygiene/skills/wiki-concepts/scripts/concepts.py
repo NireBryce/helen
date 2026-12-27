@@ -313,7 +313,7 @@ def context(root, entry, radius=2, max_chars=500):
             snippets.append(f'  {where}: ' +
                             ('directory' if path.is_dir() else 'MISSING'))
             continue
-        lines = path.read_text(errors='replace').splitlines()
+        lines = path.read_text(errors='replace').split('\n')
         hits = [index for index, line in enumerate(lines)
                 if entry.anchor and entry.anchor in line]
         if not hits:
@@ -508,7 +508,7 @@ def added_lines(root, since, settings=DEFAULTS, run=subprocess.run):
     budget = ADDED_MAX_WORDS
     truncated = False
     current = None
-    for line in result.stdout.splitlines():
+    for line in result.stdout.split('\n'):
         if line.startswith('+++ '):
             current = line[6:] if line.startswith('+++ b/') else None
             continue

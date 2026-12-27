@@ -20,13 +20,14 @@ Do not use it for:
   task's commit;
 - the review of a diff;
 - making docs shorter; use skill `trim-docs`;
-- anything that you can say how it fails; use skill `propose-issue`.
+- a bug, which is a problem where you can say how it fails; use skill `propose-issue`.
 
 ## Why this exists
 
-A sweep without a scope and a bar gives a diff that nobody can review. So the scope
-comes first, each candidate has to meet the bar of skill `boyscouting`, and the
-commits are split so that a reviewer can revert one kind of fix and keep the rest.
+A sweep without a scope and without criteria gives a diff that nobody can review. So
+the scope comes first, each candidate has to meet the criteria of skill `boyscouting`,
+and the commits are split so that a reviewer can revert one kind of fix and keep the
+rest.
 
 ## Before you start
 
@@ -40,8 +41,8 @@ commits are split so that a reviewer can revert one kind of fix and keep the res
   If neither exists, look in `AGENTS.md` or `CLAUDE.md` for the linters that the
   repository has, and for the command that runs what CI runs.
 - Read "What qualifies" and "What does not qualify" in skill `boyscouting`, and that
-  skill's extension. The bar here is the same, except that the file does not have to
-  be one that you were editing already.
+  skill's extension. The criteria here are the same, except that the file does not have
+  to be one that you were editing already.
 - Do all the work in a worktree (skill `use-a-worktree`).
 
 ## Steps
@@ -55,11 +56,11 @@ commits are split so that a reviewer can revert one kind of fix and keep the res
    a TODO that is older than the code around it, and short blocks that are
    duplicated.
 
-3. **Hold each candidate to the bar.** It is small and clearly correct. It changes no
-   behavior, no interface and no output, and it is not a rename that is only a matter
-   of taste. Before you delete something as unused, search for its name in every
-   file, in strings and settings too. Send a real bug to skill `propose-issue`, and go
-   on with the next candidate.
+3. **Check each candidate against the criteria.** It is small and clearly correct. It
+   changes no behavior, no interface and no output, and it is not a rename that is
+   only a matter of taste. Before you delete something as unused, search for its name
+   in every file, in strings and settings too. Send a real bug to skill
+   `propose-issue`, and go on with the next candidate.
 
 4. **Make one commit for each kind of cleanup.** Put identical mechanical fixes, such
    as every unused import, in one commit.

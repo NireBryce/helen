@@ -353,6 +353,11 @@ class AddTest(Base):
                 ('skills = []', 'skills = ["two"]'),
                 ("skills = ['one']  # why", "skills = ['one', \"two\"]  # why"),
                 ('skills = ["one", ]', 'skills = ["one", "two", ]'),
+                # A comment stays on the line of its skill.
+                ('skills = [\n  "one", # why\n]',
+                 'skills = [\n  "one", # why\n  "two",\n]'),
+                ('skills = [\n  "one" # why\n]',
+                 'skills = [\n  "one", # why\n  "two"\n]'),
                 ('# skills = ["x"]\nskills = ["one"]\n[one]\nskills = ["x"]',
                  '# skills = ["x"]\nskills = ["one", "two"]\n[one]\n'
                  'skills = ["x"]'),
@@ -417,6 +422,18 @@ class CheckTest(Base):
         self.ok("sync")
         write(self.folder / "skills/extensions/one.md", "x")
         self.ok("check")
+
+
+    def test_several_repositories(self):
+        """An edit in the first one is not hidden by the second one."""
+        self.ok("sync")
+        other = self.tmp / "other"
+        shutil.copytree(self.repo, other, symlinks=True)
+        write(self.folder / "helen.py", "edited\n")
+        for places in ((self.repo, other), (other, self.repo)):
+            options = [word for place in places for word in ("--repo", str(place))]
+            self.fails("edited: helen.py", "check", *options)
+        self.ok("check", "--repo", str(other), "--repo", str(other))
 
 
 class ListTest(unittest.TestCase):

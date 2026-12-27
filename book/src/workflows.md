@@ -82,9 +82,9 @@ of actions with their commits is [`actions/pins.toml`](../../actions/pins.toml);
 workflows. If one of your actions is not in helen's list, `sync` does not change it. If
 that action has a tag or a branch as its version, `sync` prints it as `left to do`.
 
-`check` reads every workflow in `.github/workflows/`. It fails when the version of an
-action is not a commit, or when an action from helen's list has a different commit than
-the lock file.
+`check` reads every workflow in `.github/workflows/`, unless you set `pins = false`. It
+fails when the version of an action is not a commit, or when an action from helen's list has
+a different commit than the lock file.
 
 helen looks for new versions each day. It takes a release with the same major version 10
 days after it came out, so that there is time for somebody to find a problem. A person

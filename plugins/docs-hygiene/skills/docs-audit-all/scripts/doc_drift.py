@@ -27,31 +27,32 @@ MIN_DIR_DEPTH = 3
 
 def change_log(root):
     """{path: sorted [(date, sha)]} for every non-doc file ever touched."""
-    # No path has a NUL, so a line that starts with one is a commit.
-    out = docscope.git(root, "log", "--format=%x00%H %cs", "--name-only",
-                       "--no-renames")
-    hist = defaultdict(set)
+    # No path has a NUL, so a line that starts with one is a commit. quotePath=off,
+    # because git writes a letter such as an umlaut as a number otherwise.
+    log = docscope.git(root, "-c", "core.quotePath=off", "log",
+                       "--format=%x00%H %cs", "--name-only", "--no-renames")
+    history = defaultdict(set)
     sha = date = None
-    for line in out.splitlines():
+    for line in log.split("\n"):
         if line.startswith("\0"):
             sha, date = line[1:].split()
         elif line and sha and not line.endswith(".md"):
-            hist[line].add((date, sha))
-    return hist
+            history[line].add((date, sha))
+    return history
 
 
-def commits_after(hist, path, date, dir_files):
-    """Set of shas touching `path` (a file, or a directory) after `date`."""
-    keys = dir_files(path)
-    return {sha for key in keys for entry_date, sha in hist.get(key, ()) if entry_date > date}
+def commits_after(history, path, date, dir_files):
+    """The commits that touched `path`, a file or a directory, after `date`."""
+    return {sha for file_name in dir_files(path)
+            for commit_date, sha in history.get(file_name, ()) if commit_date > date}
 
 
 def rank(root):
     root = Path(root)
     index = docscope.Index(root)
-    hist = change_log(root)
+    history = change_log(root)
     by_dir = defaultdict(list)
-    for file_name in hist:
+    for file_name in history:
         parts = file_name.split("/")
         for depth in range(1, len(parts)):
             by_dir["/".join(parts[:depth])].append(file_name)
@@ -63,20 +64,20 @@ def rank(root):
     for rel in docscope.docs(root):
         if (root / rel).is_symlink():
             continue
-        date, src = docscope.last_modified(root, rel)
+        date, source = docscope.last_modified(root, rel)
         if not date:
             continue
         paths = docscope.cited((root / rel).read_text(errors="replace"), index)
         # Directories shallower than MIN_DIR_DEPTH (flake/modules) are
         # "everything changed", not a signal about this doc.
-        paths = {candidate for candidate in paths if candidate != rel and not candidate.endswith(".md")
-                 and (candidate in index.files or candidate.count("/") + 1 >= MIN_DIR_DEPTH)}
-        per = {candidate: commits_after(hist, candidate, date, dir_files) for candidate in paths}
-        allc = set().union(*per.values()) if per else set()
-        top = sorted(per, key=lambda candidate: (-len(per[candidate]), candidate))[:3]
-        rows.append(dict(doc=rel, date=date, src=src, cited=len(paths),
-                         commits=len(allc),
-                         top=[(candidate, len(per[candidate])) for candidate in top if per[candidate]]))
+        paths = {path for path in paths if path != rel and not path.endswith(".md")
+                 and (path in index.files or path.count("/") + 1 >= MIN_DIR_DEPTH)}
+        commits = {path: commits_after(history, path, date, dir_files) for path in paths}
+        most_changed = sorted(paths, key=lambda path: (-len(commits[path]), path))[:3]
+        rows.append(dict(doc=rel, date=date, src=source, cited=len(paths),
+                         commits=len(set().union(*commits.values())),
+                         top=[(path, len(commits[path])) for path in most_changed
+                              if commits[path]]))
     rows.sort(key=lambda row: (-row["commits"], -row["cited"], row["doc"]))
     return rows
 

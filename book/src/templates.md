@@ -54,7 +54,7 @@ This template is written to `.github/PULL_REQUEST_TEMPLATE.md`. It has the secti
 The skill `handoff` checks the sections and the first and last line of a note. If you
 change `disclosure`, also change `first-line` and `last-line` in the [settings of
 `handoff`](skills.md#handoff). `templates compare` tells you when `[handoff]` or
-`[propose-issue]` names a section that the new template does not have.
+`[propose-issue]` names a section that your old template has and the new one does not.
 
 ## `bug-report`
 

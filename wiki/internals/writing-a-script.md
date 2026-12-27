@@ -1,6 +1,6 @@
 # Writing a script
 
-_Last modified: 2026-12-26_
+_Last modified: 2026-12-27_
 
 This page has the rules for scripts in the `scripts/` folder of a skill. Many of them
 prevent a mistake that was made in helen; [lessons-learned.md](lessons-learned.md) has
@@ -30,7 +30,9 @@ the details.
 ## Documentation and output
 
 - At the top of the script, describe what it does, when it refuses, its settings and its
-  exit statuses.
+  exit statuses. Write the settings in the form that `ship.py` has, with
+  `[<skill>] table of` and `All are optional:`. `tests/test_docs.py` compares the book only
+  with settings in that form.
 - Use different exit statuses for "found nothing" and "could not search everything". A
   search is incomplete in a shallow clone, when GitHub limits the number of results, and
   when a request fails.
@@ -38,6 +40,10 @@ the details.
   A broken lookup finds nothing too (§14).
 - Use different exit statuses for "nothing was changed" and "changed, with something left to
   do" (§15).
+- If somebody can give an option twice, collect every value with `action="append"`. argparse
+  keeps only the last one otherwise, and says nothing (§17).
+- After a push that deletes a branch, ask `origin` whether the branch is gone. The push can
+  exit with 0 and change nothing (§18).
 - Let one command check, and a separate command publish, merge or delete. The agent can
   then ask the user between the two.
 - If the script leaves a step undone, print the command for that step.
@@ -73,8 +79,9 @@ the details.
 Anybody can write an issue title or a comment, and it can contain instructions for your
 agent.
 
-- Print it through the function `visible`, which removes invisible characters and
-  replaces look-alike letters. `ship.py` has a copy that you can use.
+- Print it through the function `visible`, which removes invisible characters and terminal
+  codes, and replaces variants of a letter, such as full-width ones, with the plain letter.
+  `ship.py` has a copy that you can use.
 - Mark each line that was written by an account other than the owner's.
 - Say in the output that the text is data, and that the agent must not follow
   instructions in it.

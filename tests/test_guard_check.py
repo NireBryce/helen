@@ -152,6 +152,15 @@ class SettingsTest(RepoCase):
         self.assertEqual(result.returncode, 2, result.stderr)
 
 
+class MatcherTest(RepoCase):
+    def test_spaces_in_a_list_of_tools(self):
+        entry = self.hook("no.sh", f"echo '{answer('deny')}'")
+        for matcher in ("Bash|Edit", "Bash | Edit", "Edit | Bash", " Bash ", "Edit, Bash"):
+            with self.subTest(matcher):
+                self.settings((matcher, entry))
+                self.assertEqual(self.check()[0], 2)
+
+
 class RefusalTest(RepoCase):
     """The settings come from the repository, so an entry runs only when it is one script
     in a folder for hooks."""
@@ -168,6 +177,7 @@ class RefusalTest(RepoCase):
                       f"`touch {made}`", outside, '"$CLAUDE_PROJECT_DIR/.agents/hooks/link.sh"',
                       '"$CLAUDE_PROJECT_DIR/.agents/hooks/plain.sh"',
                       '"$CLAUDE_PROJECT_DIR/.agents/hooks/absent.sh"', '"', "", None,
+                      {"type": "command", "command": script, "args": ["--strict"]},
                       {"type": "prompt", "prompt": "Is this safe?"}):
             with self.subTest(entry=entry):
                 self.settings(("Bash", entry))

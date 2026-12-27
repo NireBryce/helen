@@ -60,6 +60,15 @@ class CommentsTest(unittest.TestCase):
         self.assertEqual((result.returncode, result.stderr), (0, ""))
         return result.stdout.splitlines()
 
+    def test_a_git_hook_does_not_send_it_to_another_repository(self):
+        self.write("a.py", "# here\n")
+        other = self.outside / "other"
+        subprocess.run(["git", "init", "-q", str(other)], env=ENV, check=True)
+        result = subprocess.run(["python3", str(SCRIPT), "--repo", str(self.repo)],
+                                env={**ENV, "GIT_DIR": str(other / ".git")},
+                                capture_output=True, text=True)
+        self.assertEqual(result.stdout, "a.py:1: # here\n", result.stderr)
+
     def test_python_comments_and_docstrings(self):
         self.write("src/mod.py", PYTHON)
         self.assertEqual(self.lines(), [

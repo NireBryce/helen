@@ -12,8 +12,9 @@ newest first:
 The date is the committer date, which is when the commit landed. What
 happened is `added`, `removed`, or `removed+added` when the commit took the text
 out of one file and put it in another as often. That is a move, or a removal
-that a document in the same commit quotes: the file names tell which. A merge is listed only when the merge itself changed the text, for
-example while resolving a conflict.
+that a document in the same commit quotes: the file names tell which. A merge is
+listed only when the merge itself changed the text, for example while resolving a
+conflict.
 
 A line moved within one file is not listed, because the number of times the
 text occurs there stays the same.
@@ -22,8 +23,9 @@ In a shallow clone the older history is absent. The script says so, and marks
 a commit at the cut `history starts here`, because that commit seems to add
 every line that was already there.
 
-It changes nothing. Exit status: 0 when it lists a commit; 1 when it finds
-none, or on a refusal; 2 on usage.
+It changes nothing. Exit status: 0 when it lists a commit; 1 when there is none, or
+on a refusal; 3 when it finds none in a shallow clone, so that the answer is not known;
+2 on usage.
 Python 3.11+, standard library only.
 """
 import argparse
@@ -53,8 +55,8 @@ def shallow_commits(repo):
 
 
 def read_log(log, text):
-    """[(hash, date, parent count, subject, {file: net change}, moves)] for
-    each entry of `git log -p` output. A merge has one entry per parent."""
+    """[(hash, date, parent count, subject, {file: net change})] for each entry
+    of `git log -p` output. A merge has one entry per parent."""
     entries = []
     for block in log.split(MARK)[1:]:
         head, _, diff = block.partition("\n")
@@ -91,7 +93,8 @@ def verdict(files):
 
 def find(repo, text):
     """-> [(hash, date, what, files, subject)], newest first."""
-    result = git("log", "--all", "-m", "-p", "-U0", "--no-color", "--no-ext-diff",
+    # --text, because .gitattributes can tell git to show no lines of a file.
+    result = git("log", "--all", "-m", "-p", "--text", "-U0", "--no-color", "--no-ext-diff",
                  "--no-textconv", "--src-prefix=a/", "--dst-prefix=b/",
                  "--date-order", f"--format={MARK}%H%x02%cs%x02%P%x02%s",
                  f"-S{text}", repo=repo)
@@ -144,7 +147,7 @@ def main(argv=None):
         print("no commit added or removed that text"
               + (" in the history this clone has" if cut else ""),
               file=sys.stderr)
-    return 0 if found else 1
+    return 0 if found else 3 if cut else 1
 
 
 if __name__ == "__main__":

@@ -31,10 +31,12 @@ elsewhere (skill `docs-sync`), or for a name that only one file uses. That file 
   - `<top>/.agents/.helen/skills/extensions/wiki-concepts.md`
 
 - `concepts.py` below is `python3 <skill>/scripts/concepts.py`, and each command takes
-  `--repo <repo>`. Its help says which pages it reads, and which settings change that.
+  `--repo <repo>`. The text at the top of the script says which pages it reads, and which
+  settings change that.
 - **A repository without these pages gets them only when the user wants them.** Then make
   both with skill `new-wiki-page`. Each has a line `## Entries`, and the recent page has
-  `_Last swept for new concepts: YYYY-MM-DD_` above it.
+  `_Last swept for new concepts: YYYY-MM-DD_` above it. Put nothing after the last entry, such
+  as a line `See also:`, because `rotate` moves it to the glossary as a part of that entry.
 
 ## The pages
 
@@ -52,8 +54,9 @@ Where: `path/that/carries/it`, `another/file`
 Anchor: `literal text found in one Where file`
 ```
 
-- `Introduced` is when the repository got the concept. Take it from git, and not from today:
-  `git log -S'<anchor>' --reverse --format='%ad %h' --date=short`.
+- `Introduced` is when the repository got the concept. Take it from git, and not from today: it
+  is the date in the first line that this prints:
+  `git -C <repo> log -S'<anchor>' --reverse --format='%ad %h' --date=short`.
 - `Anchor` is text that names the concept itself, so that it disappears when the concept is
   renamed or removed.
 - Do not copy a count or a value from the `Where` files (skill `fact-hygiene`).
@@ -86,11 +89,12 @@ subscription, so the user decides each time.
 - **When nobody can answer**, such as in a scheduled session, do not run it. Report that it
   is due. No pass runs in CI, and the script refuses the direct route there.
 
-**The direct route:** pass `--direct`. The script refuses an API key and a cloud provider,
-because they bill each use. When it says that the login is an `oauth_token`, tell the user
-that it cannot be seen whose subscription such a token uses, and pass `--oauth-token` only on
-a yes. On any other refusal, stop and tell the user. Do not change to the other route by
-yourself: they chose one, and the other costs more.
+**The direct route:** pass `--direct`. The script ignores the variables that select an API key
+or a cloud provider, and refuses a login of either kind, because they bill each use. When it
+says that the login is an `oauth_token`, tell the user that it cannot be seen whose
+subscription such a token uses, and pass `--oauth-token` only on a yes. On any other refusal,
+stop and tell the user. Do not change to the other route by yourself: they chose one, and the
+other costs more.
 
 **The route with subagents:**
 
@@ -104,11 +108,11 @@ yourself: they chose one, and the other costs more.
 4. Run the command again with `--replies <file> <file> <file>` and the same options. It prints
    the same report as the direct route.
 
-A harness without either can use `concepts.py brief`: read what it prints, and judge the
-entries yourself. That needs no question.
+In a harness where neither route works, use `concepts.py brief`: read what it prints, and
+judge the entries yourself. You do not have to ask the user for that.
 
 **Check each flag against the source before you edit.** The model sees a few lines of each
-file, and can be wrong in both directions.
+file. It can flag a correct entry, and it can keep a wrong one.
 
 ## The relevance pass
 
@@ -131,7 +135,9 @@ definition still says what the code says. It covers the entries that nobody has 
 This finds concepts that a change brought without an entry.
 
 1. Run `concepts.py suggest <route>`. It reads the lines that were added since the date of the
-   last sweep, and prints up to 8 lines `CANDIDATE <term>: <file> -- <meaning>`.
+   last sweep, asks for at most 8 terms, and prints a line `CANDIDATE <term>: <file> --
+   <meaning>` for each. When it prints `note: input capped`, the model did not get the oldest
+   lines. Read those yourself, or run it again with a narrower `added` setting, before step 3.
 2. Open the file for each one, and decide. Add an entry only for a term that a reader meets
    on several pages without a definition. Skip what one page uses, and what the file itself
    explains.
@@ -143,7 +149,7 @@ This finds concepts that a change brought without an entry.
 | --- | --- |
 | the recent page is over its limit | `concepts.py rotate`. Do not shorten entries for it |
 | the anchor is in none of the `Where` files | find where the concept went (skill `git-archaeology`), and correct the entry, or delete it |
-| a `Where` path does not exist | the same |
+| a `Where` path does not exist | find where the file went, and correct the path, or delete the entry |
 | the entries are not newest first, or not alphabetical | put them in order |
 | the same term is on both pages | keep one |
 | an entry lacks its dates, definition, `Where` or `Anchor` | complete it |
