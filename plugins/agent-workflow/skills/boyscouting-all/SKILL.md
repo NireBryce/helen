@@ -68,11 +68,12 @@ rest.
 5. **Run the repository's checks on each commit**, so that each one can be reverted or
    bisected by itself.
 
-6. **Land it** with skill `ship`: one branch and one pull request. Say in the
-   description which scope and which kinds of fix it has, and not only "cleanup".
+6. **Land it** with skill `ship`: one branch and one pull request. In the description,
+   name the scope and each kind of fix. "Cleanup" alone does not tell a reviewer what
+   to look for.
 
 ## When the sweep grows
 
-More than about five commits means that the sweep has found real work. Stop, and
-propose it: one issue for each finding, or one that lists them. A full audit is
-another task.
+If the sweep needs more than about five commits, it has found real work. Stop, and
+propose it: one issue for each finding, or one that lists them. A full audit is another
+task.

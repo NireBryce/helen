@@ -73,11 +73,11 @@ history you search, which can differ from the one the session started in.
 
    For "why", read the commit message, then the pull request that brought it in.
 
-5. **Record the hash together with the date**, and say what the date is the date
-   of. The hash keeps the claim checkable after the next rename; a date with a
-   note about how sure you are does not. The date in the list is the committer
-   date, which is when the commit landed. The author date is when it was
-   written, and after a rebase the two differ.
+5. **Record the hash together with the date**, and say what the date is the date of.
+   With the hash, somebody can check the claim after the next rename. With only a
+   date, they cannot. The date in the list is the committer date, which is when the
+   commit landed. The author date is when it was written, and after a rebase the two
+   differ.
 
 ## Other searches
 
@@ -101,9 +101,9 @@ directory it was in. It does not find the file under an earlier filename; use
   branch that this clone has. Go back to step 2 and choose another line.
 - **The script says the clone is shallow.** With exit status 3, it found nothing, and
   the text can be in a commit that is missing. The older commits are not on this
-  machine, so an empty result proves nothing, and a commit marked `history
-  starts here` did not add the text. Run `git -C <repo> fetch --unshallow`,
-  then search again.
+  machine, so do not conclude from an empty result that the text never existed, and a
+  commit marked `history starts here` did not add the text. Run
+  `git -C <repo> fetch --unshallow`, then search again.
 - **There are hits, and none is the change you want.** It is likely a reword or
   a move within one file. Search for the words that were replaced, or use `-G`.
 - **The history starts too late.** The code can come from another repository.

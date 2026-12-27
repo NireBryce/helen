@@ -21,9 +21,10 @@ the checker. This skill is for a checker that passes its tests and the real tree
 
 ## Why this exists
 
-"No findings" means that the tree is clean, or that the checker stopped looking, and
-both print the same. A checker's own tests use its own examples, so they miss a
-change in how it reads this repository's settings, paths and files.
+"No findings" can mean that the tree is clean, or that the checker no longer reads the
+files. The output is the same in both cases. A checker's own tests use its own
+examples, so they miss a change in how it reads this repository's settings, paths and
+files.
 
 ## Before you start
 
@@ -61,9 +62,9 @@ change in how it reads this repository's settings, paths and files.
    fail.
 
 5. **Compare the output with the list from step 2.** Each defect has to appear, named
-   by its check and its file. One that is missing is what you were looking for. One
-   that you did not plant is a side effect of an edit, or a sign that the checker reads
-   the tree in another way than before.
+   by its check and its file. If a defect is missing, its check no longer works. If
+   there is a finding that you did not plant, it is a side effect of an edit, or the
+   checker reads the tree in another way than before.
 
 6. **Compare the versions with each other**, with `diff`. Explain each difference that
    the checker's own change does not announce.

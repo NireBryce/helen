@@ -26,7 +26,7 @@ Do not use it for:
 ## Why this exists
 
 An agent works around a missing feature and moves on, and the next session works around it
-again. The user does not see that cost unless the agent reports it.
+again. The user does not see these extra steps unless the agent reports them.
 
 ## Before you start
 

@@ -17,10 +17,11 @@ with no name moves them all.
 
 ## Why this exists
 
-Two mistakes here pass every command that looks like a check. Locking can move
-inputs nobody meant to touch, or bring in a second nixpkgs, and the flake still
-evaluates. `nix flake check --no-build` prints `all checks passed!` for a check
-that fails when built, because it evaluates the check and never runs it.
+Two mistakes are easy to make here, and the usual commands do not report them.
+Locking can move inputs nobody meant to touch, or bring in a second nixpkgs,
+and the flake still evaluates. `nix flake check --no-build` prints
+`all checks passed!` for a check that fails when built, because it evaluates
+the check and never runs it.
 
 ## Before you start
 
@@ -136,10 +137,9 @@ possible cause.
 
 ## If something fails
 
-- **`lock_changes.py` says another input moved.** Put the lock file away with
-  `git -C <repo> stash push -- <flake>/flake.lock`, which restores the committed
-  one, then lock again with the input's name. `nix flake update` with no name
-  moves every input.
+- **`lock_changes.py` says another input moved.** Restore the committed lock file
+  with `git -C <repo> stash push -- <flake>/flake.lock`, then lock again with the
+  input's name. `nix flake update` with no name moves every input.
 - **It reports a second copy of an input that has a `follows` line.** The name
   in the line is probably misspelled. Nix prints `input '<name>' has an
   override for a non-existent input` as a warning and goes on.

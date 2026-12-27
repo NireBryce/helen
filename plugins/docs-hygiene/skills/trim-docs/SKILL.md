@@ -22,9 +22,9 @@ Do not use it for:
 
 ## Why this exists
 
-Much of the text in a doc looks like padding and is not: an exact option name, a
-date, a word that says how sure a claim is, or a heading that other pages link to.
-A trim that loses one of these reads better and is worse.
+Much of the text in a doc looks like padding and is not: an exact option name, a date,
+a word that says how sure a claim is, or a heading that other pages link to. If you
+cut one of these, the doc is easier to read but tells the reader less.
 
 ## Before you start
 
@@ -45,7 +45,7 @@ A trim that loses one of these reads better and is worse.
    output. After the trim, a finding that is not in this output comes from your edit.
 
 2. **Rank the files** with `wc -w`, and start with the largest. Rewrite the worst
-   ones, and make small edits where the text is tight already.
+   ones, and make small edits where the text is short already.
 
 3. **Read the whole file before you edit it.** What looks like padding can be what
    another section relies on.
@@ -60,8 +60,8 @@ A trim that loses one of these reads better and is worse.
    still in the text and that you edited.
 
 7. **Read the diff once more, sentence by sentence**, and look for a claim that
-   changed its meaning. A check can show that links and names are still right, and not
-   that the meaning is still the same.
+   changed its meaning. A check can find a broken link or name, but not a changed
+   meaning.
 
 Say how far you got: "the doc checks pass" says nothing about whether the text is
 true.
@@ -81,8 +81,8 @@ If you are not sure whether a sentence matters, keep it.
 Keep what other files and tools point at, too:
 
 - **A heading is the target of links.** GitHub makes the anchor from its text, so a
-  renamed heading breaks each `page.md#anchor` link to it, and the page still
-  opens. Search for `#<anchor>` first, or do not rename it.
+  renamed heading breaks each `page.md#anchor` link to it. The link still opens the
+  page, so nobody sees an error. Search for `#<anchor>` first, or do not rename it.
 - **Other pages quote headings and the first words of a rule** as plain text. Search
   for the old wording before you change it.
 - **Numbers of steps, lessons and list items** are cited elsewhere. Never renumber or
@@ -115,9 +115,9 @@ that you edit:
 - State the result, and not how you found it.
 - Show a command with its output instead of describing it.
 
-A text that is shorter and leaves the reader guessing has got worse. Fix only the
-passages that you are trimming: a change of tone across the repository hides the real
-change in the diff.
+Do not shorten a text so far that the reader has to guess. Fix only the passages that
+you are trimming: a change of tone across the repository hides the real change in the
+diff.
 
 ## How far to go
 

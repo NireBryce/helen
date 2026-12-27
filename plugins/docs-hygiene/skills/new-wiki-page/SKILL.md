@@ -23,8 +23,8 @@ Do not use it for:
 ## Why this exists
 
 A page that nothing links to is never found. A page without the parts that the others
-have, such as a date line or a table of contents, fails the wiki's checks or reads as if
-nobody keeps it.
+have, such as a date line or a table of contents, fails the wiki's checks or looks
+abandoned.
 
 ## Before you start
 
@@ -56,8 +56,8 @@ nobody keeps it.
    part to pages that are meant to have none.
 
 4. **Decide whether the page needs a short version**, if the wiki has those. Add it only to
-   a page that is long enough to need it. An empty one "for later" looks finished to every
-   check. Link the page and its short version to each other.
+   a page that is long enough to need it. Do not add an empty one "for later", because no
+   check reports that it is empty. Link the page and its short version to each other.
 
 5. **Link it, in the same change**: from the index, and from each page that a reader would
    come from. When it takes over text from another page, leave a sentence and a link
@@ -66,9 +66,9 @@ nobody keeps it.
 6. **Update what lists or describes pages**: generated tables, by running what generates
    them, and a glossary, when the page brings a new term.
 
-7. **Run the wiki's checks.** Expect no finding for the new page. A clean run says that the
-   form is right, and not that the facts are. For those, read each claim against the code
-   (skill `fact-hygiene`).
+7. **Run the wiki's checks.** Expect no finding for the new page. The checks cover only the
+   form of the page. To check its facts, compare each claim with the code (skill
+   `fact-hygiene`).
 
 ## If something fails
 
