@@ -216,7 +216,37 @@ class GitGuardPreToolUse(GuardCase):
         self.assertAsk(self.script, "git push origin --delete some-branch")
 
     def test_push_colon_refspec_trips(self):
-        self.assertAsk(self.script, "git push origin :some-branch")
+        for cmd in ("git push origin :some-branch", 'git push origin ":some-branch"',
+                    "git push origin ':refs/heads/some-branch'"):
+            with self.subTest(cmd):
+                self.assertAsk(self.script, cmd, "deletes a remote branch")
+
+    def test_quotes_around_a_plain_word_change_nothing(self):
+        for cmd in ('git push "--force" origin x', "git push '-f' origin x",
+                    'git branch "-D" x', "git stash 'drop'"):
+            with self.subTest(cmd):
+                self.assertAsk(self.script, cmd)
+        repo = self.repo()
+        for cmd in ('git "reset" --hard', "git reset '--hard'", 'git checkout "."',
+                    f'git -C "{repo}" reset --hard'):
+            with self.subTest(cmd):
+                self.assertPass(self.script, cmd, cwd=repo)
+        (repo / "tracked.txt").write_text("changed\n")
+        for cmd in ('git "reset" --hard', "git reset '--hard'", 'git checkout "."',
+                    'git checkout -- "tracked.txt"'):
+            with self.subTest(cmd):
+                self.assertDeny(self.script, cmd, "tracked.txt", cwd=repo)
+
+    def test_deleting_what_only_the_reflog_has_asks(self):
+        for cmd in ("git reflog expire --expire=now --all", "git reflog delete HEAD@{1}",
+                    "git gc --prune=now", "git gc --prune=all --quiet",
+                    "git update-ref -d refs/heads/x"):
+            with self.subTest(cmd):
+                self.assertAsk(self.script, cmd)
+        for cmd in ("git reflog", "git reflog show main", "git gc", "git gc --auto",
+                    "git update-ref refs/heads/x HEAD"):
+            with self.subTest(cmd):
+                self.assertPass(self.script, cmd)
 
     def test_push_mirror_trips(self):
         self.assertAsk(self.script, "git push --mirror origin")
@@ -576,6 +606,92 @@ class GitGuardPreToolUse(GuardCase):
         self.assertDeny(self.script, "git checkout side .", "new.txt", cwd=repo)
         self.assertIsNone(run_guard(self.script, bash_payload(
             "git checkout side -- tracked.txt", repo)))
+
+    # What the command itself does before it discards something.
+
+    def commit(self, repo, text):
+        (repo / "tracked.txt").write_text(text)
+        git(repo, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qam", text)
+
+    def stash(self, repo):
+        (repo / "tracked.txt").write_text("stashed work\n")
+        (repo / "new.txt").write_text("new\n")
+        git(repo, "-c", "user.email=t@t", "-c", "user.name=t", "stash", "-qu")
+
+    def test_a_stash_that_comes_back_first_counts_as_changes(self):
+        repo = self.repo()
+        self.stash(repo)
+        for cmd in ("git stash pop && git reset --hard", "git stash pop; git checkout .",
+                    "git stash pop --index\ngit checkout -- tracked.txt",
+                    "git stash branch again && git reset --hard",
+                    "git stash pop 0 && git restore tracked.txt"):
+            with self.subTest(cmd):
+                self.assertDeny(self.script, cmd, "tracked.txt", cwd=repo)
+        self.assertDeny(self.script, "git stash pop && git clean -f", "new.txt", cwd=repo)
+
+    def test_a_stash_that_the_command_does_not_discard(self):
+        repo = self.repo()
+        self.assertPass(self.script, "git stash pop; git reset --hard", cwd=repo)
+        self.stash(repo)
+        for cmd in ("git stash pop", "git reset --hard && git stash pop",
+                    "git stash apply && git reset --hard", "git stash list; git checkout .",
+                    "git stash pop && git checkout -- other.txt"):
+            with self.subTest(cmd):
+                self.assertPass(self.script, cmd, cwd=repo)
+
+    def test_a_reset_that_leaves_commits_in_no_branch_asks(self):
+        repo = self.repo()
+        self.commit(repo, "b\n")
+        self.commit(repo, "c\n")
+        for cmd in ("git reset --hard HEAD~2", "git reset --hard HEAD~1",
+                    f"git -C {repo} reset -q --hard HEAD~2",
+                    "git reset HEAD~2 && git reset --hard",
+                    "git reset --soft HEAD~2; git checkout -f"):
+            with self.subTest(cmd):
+                self.assertAsk(self.script, cmd, "in no other branch", cwd=repo)
+        # A dirty tree is still the stronger reason.
+        (repo / "tracked.txt").write_text("changed\n")
+        self.assertDeny(self.script, "git reset --hard HEAD~2", cwd=repo)
+
+    def test_a_reset_to_where_the_commits_stay(self):
+        repo = self.repo()
+        self.commit(repo, "b\n")
+        for cmd in ("git reset --hard", "git reset --hard HEAD", "git reset --hard main",
+                    "git reset HEAD~1", "git reset --soft HEAD~1"):
+            with self.subTest(cmd):
+                self.assertPass(self.script, cmd, cwd=repo)
+        for name in ("refs/heads/keep", "refs/remotes/origin/main", "refs/tags/v1"):
+            with self.subTest(name):
+                git(repo, "update-ref", name, "HEAD")
+                self.assertPass(self.script, "git reset --hard HEAD~1", cwd=repo)
+                git(repo, "update-ref", "-d", name)
+        self.assertAsk(self.script, "git reset --hard HEAD~1", cwd=repo)
+
+    def test_a_reset_after_a_switch_is_about_the_other_branch(self):
+        repo = self.repo()
+        git(repo, "update-ref", "refs/remotes/origin/main", "HEAD")
+        git(repo, "switch", "-qc", "feature")
+        self.commit(repo, "only here\n")
+        for cmd in ("git switch main && git reset --hard origin/main",
+                    "git checkout -q main; git reset --hard origin/main",
+                    "git switch -c again && git reset --hard origin/main"):
+            with self.subTest(cmd):
+                self.assertPass(self.script, cmd, cwd=repo)
+        self.assertAsk(self.script, "git reset --hard origin/main", "feature", cwd=repo)
+        git(repo, "switch", "-q", "main")
+        self.assertAsk(self.script,
+                       "git switch feature && git reset --hard origin/main", "feature",
+                       cwd=repo)
+        # `HEAD~1` is counted from the branch that is checked out by then.
+        self.assertAsk(self.script, "git switch feature && git reset --hard HEAD~1",
+                       "feature", cwd=repo)
+
+    def test_checkout_index_with_force_counts_as_a_discard(self):
+        repo = self.repo()
+        self.assertPass(self.script, "git checkout-index -f -a", cwd=repo)
+        (repo / "tracked.txt").write_text("changed\n")
+        self.assertDeny(self.script, "git checkout-index -f -a", "tracked.txt", cwd=repo)
+        self.assertPass(self.script, "git checkout-index -a", cwd=repo)
 
     def test_branch_reset_existing_asks(self):
         repo = self.repo()
