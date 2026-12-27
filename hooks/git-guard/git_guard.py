@@ -88,6 +88,47 @@ BRACES = re.compile(r"\{[^{}]*(?:,|\.\.)[^{}]*\}")
 ASSIGNMENT = re.compile(r"[A-Za-z_]\w*(?:\[[^\]]*\])?\+?=")
 
 
+def heredoc(text, position, end, tabs):
+    """(the lines of a heredoc as one text, the place after the line that ends it)."""
+    lines = []
+    while position < len(text):
+        stop = text.find("\n", position)
+        stop = len(text) if stop < 0 else stop
+        line = text[position:stop]
+        line, position = line.lstrip("\t") if tabs else line, stop + 1
+        if line == end:
+            return "\n".join(lines), min(position, len(text))
+        lines.append(line)
+    raise Unsure("cannot find where a heredoc ends")
+
+
+QUOTED_TEXT = re.compile(
+    r"\$\(\s*cat\s+<<(-?)[ \t]*(?:'(\w+)'|\"(\w+)\"|\\(\w+))[ \t]*\n")
+
+
+def quoted_text(text, position):
+    """(the text, the place after it) of a `$(cat <<'EOF' ... EOF )`, or None when it is
+    something else. In double quotes it is only its text, as in the message of a commit."""
+    opener = QUOTED_TEXT.match(text, position)
+    if not opener:
+        return None
+    body, position = heredoc(text, opener.end(), opener[2] or opener[3] or opener[4],
+                             opener[1])
+    closed = re.compile(r"\s*\)").match(text, position)
+    return (body.rstrip("\n"), closed.end()) if closed else None
+
+
+def after_single_quote(text, position):
+    """The place after the quote that ends what is open at `position`. In `$'...'` a
+    backslash protects a quote."""
+    escapes = text[max(0, position - 2):position] == "$'"
+    while position < len(text):
+        if text[position] == "'":
+            return position + 1
+        position += 2 if escapes and text[position] == "\\" else 1
+    raise Unsure("cannot find where a quote ends")
+
+
 def closing(text, position, closer):
     """The place after the `)` or `}` that closes what is open at `position`."""
     opener = {")": "(", "}": "{"}[closer]
@@ -97,9 +138,7 @@ def closing(text, position, closer):
         if sign == "\\":
             position += 1
         elif sign == "'":
-            position = text.find("'", position + 1)
-            if position < 0:
-                break
+            position = after_single_quote(text, position + 1) - 1
         elif sign == '"':
             position = after_double_quote(text, position + 1) - 1
         elif sign == opener:
@@ -201,16 +240,7 @@ class Reader:
 
     def read_heredocs(self):
         for command, end, tabs, quoted in self.heredocs:
-            lines = []
-            while True:
-                if self.position >= len(self.text):
-                    raise Unsure("cannot find where a heredoc ends")
-                line, newline, _ = self.text[self.position:].partition("\n")
-                self.position += len(line) + len(newline)
-                if (line.lstrip("\t") if tabs else line) == end:
-                    break
-                lines.append(line)
-            body = "\n".join(lines)
+            body, self.position = heredoc(self.text, self.position, end, tabs)
             command.data.append(body)
             # With a plain word at its start, the shell runs what is in `$(...)`.
             if not quoted and re.search(r"\$\(|`", body):
@@ -237,12 +267,10 @@ class Reader:
                 bare.append("_")
                 self.position += 2
             elif sign == "'":
-                end = text.find("'", self.position + 1)
-                if end < 0:
-                    raise Unsure("cannot find where a quote ends")
-                found.append(text[self.position + 1:end])
+                end = after_single_quote(text, self.position + 1)
+                found.append(text[self.position + 1:end - 1])
                 bare.append("_")
-                self.position = end + 1
+                self.position = end
             elif sign == '"':
                 part, certain = self.double_quoted()
                 found.append(part)
@@ -275,6 +303,7 @@ class Reader:
         self.position += 1
         while self.position < len(text):
             sign = text[self.position]
+            message = quoted_text(text, self.position) if sign == "$" else None
             if sign == '"':
                 self.position += 1
                 return "".join(found), sure
@@ -282,6 +311,9 @@ class Reader:
                 following = text[self.position + 1]
                 found.append("" if following == "\n" else following)
                 self.position += 2
+            elif message:
+                part, self.position = message
+                found.append(part)
             elif sign in "$`":
                 part, certain = self.expansion()
                 found.append(part)
@@ -307,9 +339,7 @@ class Reader:
             self.substitution()
         elif text.startswith("${", start):
             self.position = closing(text, start + 2, "}")
-            inside = text[start + 2:self.position - 1]
-            if re.search(r"\$\(|`", inside):
-                self.command.code.append(inside)
+            self.command.code.append(text[start + 2:self.position - 1])
         else:
             name = re.compile(r"\$(?:\w+|[@*#?$!-]|(?=['\"]))").match(text, start)
             self.position = name.end() if name else start + 1
@@ -652,8 +682,8 @@ def is_data(command):
     if not command.words[0].sure:
         return False
     if words[0] == "gh":
-        return words[1:2] == ["api"] or (words[1:2] in (["pr"], ["issue"], ["release"]) \
-            and words[2:3] and words[2] in GH_DATA)
+        return words[1:2] == ["api"] or (words[1:2] in (["pr"], ["issue"], ["release"])
+                                         and words[2:3] and words[2] in GH_DATA)
     if words[0] == "rg" and any(word.startswith(("--pre", "--hostname-bin"))
                                 for word in words):
         return False
@@ -846,10 +876,9 @@ class Walk:
         """The folder that a word names, or None when it is not known."""
         if not word.sure or word.text in ("", "-"):
             return None
-        path = word.text if word.sure and os.path.isabs(word.text) else None
-        if path is None and self.folder is not None:
-            path = os.path.join(self.folder, word.text)
-        return path
+        if os.path.isabs(word.text):
+            return word.text
+        return self.folder and os.path.join(self.folder, word.text)
 
     def look_at(self, git):
         folder = self.place(git.folder) if git.folder else self.folder

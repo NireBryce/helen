@@ -382,7 +382,12 @@ class GitGuardPreToolUse(GuardCase):
                     "git commit -m 'fix: a; git reset --hard; b'",
                     "cat > notes.md <<'EOF'\ngit reset --hard\nEOF",
                     'gh pr create --title x --body "asks before git push --force"',
-                    "git status # and not git reset --hard"):
+                    "git status # and not git reset --hard",
+                    # How Claude Code writes the message of a commit.
+                    "git add x && git commit -m \"$(cat <<'EOF'\nfix: ask first\n\n"
+                    "It's (now) checked before git reset --hard; git checkout .\nEOF\n)\"",
+                    "gh pr create --title x --body \"$(cat <<-\\EOF\n\tgit reset --hard\n"
+                    "\tEOF\n\t)\""):
             with self.subTest(cmd):
                 self.assertPass(self.script, cmd, cwd=repo)
 
@@ -397,7 +402,16 @@ class GitGuardPreToolUse(GuardCase):
                     'git submodule foreach "git reset --hard"',
                     'git rebase --exec "git reset --hard" main',
                     "python3 -c \"import os; os.system('git reset --hard')\"",
-                    "grep '$(' x; git reset --hard", "echo ${x:-$(git reset --hard)}"):
+                    "grep '$(' x; git reset --hard", "echo ${x:-$(git reset --hard)}",
+                    "git commit -m \"$(cat <<EOF\n$(git reset --hard)\nEOF\n)\"",
+                    "git commit -m \"$(cat <<'EOF'\nx\nEOF\ngit reset --hard)\"",
+                    "echo \"$(cat <<'EOF'\ngit reset --hard\nEOF\n)\" | bash",
+                    # A quote that ends later than it seems hides nothing.
+                    "echo $'a\\'b'; git reset --hard; echo it\\'s",
+                    "echo $(echo $'a\\'b'); git reset --hard; echo it\\'s",
+                    "echo \"${x:-it's}\"; git reset --hard; echo 'x'",
+                    "echo $(echo a # it's\n); git reset --hard; echo 'x'",
+                    "echo \"$(cat <<'EOF'\nit's\nEOF\n)\"; git reset --hard; echo 'x'"):
             with self.subTest(cmd):
                 out = run_guard(self.script, bash_payload(cmd, repo))
                 self.assertIn((out or {}).get("hookSpecificOutput", {}).get(
@@ -1355,7 +1369,8 @@ class ReadsLikeBash(unittest.TestCase):
         "p a;p b && p c\np d", "p a >/dev/null 2>&1 b", "p a 3>&1 {fd}</dev/null b", "p a &>/dev/null b",
         "p a <<<\"b c\" d", "p a <<EOF b\nx; p y '\nEOF\np c", "p a <<-'E F'\n\tx\n\tE F\np b",
         "p a <<A <<B\n1\nA\n2\nB\np b", "if true; then p a; fi", "( p a ); { p b; }",
-        "! p a", "while p a; true; do p b; break; done", "p \\\\ \"\\\\\" '\\'", "p [ ] = % ^ + , : @", "p \u00fc")
+        "! p a", "while p a; true; do p b; break; done", "p \\\\ \"\\\\\" '\\'", "p [ ] = % ^ + , : @", "p \u00fc",
+        "p \"$(cat <<'EOF'\nit's \\\"b\\\" $x )\n\nEOF\n)\" c", "p \"a$(cat <<-\"E\"\n\t\tb\n\tE\n\t)c\"")
 
     def test_the_words(self):
         module = types.ModuleType("git_guard")
