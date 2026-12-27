@@ -40,6 +40,10 @@ the details.
   A broken lookup finds nothing too (§14).
 - Use different exit statuses for "nothing was changed" and "changed, with something left to
   do" (§15).
+- If somebody can give an option twice, collect every value with `action="append"`. argparse
+  keeps only the last one otherwise, and says nothing (§17).
+- After a push that deletes a branch, ask `origin` whether the branch is gone. The push can
+  exit with 0 and change nothing (§18).
 - Let one command check, and a separate command publish, merge or delete. The agent can
   then ask the user between the two.
 - If the script leaves a step undone, print the command for that step.
