@@ -86,8 +86,8 @@ run it again: it adds one for each branch, and not one for each run. A skill wit
 lines gets version 1, and the day of its last commit.
 
 The check fails when a skill changed and its version did not, when the lines are missing,
-and when a date does not exist or is more than a day in the future. It reads the skills in `.agents/skills`
-that are not links, so it leaves out the copies from helen.
+and when a date does not exist or is more than a day in the future. It reads the skills in
+`.agents/skills` that are not links, so it leaves out the copies from helen.
 
 | Option | Default | Meaning |
 | --- | --- | --- |

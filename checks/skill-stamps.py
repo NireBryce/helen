@@ -13,13 +13,15 @@ The last two lines of a SKILL.md are its stamp:
 
 The stamp is for the whole folder of the skill, so a change to a script beside the SKILL.md
 counts. The version goes up by one for each change that lands, and the date is that day on
-the computer that ran `update`. With them, somebody who has two copies can see which one is newer.
+the computer that ran `update`. With them, somebody who has two copies can see which one is
+newer.
 
-`check` fails when a skill has no stamp, when its date is not a real one or is in the
-future (tomorrow is allowed, because it can be that day in another time zone already), and when the skill differs from the base but its version is not higher. `update`
-corrects all of these. It can run again: it adds one to the version at the base, and leaves
-a skill alone that is right already. A skill without a stamp gets version 1, and the day of
-the last commit that changed it.
+`check` fails when a skill has no stamp, when its date is not a real one or is in the future
+(tomorrow is allowed, because it can be that day in another time zone already), and when the
+skill differs from the base but its version is not higher. `update` corrects all of these.
+It can run again: it adds one to the version at the base, and leaves a skill alone that is
+right already. A skill without a stamp gets version 1, and the day of the last commit that
+changed it.
 
 The base is the commit where the branch left --base, which is `origin/HEAD` without the
 option. In a pull request on GitHub Actions it is the branch that the pull request goes to,
