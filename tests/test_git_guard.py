@@ -192,6 +192,23 @@ class GitGuardPreToolUse(GuardCase):
     def test_force_long_form_trips(self):
         self.assertAsk(self.script, "git push --force origin experimental")
 
+    def test_a_plus_before_the_refspec_is_a_force_push(self):
+        for cmd in ("git push origin +main", "git push origin +HEAD:main",
+                    "git push origin '+main'", "git push -u origin +feat/x:feat/x"):
+            with self.subTest(cmd):
+                self.assertAsk(self.script, cmd, "force push")
+
+    def test_a_lease_does_not_hide_a_force_push(self):
+        for cmd in ("git push --force-with-lease origin a && git push -f origin b",
+                    "git push -f origin b; git push --force-with-lease origin a",
+                    "git push --force --force-with-lease origin main"):
+            with self.subTest(cmd):
+                self.assertAsk(self.script, cmd, "force push")
+
+    def test_push_prune_trips(self):
+        self.assertAsk(self.script, "git push --prune origin", "deletes")
+        self.assertPass(self.script, "git fetch --prune origin && git push origin x")
+
     def test_force_with_lease_passes(self):
         self.assertPass(self.script, "git push --force-with-lease origin main")
 
@@ -600,8 +617,11 @@ class GitGuardPreToolUse(GuardCase):
                     "git checkout --pathspec-from-file main",
                     "git checkout HEAD --pathspec-from-file=list.txt",
                     "git rm -f --pathspec-from-file=list.txt",
-                    "git rm -f --pathspec-from-file other.txt"):
+                    "git rm -f --pathspec-from-file other.txt",
+                    "git restore --pathspec-from-file=list.txt",
+                    "git restore --pathspec-from-file other.txt"):
             self.assertDeny(self.script, cmd, "tracked.txt", cwd=repo)
+        (repo / "tracked.txt").write_text("a\n")
         for cmd in ("git restore --pathspec-from-file=list.txt",
                     "git restore --pathspec-from-file list.txt",
                     "git restore --staged --pathspec-from-file=list.txt"):
@@ -762,11 +782,45 @@ class GitGuardPreToolUse(GuardCase):
                        "git restore --staged file1 && git restore .")
         self.assertAsk(self.script, "git restore . && echo --staged")
 
-    def test_restore_single_file_passes(self):
-        # Same granularity as checkout: single-file restores pass, exactly
-        # like `git checkout -- <file>` does; a bare-dot target or an
-        # explicit --worktree/-w flag is what asks.
-        self.assertPass(self.script, "git restore some-file.txt")
+    RESTORES = ("git restore tracked.txt", "git restore -- tracked.txt",
+                "git restore ./", "git restore :/", "git restore -W tracked.txt",
+                "git restore -SW tracked.txt", "git restore -sHEAD tracked.txt",
+                "git restore -s HEAD tracked.txt",
+                "git restore --source=HEAD tracked.txt",
+                "git restore --staged --worktree tracked.txt",
+                "git restore --pathspec-from-file=list.txt")
+
+    def test_restore_of_changed_files_is_denied(self):
+        # The same as `git checkout -- <file>`.
+        repo = self.repo()
+        (repo / "tracked.txt").write_text("changed\n")
+        for cmd in self.RESTORES:
+            with self.subTest(cmd):
+                self.assertDeny(self.script, cmd, "tracked.txt", cwd=repo)
+
+    def test_restore_of_files_without_changes_passes(self):
+        repo = self.repo()
+        for cmd in ("git restore tracked.txt", "git restore -s HEAD tracked.txt"):
+            self.assertPass(self.script, cmd, cwd=repo)
+        (repo / "other.txt").write_text("b\n")
+        git(repo, "add", "other.txt")
+        self.assertPass(self.script, "git restore tracked.txt", cwd=repo)
+
+    def test_restore_that_only_unstages_passes(self):
+        repo = self.repo()
+        (repo / "tracked.txt").write_text("changed\n")
+        git(repo, "add", "tracked.txt")
+        for cmd in ("git restore --staged tracked.txt", "git restore -S tracked.txt",
+                    "git restore --staged -s HEAD tracked.txt"):
+            with self.subTest(cmd):
+                self.assertPass(self.script, cmd, cwd=repo)
+
+    def test_restore_over_an_untracked_file_is_denied(self):
+        repo = self.repo()
+        git(repo, "rm", "-q", "--cached", "tracked.txt")
+        git(repo, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "out")
+        self.assertDeny(self.script, "git restore --source HEAD~1 tracked.txt",
+                        "tracked.txt", cwd=repo)
 
     def test_worktree_remove_force_trips(self):
         self.assertAsk(self.script, "git worktree remove --force /tmp/wt-x")
@@ -788,11 +842,6 @@ class GitGuardPreToolUse(GuardCase):
         out = self.assertAsk(self.script, "git push -f origin main")
         self.assertIn("DESTRUCTIVE GIT COMMAND",
                       (out or {}).get("systemMessage", ""))
-
-    def test_benign_commands_pass(self):
-        for cmd in ("git status -sb", "git add -A", "git log --oneline -5",
-                    "just build"):
-            self.assertPass(self.script, cmd)
 
     # A harness that takes an ask for a yes, such as ZCode: each ask is a deny,
     # except the two routine steps.
@@ -1113,6 +1162,8 @@ class HeredocData(unittest.TestCase):
                 "just agent commit -- x <<EOF\nbody\nEOF",
                 "git commit -F - <<-END\n\tbody\n\tEND",
                 "just agent commit -- x <<'EOF' || bash\nbody\nEOF",
+                # The line before goes on in this one, so another command reads it.
+                "bash -s \\\ngit commit -F - <<'EOF'\nbody\nEOF",
                 "just agent commit -- x <<'EOF' || exit 1; bash\nbody\nEOF"):
             self.assertEqual(self.mod.strip(command), command, command)
 

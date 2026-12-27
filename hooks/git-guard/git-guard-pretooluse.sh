@@ -10,8 +10,8 @@
 # the name of a branch; that is for skill `ship`.
 #
 # 1. DECIDED BY THE STATE OF THE TREE -- `reset --hard`, `checkout .`, `clean -f`, a
-#    forced `checkout` or `switch`, `checkout [<tree-ish>] [--] <paths>` and `rm -f`
-#    without --cached. The hook runs `git status --porcelain` in the repository that
+#    forced `checkout` or `switch`, `checkout [<tree-ish>] [--] <paths>`, a `restore`
+#    that writes files, and `rm -f` without --cached. The hook runs `git status --porcelain` in the repository that
 #    the command is for:
 #    - a clean tree: allowed, with no message, because nothing can be lost;
 #    - a dirty tree: denied, with the paths. An ask has no effect under
@@ -21,17 +21,17 @@
 #    unrelated change does not block them. `--pathspec-from-file` counts as the whole
 #    tree. Taking paths from a tree-ish counts the untracked and ignored files that it
 #    would overwrite too. `clean` counts what it deletes, the others tracked changes.
-#    `checkout --ours` and `--theirs` do not count a path that a rebase, merge,
-#    cherry-pick or revert left in conflict.
+#    `--ours` and `--theirs`, for `checkout` and `restore`, do not count a path that a
+#    rebase, merge, cherry-pick or revert left in conflict.
 #    The repository is the payload's `cwd`, moved by each `cd <dir>` before the git
 #    command, then by `git -C <dir>`. The status runs without GIT_DIR, GIT_WORK_TREE
 #    and GIT_INDEX_FILE, with core.fsmonitor off so that it runs no program that the
 #    repository names, and with --no-optional-locks so that it takes no lock. The
 #    command itself inherits those variables, so when one is set the hook asks.
 #
-# 2. AN ASK -- a forced push, deleting a remote branch, push --mirror, branch -D,
-#    filter-branch and filter-repo, stash drop and clear, restore onto the worktree,
-#    read-tree -u, worktree remove --force, and `checkout -B`, `switch -C`,
+# 2. AN ASK -- a forced push, with an option or a `+` before the refspec, deleting a
+#    remote branch, push --mirror, branch -D, filter-branch and filter-repo, stash drop
+#    and clear, `restore .` and `restore --worktree` also in a clean tree, read-tree -u, worktree remove --force, and `checkout -B`, `switch -C`,
 #    `branch -f` or a forced `branch -M|-C` onto a branch that exists. Each has a
 #    routine use and no status that settles it. The systemMessage reaches the person
 #    in every permission mode.
@@ -90,10 +90,9 @@ if [[ $command == *'$'* && $command =~ (^|[[:space:]\;\&])[a-z_][a-z0-9_]*= ]]; 
 fi
 
 # A short-option cluster or long flag carrying -f/--force (e.g. -f, -uf,
-# -fd, --force), but not the safe long forms that refuse to overwrite work
-# they haven't seen.
+# -fd, --force). --force-with-lease and --force-if-includes do not match: they
+# refuse to overwrite work they haven't seen.
 force_flag_re='(^|[[:space:]])-[a-zA-Z]*f[a-zA-Z]*([[:space:]]|$)|(^|[[:space:]])--force([[:space:]]|$)'
-safe_force_re='--force-with-lease|--force-if-includes'
 
 # --- Tier 1: state-checked ----------------------------------------------
 
@@ -184,6 +183,45 @@ parse_checkout() {
     return 0
 }
 
+# parse_restore <args>: succeed when `git restore <args>` writes files, which it does
+# unless --staged is given without --worktree. It sets the same variables as
+# parse_checkout; co_first is the source.
+parse_restore() {
+    local t dd=0 staged=0 worktree=0 skip=""
+    local -a w
+    read -ra w <<<"$1"
+    co_first=""; co_paths=(); co_whole=0; co_single=0; co_side=0
+    for t in "${w[@]}"; do
+        case "$skip" in
+            source) co_first=$t; skip=""; continue ;;
+            value) skip=""; continue ;;
+        esac
+        if [ "$dd" = 1 ]; then co_paths+=("$t"); continue; fi
+        case "$t" in
+            --) dd=1 ;;
+            --source) skip=source ;;
+            --source=*) co_first=${t#*=} ;;
+            --staged) staged=1 ;;
+            --worktree) worktree=1 ;;
+            --ours|--theirs) co_side=1 ;;
+            --pathspec-from-file) co_whole=1; skip=value ;;
+            --pathspec-from-file=*) co_whole=1 ;;
+            --*) ;;
+            -?*)
+                # What follows `s` in a cluster is the source.
+                case "${t%%s*}" in *S*) staged=1 ;; esac
+                case "${t%%s*}" in *W*) worktree=1 ;; esac
+                case "$t" in
+                    *s) skip=source ;;
+                    *s*) co_first=${t#*s} ;;
+                esac
+                ;;
+            *) co_paths+=("$t") ;;
+        esac
+    done
+    [ "$staged" = 0 ] || [ "$worktree" = 1 ]
+}
+
 # parse_rm <args>: succeed when `git rm <args>` deletes worktree files it
 # would otherwise refuse to (-f, without --cached or a dry run), setting
 # rm_paths to the named pathspecs (empty: unknown, check the whole tree --
@@ -269,6 +307,7 @@ branch_reset() {
 #   untracked -- loses untracked files (clean -f); untracked+ignored with -x
 #   paths     -- overwrites named paths (checkout [<tree-ish>] [--] <paths>,
 #                or a lone checkout word that may not be a commit)
+#   restore   -- overwrites named paths (restore, unless it only unstages)
 #   rmpaths   -- deletes named paths even when modified (rm -f)
 # With `loose`, a tier-1 verb and its flag anywhere in the text also count
 # (as `loose`): that is the whole-command test that decides whether the
@@ -299,6 +338,9 @@ classify() {
     while IFS= read -r a; do
         if parse_checkout "$a"; then echo paths; return; fi
     done < <(sub_args "$seg" checkout)
+    while IFS= read -r a; do
+        if parse_restore "$a"; then echo restore; return; fi
+    done < <(sub_args "$seg" restore)
     while IFS= read -r a; do
         if parse_rm "$a"; then echo rmpaths; return; fi
     done < <(sub_args "$seg" rm)
@@ -452,9 +494,13 @@ while IFS= read -r seg; do
         tracked)   uflags=(-uno) ;;
         untracked) uflags=(-unormal) ;;
         ignored)   uflags=(-unormal --ignored) ;;
-        paths)
+        paths|restore)
             uflags=(-uno)
-            parse_checkout "$(sub_args "$seg" checkout | head -n 1)" || true
+            if [ "$op" = restore ]; then
+                parse_restore "$(sub_args "$seg" restore | head -n 1)" || true
+            else
+                parse_checkout "$(sub_args "$seg" checkout | head -n 1)" || true
+            fi
             # A lone word that resolves as a commit is a branch switch, which
             # carries local changes or refuses; otherwise git reads it as a
             # pathspec and discards its changes.
@@ -489,7 +535,7 @@ while IFS= read -r seg; do
     # Taking one side of a conflict, in paths that the command names, during a
     # rebase, merge, cherry-pick or revert: the commits have both sides, and
     # `checkout -m` makes the conflict again. Every other change still counts.
-    if [ "$op" = paths ] && [ "$co_side" = 1 ] && [ -z "$treeish" ] \
+    if [[ $op = paths || $op = restore ]] && [ "$co_side" = 1 ] && [ -z "$treeish" ] \
         && [ "${#pathspec[@]}" -gt 0 ]; then
         for ref in REBASE_HEAD MERGE_HEAD CHERRY_PICK_HEAD REVERT_HEAD; do
             if "${g[@]}" rev-parse -q --verify "$ref" >/dev/null 2>&1; then
@@ -573,11 +619,23 @@ if [ -z "$reason" ]; then
     done < <(sub_args "$command" read-tree)
 fi
 
-# git push --force / -f
-if [ -z "$reason" ] && grep -qE '\bpush\b' <<<"$command" \
-    && grep -qE -- "$force_flag_re" <<<"$command" \
-    && ! grep -qE -- "$safe_force_re" <<<"$command"; then
-    reason="This looks like a force push (--force/-f, not --force-with-lease) -- it can overwrite remote history and silently discard someone else's commits. Confirm this is intended, or use --force-with-lease so it fails instead of overwriting unseen work."
+# push_args_match <pattern>: whether the arguments of one of the `git push` commands
+# match the pattern.
+push_args_match() {
+    grep -qE -- "$1" < <(sub_args "$command" push)
+}
+
+# git push --force / -f, or a `+` before the refspec. The first two patterns read the
+# whole command, so that git through a variable counts too.
+if [ -z "$reason" ] \
+    && { { grep -qE '\bpush\b' <<<"$command" && grep -qE -- "$force_flag_re" <<<"$command"; } \
+         || push_args_match "(^|[[:space:]])[\"']?\\+[^[:space:]]"; }; then
+    reason="This looks like a force push (--force, -f or a + before the refspec, not --force-with-lease) -- it can overwrite remote history and silently discard someone else's commits. Confirm this is intended, or use --force-with-lease so it fails instead of overwriting unseen work."
+fi
+
+# git push --prune: deletes each remote branch that this clone does not have.
+if [ -z "$reason" ] && push_args_match '(^|[[:space:]])--prune([[:space:]]|$)'; then
+    reason="'git push --prune' deletes every remote branch that has no local branch of the same name, also those of other people. Confirm that is really intended."
 fi
 
 # git push --delete / -d <ref>, or the :branch colon-refspec deletion form
@@ -620,11 +678,11 @@ if [ -z "$reason" ] && grep -qE '\bstash\b' <<<"$command" && grep -qE '\b(drop|c
     reason="This permanently discards stashed changes with no undo. Confirm the stash isn't still needed."
 fi
 
-# git restore onto the working tree -- the modern spelling of `checkout -- .`,
-# which tier 1 state-checks. A bare dot asks whatever the other flags are, --staged
-# too, which only unstages: these patterns read the whole command and not each part of
-# it, and one ask too many is the safe direction. --worktree/-w asks even on a single
-# file.
+# git restore of a bare dot or with --worktree. Tier 1 has denied it already when it
+# would discard a change, so what is left is a tree without one, and git through a
+# variable. A bare dot asks whatever the other flags are, --staged too, which only
+# unstages: these patterns read the whole command and not each part of it, and one ask
+# too many is the safe direction.
 # `restore` is anchored to a following space/EOL, not `\brestore\b`, so a
 # path like .../restore-root/ doesn't read as the verb.
 # --pathspec-from-file makes the target every path the file lists, so it is

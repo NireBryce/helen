@@ -81,6 +81,8 @@ class NixUntrackedTest(HookCase):
         (self.repo / "new.nix").write_text("{ }\n")
         for command in ("nix eval --raw .#x", "nix flake check", "nix develop",
                         "nix --option sandbox false build .#x", "nh os build",
+                        "nh darwin switch .", "sudo nixos-rebuild switch --flake .",
+                        "darwin-rebuild build --flake .", "home-manager switch --flake .",
                         "just build", "just host=laptop switch",
                         "cd sub && nix run .#x"):
             with self.subTest(command=command):
