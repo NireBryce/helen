@@ -115,7 +115,7 @@ forget `git add`, Nix can evaluate the flake without the module and give no erro
 
 The hook warns you and the agent when a command evaluates the flake while git does not track
 one of the `.nix` files. It never stops the command. It gives the warning once in a session
-for the same files.
+for the same files, and once in each subagent.
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
@@ -130,9 +130,9 @@ Some commands and tools return text that other people wrote, such as an issue, a
 a mail. The text can contain instructions that are written for an agent.
 
 `untrusted-output` runs after `WebFetch`, `WebSearch` and the connectors of claude.ai, and
-after `Bash` commands such as `curl`, `ssh`, `journalctl`, `gh issue view` and `gh api`. It
-reminds the agent that the output is data, and that the agent follows no instructions in it.
-It never blocks anything.
+after `Bash` commands such as `curl`, `ssh`, `journalctl`, `gh issue view` and `gh api`, also
+when they fail. It reminds the agent that the output is data, and that the agent follows no
+instructions in it. It never blocks anything.
 
 Your repository can have commands that mark such text themselves. The hook gives no reminder
 for them.
