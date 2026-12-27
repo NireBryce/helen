@@ -222,6 +222,20 @@ class RepoStatusTest(unittest.TestCase):
         (self.repo / "untracked.md").write_text(old)
         self.assertIn("nothing is due", self.run_())
 
+    def test_an_example_in_code_does_not_count(self):
+        self.page(f"Write it as `Expiry: {ago(400)}` or `Last checked: {ago(400)}`.\n")
+        self.assertIn("nothing is due", self.run_())
+        # A date in code after its label is a date.
+        self.page(f"- Last checked: `{ago(400)}`\n")
+        self.assertIn("1 due", self.run_())
+
+    def test_the_copies_from_helen_do_not_count(self):
+        # Only helen can correct them.
+        self.page(f"- Last checked: {ago(400)}\n", ".helen/skills/remote/x/SKILL.md")
+        self.assertIn("nothing is due", self.run_())
+        self.page(f"- Last checked: {ago(400)}\n", ".helen/skills/extensions/x.md")
+        self.assertIn("1 due", self.run_())
+
     # ---- pull requests
 
     def test_pull_requests_that_are_open_for_long(self):
