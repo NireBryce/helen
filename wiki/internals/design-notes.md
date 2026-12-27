@@ -35,6 +35,10 @@ the extension in the repository that the agent is changing (cd32be8).
 `config.toml` (cd32be8). The command `add` is an exception: it adds a name to the list
 `skills`. It refuses if it cannot do so without changing the rest of the file (834d0bb).
 
+The lock file also has the day on which the files were last compared with helen's newest
+commit. The commit alone does not say this, because helen can have had nothing newer. The
+skill `repo-status` reads the day, so that it asks helen only once a week.
+
 ## `helen.py` is copied with the skills
 
 `check` can then run in CI without a helen checkout (cd32be8).

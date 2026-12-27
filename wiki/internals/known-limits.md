@@ -55,7 +55,8 @@ prints the words between them as separate events.
 
 `check` uses no network, so it cannot find out whether helen has a newer version.
 
-**Workaround:** run `sync --all --update` when you update your other dependencies.
+**Workaround:** use the skill `repo-status`. Its script asks helen for its newest commit, and
+says when the files are out of date.
 
 ## The `list` commands need a helen checkout
 

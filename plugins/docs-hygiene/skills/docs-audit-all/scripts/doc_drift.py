@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Rank docs by how much changed in the files that they cite.
 
-  doc_drift.py [--top N] [--repo DIR]
+  doc_drift.py [--top N] [--json] [--repo DIR]
 
 This says where an audit of the docs can start. For each doc it takes the date of its
 `_Last modified: YYYY-MM-DD_` line, or of its last commit. It collects the paths that
@@ -9,12 +9,14 @@ the doc cites in backticks or links, and counts the commits that touched them af
 that date. A change to another doc does not count, and neither does a directory near
 the top of the repository, such as `src/lib`, because everything changes that.
 
-It only reports. --repo is any directory in the checkout (default: the current one).
+It only reports. --json prints every doc, the most changed first, for another program.
+--repo is any directory in the checkout (default: the current one).
 docscope.py, beside it, says which docs there are and which settings change that.
 
 Exit status: 0; 1 on a refusal; 2 on usage. Python 3.11+, standard library only.
 """
 import argparse
+import json
 import sys
 from collections import defaultdict
 from pathlib import Path
@@ -86,9 +88,14 @@ def main(argv=None):
     parser = argparse.ArgumentParser(prog="doc_drift.py",
                                  description=__doc__.split("\n")[0])
     parser.add_argument("--top", type=int, default=20)
+    parser.add_argument("--json", action="store_true",
+                        help="print every doc as JSON, for another program")
     parser.add_argument("--repo", default=".", help="a directory in the checkout")
     args = parser.parse_args(argv)
     rows = rank(docscope.top_of(args.repo))
+    if args.json:
+        print(json.dumps(rows))
+        return 0
     print(f"{'commits':>7} {'cited':>5}  {'modified':<12} doc  [most-changed cited paths]")
     for row in rows[:args.top]:
         mark = "" if row["src"] == "line" else "*"

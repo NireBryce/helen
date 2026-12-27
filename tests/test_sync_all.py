@@ -1,4 +1,5 @@
 """`helen.py sync --all`, against a throwaway helen and a throwaway repository."""
+import datetime
 import json
 
 from tests.test_helen import git, write
@@ -45,6 +46,26 @@ class SyncAllTest(HooksBase):
         for name in ("lock.json", "hooks-lock.json", "rules-lock.json", "checks-lock.json"):
             self.assertEqual(self.lock(name), newest, name)
         self.assertIn("newer", (self.repo / ".agents/checks/look.py").read_text())
+
+    def test_the_date_says_when_it_was_compared_with_the_newest(self):
+        self.ok("sync", "--all")
+        names = ("lock.json", "hooks-lock.json", "rules-lock.json", "checks-lock.json")
+
+        def dates():
+            return {json.loads((self.folder / name).read_text()).get("updated")
+                    for name in names}
+        today = datetime.datetime.now(datetime.timezone.utc).date().isoformat()
+        self.assertEqual(dates(), {today})
+        for name in names:
+            path = self.folder / name
+            path.write_text(path.read_text().replace(today, "2026-01-05"))
+        # The commit in the lock says nothing about what is newer.
+        self.ok("sync", "--all")
+        self.assertEqual(dates(), {"2026-01-05"})
+        # Nothing is newer, and that is known now.
+        self.ok("sync", "--all", "--update")
+        self.assertEqual(dates(), {today})
+        self.ok("check")
 
     def test_without_the_option_only_the_skills(self):
         self.ok("sync")

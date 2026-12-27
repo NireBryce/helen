@@ -57,6 +57,9 @@ enough to see that it exists.
 | how to renew it | the steps, or a link to them, with who can do them |
 | last checked | the date, and what was looked at |
 
+Write the dates as `Expiry: 2026-01-05` and `Last checked: 2026-01-05`, with no words between
+the label and the date. Then the script of skill `repo-status` can say when one is due.
+
 Do not list a credential that never expires, needs no rotation, and fails with a clear error.
 
 If other people can read the repository, leave out what protects a service, which services can
