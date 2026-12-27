@@ -96,3 +96,6 @@ Other docs cite the numbers in this file, so an extension keeps them.
    as what it says: write a fact that you checked, or say that it is unverified.
 3. Keep a comment that records why the wrong claim was believed. It stops the
    next reader from making the same mistake.
+
+_Version: 1_
+_Last modified: 2026-12-27_

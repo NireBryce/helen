@@ -1,0 +1,111 @@
+"""`scripts/stamp.py`, in a throwaway copy of the parts of helen that it reads."""
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+ENV = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+ENV.pop("GITHUB_ACTIONS", None)
+ENV.pop("GITHUB_EVENT_NAME", None)
+SKILL = "plugins/plug/skills/one/SKILL.md"
+
+
+class StampTest(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.repo = Path(os.path.realpath(temporary.name))
+        for name in ("scripts/stamp.py", "scripts/helen.py", "checks/skill-stamps.py"):
+            (self.repo / name).parent.mkdir(exist_ok=True)
+            shutil.copy(ROOT / name, self.repo / name)
+        self.set_version("0.1.9")
+        self.write(SKILL, "# one\n\n_Version: 1_\n_Last modified: 2021-01-01_\n")
+        self.write("actions/pins.toml", "[pins]\n")
+        self.git("init", "-q", "-b", "main")
+        self.commit()
+        self.git("update-ref", "refs/remotes/origin/main", "HEAD")
+
+    def git(self, *args):
+        subprocess.run(["git", "-C", str(self.repo), "-c", "user.name=t", "-c",
+                        "user.email=t@example.invalid", *args], check=True, env=ENV,
+                       capture_output=True)
+
+    def commit(self):
+        self.git("add", "-A")
+        self.git("commit", "-qm", "change")
+
+    def write(self, name, text):
+        path = self.repo / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+
+    def set_version(self, version):
+        tool = self.repo / "scripts/helen.py"
+        tool.write_text(re.sub(r'^VERSION = ".*"', f'VERSION = "{version}"',
+                               tool.read_text(), flags=re.M))
+
+    def version(self):
+        return re.search(r'^VERSION = "(.*)"', (self.repo / "scripts/helen.py").read_text(),
+                         re.M)[1]
+
+    def run_(self, command, status=0, **env):
+        result = subprocess.run([sys.executable, "-B", str(self.repo / "scripts/stamp.py"),
+                                 command], capture_output=True, text=True,
+                                env={**ENV, **env})
+        self.assertEqual(result.returncode, status, result.stdout + result.stderr)
+        return result.stdout
+
+    def test_nothing_changed(self):
+        self.assertEqual(self.run_("check"), "")
+        self.write("README.md", "not shared\n")
+        self.write("actions/pins.toml", "[pins]\n[names]\n")
+        self.assertEqual(self.run_("update"), "")
+
+    def test_a_skill_changed(self):
+        self.write("plugins/plug/skills/one/scripts/run.py", "1\n")
+        said = self.run_("check", 1)
+        self.assertIn(f"{SKILL}: changed, and still has version 1", said)
+        self.assertIn("VERSION in scripts/helen.py is still 0.1.9", said)
+        self.run_("update")
+        self.assertEqual(self.version(), "0.1.10")
+        self.assertIn("_Version: 2_", (self.repo / SKILL).read_text())
+        self.commit()
+        self.assertEqual(self.run_("check"), "")
+        self.assertEqual(self.run_("update"), "")
+
+    def test_another_shared_file_changed(self):
+        self.write("hooks/guard/guard.sh", "x\n")
+        self.assertIn("hooks/guard/guard.sh changed", self.run_("check", 1))
+
+    def test_helen_itself_changed(self):
+        tool = self.repo / "scripts/helen.py"
+        tool.write_text(tool.read_text() + "# more\n")
+        self.assertIn("scripts/helen.py changed", self.run_("check", 1))
+        self.run_("update")
+        self.run_("check")
+
+    def test_a_version_that_somebody_raised_stays(self):
+        self.write("hooks/guard/guard.sh", "x\n")
+        self.set_version("0.2.0")
+        self.run_("check")
+        self.run_("update")
+        self.assertEqual(self.version(), "0.2.0")
+
+    def test_a_version_that_went_back(self):
+        self.set_version("0.1.8")
+        self.assertIn("went back from 0.1.9", self.run_("check", 1))
+
+    def test_in_ci_without_the_other_branch(self):
+        self.write("hooks/guard/guard.sh", "x\n")
+        self.commit()
+        self.git("update-ref", "-d", "refs/remotes/origin/main")
+        self.assertIn("no commit to compare with", self.run_("check", GITHUB_ACTIONS="true"))
+
+
+if __name__ == "__main__":
+    unittest.main()

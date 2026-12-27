@@ -131,3 +131,6 @@ you overwrite the doc. Propose changes to code, and do not make them in the same
   step 2.
 - **The checks fail after the corrections.** Read the finding, and correct it before you
   commit.
+
+_Version: 1_
+_Last modified: 2026-12-27_

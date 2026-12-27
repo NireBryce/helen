@@ -112,3 +112,6 @@ Do not change code in an audit. Propose those findings with skill `propose-issue
 - **An agent edited a file outside its group.** Revert that file, and give it to an owner
   (step 2).
 - **The checks fail after the audit.** Read the finding, correct it, and do step 7 again.
+
+_Version: 1_
+_Last modified: 2026-12-27_

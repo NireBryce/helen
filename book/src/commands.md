@@ -20,8 +20,8 @@ All commands belong to one script, `helen.py`. In your repository, run the copy 
 | `check` | reports each problem with the copies, the links, the extensions, and your workflows, templates, hooks, rules and checks from helen | none |
 
 `add` keeps the rest of `config.toml` as it is, comments included. It refuses to remove
-a skill that has files with uncommitted changes. When it refuses, it has not changed
-anything.
+a skill that has files with uncommitted changes, and one that can be newer than helen's.
+When it refuses, it has not changed anything.
 
 ## For workflows, templates, hooks, rules and checks
 
@@ -65,7 +65,7 @@ common YAML. Read the old workflow yourself before you replace it.
 | `--repo DIR` | all but `list` | the repository to work on. The default is the one that contains the current directory. `check`, `<kind> compare` and `<kind> check` accept the option several times |
 | `--update` | `sync`, `add`, `compare` | copy from the newest commit of the source instead of the commit in the lock file |
 | `--from DIR` | `sync`, `add`, `compare` | copy from a local checkout of the source, uncommitted changes included. If there are any, `check` fails until you sync from a commit |
-| `--force` | `sync` | overwrite files that `sync` wrote and somebody edited |
+| `--force` | `sync`, `add` | overwrite files that `sync` wrote and somebody edited, and replace what is [newer](how-it-works.md#versions). For `add`, this includes your own skill |
 | `--all` | `sync` for the skills | also run `<kind> sync` for each kind that has a table in `config.toml`, with the same `--update` and `--force`. `--from` applies to the tables whose `source` is `"helen"`. If one of them refuses, the others still run, and the exit status is 1 |
 | `--seen KEY` | `<kind> sync` | confirm the change that `compare` printed with this key. Use the same `--update` and `--from` options for both commands |
 

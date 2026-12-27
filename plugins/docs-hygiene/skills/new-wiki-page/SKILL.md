@@ -78,3 +78,6 @@ abandoned.
   which has the page only now. Run what generates it again, and commit the result.
 - **A link to a heading does not work.** GitHub makes the anchor from the text of the
   heading. Copy it from the page as GitHub shows it, or from a check that resolves links.
+
+_Version: 1_
+_Last modified: 2026-12-27_

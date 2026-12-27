@@ -308,6 +308,153 @@ class ShortNamesTest(CheckCase):
         self.assertEqual(self.run_check("check")[0], 0)
 
 
+class SkillStampsTest(CheckCase):
+    config, file = '[checks]\nnames = ["skill-stamps"]\n', "skill_stamps.py"
+
+    def setUp(self):
+        super().setUp()
+        self.today = self.script.today().isoformat()
+        self.skill("one", "text", 3, "2021-01-01")
+        self.write(".agents/skills/one/scripts/run.py", "1\n")
+        self.commit()
+        self.git("branch", "base")
+
+    def skill(self, name, text, version=0, day="", folder=".agents/skills"):
+        lines = ([f"_Version: {version}_"] if version else []) \
+            + ([f"_Last modified: {day}_"] if day else [])
+        end = "\n" + "\n".join(lines) + "\n" if lines else ""
+        self.write(f"{folder}/{name}/SKILL.md", f"# {name}\n\n{text}\n{end}")
+
+    def commit(self):
+        self.git("add", "-A")
+        self.git("commit", "-qm", "change", env={
+            **ENV, "GIT_COMMITTER_DATE": "2022-02-02T23:30:00-0500"})
+
+    def finds(self, text, *args):
+        status, said = self.run_check(*(args or ("--base", "base")))
+        self.assertEqual(status, 1, said)
+        self.assertIn(text, said)
+
+    def passes(self, *args):
+        status, said = self.run_check(*(args or ("--base", "base")))
+        self.assertEqual(status, 0, said)
+        return said
+
+    def end_of(self, name, folder=".agents/skills"):
+        return (self.repo / folder / name / "SKILL.md").read_text().splitlines()[-2:]
+
+    def update(self, *args):
+        return self.passes("update", *(args or ("--base", "base")))
+
+    def test_a_skill_that_did_not_change(self):
+        self.assertEqual(self.passes(), "")
+        self.assertEqual(self.update(), "")
+
+    def test_a_change_needs_a_higher_version(self):
+        self.skill("one", "other text", 3, "2021-01-01")
+        self.finds("one/SKILL.md: changed, and still has version 3")
+        self.skill("one", "other text", 4, "2021-01-01")
+        self.passes()
+
+    def test_a_change_to_a_script_counts(self):
+        self.write(".agents/skills/one/scripts/run.py", "2\n")
+        self.finds("changed, and still has version 3")
+        self.commit()
+        self.finds("changed, and still has version 3")
+
+    def test_update_adds_one_for_each_branch(self):
+        self.skill("one", "other text", 3, "2021-01-01")
+        self.assertIn(f"one: version 4, {self.today}", self.update())
+        self.assertEqual(self.end_of("one"),
+                         ["_Version: 4_", f"_Last modified: {self.today}_"])
+        self.commit()
+        self.write(".agents/skills/one/scripts/run.py", "3\n")
+        self.assertEqual(self.update(), "")
+        self.passes()
+
+    def test_two_branches_with_the_same_version(self):
+        self.skill("one", "theirs", 4, "2021-01-02")
+        self.commit()
+        self.git("branch", "-f", "base")
+        self.skill("one", "theirs and ours", 4, "2021-01-02")
+        self.finds("changed, and still has version 4")
+        self.update()
+        self.assertEqual(self.end_of("one")[0], "_Version: 5_")
+
+    def test_a_version_or_a_date_that_goes_back(self):
+        self.skill("one", "text", 2, "2021-01-01")
+        self.finds("went back from version 3 to 2")
+        self.skill("one", "other", 4, "2020-01-01")
+        self.finds("its date went back from 2021-01-01 to 2020-01-01")
+
+    def test_dates_that_cannot_be_right(self):
+        self.skill("one", "text", 3, "2999-01-01")
+        self.finds("has a date in the future: 2999-01-01")
+        self.skill("one", "text", 3, "2021-02-30")
+        self.finds("has a date that does not exist: 2021-02-30")
+        self.update()
+        self.passes()
+
+    def test_a_skill_without_a_stamp(self):
+        self.skill("two", "text")
+        self.skill("three", "text", 0, "2021-03-03")
+        self.commit()
+        self.git("branch", "-f", "base")
+        self.finds("two/SKILL.md: has no version and date at its end")
+        self.finds("three/SKILL.md: has no version and date at its end")
+        # The day of the commit in UTC, and the date that was there.
+        self.update()
+        self.assertEqual(self.end_of("two"), ["_Version: 1_", "_Last modified: 2022-02-03_"])
+        self.assertEqual(self.end_of("three"),
+                         ["_Version: 1_", "_Last modified: 2021-03-03_"])
+        text = (self.repo / ".agents/skills/three/SKILL.md").read_text()
+        self.assertEqual(text, "# three\n\ntext\n\n_Version: 1_\n_Last modified: 2021-03-03_\n")
+        self.passes()
+
+    def test_a_new_skill_that_is_not_in_git_yet(self):
+        path = self.repo / ".agents/skills/two/SKILL.md"
+        path.parent.mkdir()
+        path.write_text("# two\n")
+        self.finds("two/SKILL.md: has no version and date")
+        self.update()
+        self.assertEqual(self.end_of("two"), ["_Version: 1_", f"_Last modified: {self.today}_"])
+
+    def test_a_skill_that_moves_keeps_its_version(self):
+        (self.repo / "more").mkdir()
+        self.git("mv", ".agents/skills/one", "more/one")
+        both = ("--base", "base", "--folder", ".agents/skills", "--folder", "more")
+        self.passes("check", *both)
+        self.skill("one", "text", 1, "2021-01-01", folder="more")
+        self.finds("went back from version 3 to 1", "check", *both)
+
+    def test_a_link_is_not_read(self):
+        self.write("copies/two/SKILL.md", "# two\n")
+        (self.repo / ".agents/skills/two").symlink_to("../../copies/two")
+        self.commit()
+        self.passes()
+
+    def test_without_a_base(self):
+        self.assertIn("no commit to compare with", self.passes("check"))
+        self.finds("no common commit with 'nothing'", "--base", "nothing")
+
+    def test_a_pull_request_on_github(self):
+        self.git("switch", "-qc", "topic")
+        self.skill("one", "topic", 4, "2021-01-02")
+        self.commit()
+        self.git("switch", "-q", "main")
+        self.write("other.txt", "x")
+        self.commit()
+        self.git("merge", "-q", "--no-edit", "topic")
+        env = {**ENV, "GITHUB_EVENT_NAME": "pull_request"}
+        self.assertEqual(self.run_check(env=env), (0, ""))
+        self.skill("one", "topic", 3, "2021-01-02")
+        self.assertEqual(self.run_check(env=env)[0], 1)
+
+    def test_in_a_git_hook(self):
+        env = {**ENV, "GIT_DIR": str(self.repo.parent / "elsewhere")}
+        self.assertEqual(self.run_check("--base", "base", env=env)[0], 0)
+
+
 class TrailersTest(CheckCase):
     config, file = '[checks]\nnames = ["trailers"]\n', "check_trailers.py"
 

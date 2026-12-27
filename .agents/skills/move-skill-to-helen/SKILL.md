@@ -105,6 +105,9 @@ repository that needed it.
    A reviewer who reads the diff as a move can miss a new case or section, so
    put it in a later PR, or ask the user first.
 
+   Run `python3 scripts/stamp.py update`, which writes the version and the date at the
+   end of the skill.
+
 6. **Run the tests**, including new ones for the script that show it failing on
    what it should catch:
 
@@ -194,6 +197,10 @@ repository that needed it.
     python3 .helen/helen.py check
     ```
 
+    `add` refuses when the old skill can be newer than helen's. Read the commits that
+    changed it since step 1, and add what is missing to helen or to the extension. Use
+    `--force` only after that.
+
     `--update` moves the repository's other shared skills to helen's newest
     commit too. Read what changed in them, and name it in the PR. A copy of
     `helen.py` from before `add` existed needs one `sync --update` first.
@@ -246,3 +253,6 @@ repository that needed it.
 - **A check in the source repository expected something in the old skill**, such
   as a citation of one of its lessons. Put it in the extension, and have the
   check read the extension too.
+
+_Version: 1_
+_Last modified: 2026-12-27_

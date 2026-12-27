@@ -174,11 +174,13 @@ $ git status --short
 ## Replace a skill that you already have
 
 helen also has a skill named `git-archaeology`. `add` lists it in `config.toml`, removes
-the repository's skill of that name, and syncs:
+the repository's skill of that name, and syncs. It refuses to replace a skill that can be
+[newer](how-it-works.md#versions) than helen's. You committed the old skill today, so this
+one is. You know what is in it, so use `--force`:
 
 <!-- walkthrough: run -->
 ```console
-$ python3 .helen/helen.py add git-archaeology
+$ python3 .helen/helen.py add git-archaeology --force
 added git-archaeology to .helen/config.toml
 removed .agents/skills/git-archaeology; to read it, run git show HEAD:.agents/skills/git-archaeology/SKILL.md
 linked .agents/skills/git-archaeology

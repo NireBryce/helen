@@ -35,6 +35,7 @@ below are for changes to helen.
 | `checks/` | the check scripts that `helen.py checks sync` writes |
 | `templates/` | the templates for pull requests and issues that `helen.py templates sync` writes |
 | `actions/` | the GitHub Actions workflows that `helen.py actions sync` writes, as templates, and `pins.toml`, the version of each action |
+| `scripts/stamp.py` | sets the version and the date of each skill that changed, and the version of helen |
 | `scripts/update_pins.py` | finds newer versions of the actions in `pins.toml`, and checks them against security advisories; `.github/workflows/update-pins.yml` runs it each day |
 | `tests/` | the tests, and the checks on each skill's shape and on the docs |
 | `book/src/` | the manual for somebody who uses helen. `tests/test_book.py` runs its first chapters |
@@ -66,6 +67,18 @@ Read it before moving another.
 - **Refer to the person as "the user"** in prose. A name in prose claims who
   runs this repo, which is false for a fork. The introduction of `README.md` is the
   exception: the user asked for their name there, with how they work with their repos.
+
+## Which repo is right when two differ
+
+helen is younger than the repos that it took its skills from, and follows them (the user,
+2026-12-27). When a rule or a skill differs between repos, do not take helen's text as the
+right one:
+
+1. Find when each repo changed the passage, with `git log -S'<words>' -- <file>`. A newer
+   change that somebody made on purpose is right.
+2. When the dates do not decide it, follow `NireBryce/factcheck` first, and
+   `NireBryce/nixos-configs` as it was before 2026-12-24 second.
+3. Correct helen, and tell the user which repo you followed.
 
 ## What belongs in a shared skill
 
@@ -116,6 +129,12 @@ back to that repo.
   up by case, with no order between them. Choose per skill. A skill that
   branches once at the start is still a procedure: put a router table first, one
   numbered runbook per branch, and the shared checks in one place.
+- The last two lines of a skill are its version and its date. Do not write them by hand:
+  run `python3 scripts/stamp.py update` before you commit a change to a skill or to
+  another file that helen shares. It also raises `VERSION` in `scripts/helen.py`. CI fails
+  without it, because `sync` uses the versions to refuse an older file.
+- When a repo has to do something after an update, such as rename a setting, raise the
+  second number of `VERSION` by hand, and say in the commit message what to do.
 - A skill whose commands rely on guard hooks says so on a `**Needs:**` line
   under the H1, because those hooks match only one harness's shell tool.
 - Number steps so another skill can cite them, and keep a step's number stable

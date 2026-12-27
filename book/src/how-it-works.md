@@ -53,6 +53,32 @@ The skills have one lock file. Workflows, templates, hooks, rules and checks eac
 own, so you can update the hooks without updating the skills. The copy of `helen.py` is
 updated together with the skills.
 
+## Versions
+
+The last two lines of a shared skill are its version and the day of its last change:
+
+```text
+_Version: 3_
+_Last modified: 2026-12-27_
+```
+
+The version goes up by one with each change to the skill or to its scripts. helen as a whole
+also has a version, such as `0.2.1`, which goes up when any shared file changes. The lock
+files record it. The second number goes up when you may have to do something after the
+update, and the commit message in helen then says what.
+
+`sync` prints each version that changed. It refuses in two cases, and `--force` overrides
+both:
+
+- **`sync` would go back to an older version.** This can happen when `ref` names an older
+  branch, or when a local checkout for `--from` is not up to date.
+- **`add` would replace a skill of yours that can be newer.** It compares the date of helen's
+  skill with the date at the end of yours, and with the day of the last commit that changed
+  yours. If yours is from the same day or later, compare the two first. Put what helen lacks
+  in helen, or in an extension.
+
+To give your own skills such lines, use the check [`skill-stamps`](checks.md#skill-stamps).
+
 ## Where the files come from
 
 The **source** is the repository that helen copies from. Skills come from helen's branch

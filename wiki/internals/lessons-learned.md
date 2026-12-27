@@ -44,6 +44,7 @@ you are about to do.
 - **§1** A link that `sync` did not create — Replace or remove a link only if it points into the config folder. Refuse if anything else is at the path. Seen: 2026-12-24, `sync` replaced a link in `.agents/skills/` that it had not created (a4f532d). Home: `scripts/helen.py`. Enforced: `tests/test_helen.py`.
 - **§3** Claude Code reads only `.claude/skills` — Check that Claude Code can reach each skill through `.claude/skills`. Seen: 2026-12-25, `check` passed although Claude Code could not find the skills, because `.claude/skills` was a folder instead of a link (cfca5f9). Home: `scripts/helen.py`. Enforced: `tests/test_helen.py`.
 - **§21** A write follows a link — Find out whether a path is a link before you write to it, and replace the link. Seen: 2026-12-27, `hooks sync` wrote to the file outside the repository that a link led to, and `check` compared only the name of that file (77ca3e7). Home: `scripts/helen.py`; `wiki/internals/writing-a-script.md`. Enforced: `tests/test_hooks.py`.
+- **§26** helen's copy is not always the newer one — Compare the dates before a command replaces a file that helen did not write. Seen: 2026-12-27, a review of the history found that `add` never looked at the date of the skill that it removes. No newer edit had been lost. Home: `scripts/helen.py`; `book/src/how-it-works.md`. Enforced: `tests/test_helen.py`.
 
 ## Before you change a hook
 
@@ -62,6 +63,7 @@ you are about to do.
 - **§12** A doc can describe a command that nobody ran — Run a command before you write what it does. Seen: 2026-12-26, the README said that `helen.py --help` describes the format of a source file. The command prints only the first paragraph of that description (59f6748). Home: `wiki/meta/styleguide.md`. Enforced: none.
 - **§13** No check judges the wording — Follow the skill `plain-prose` before you commit text that you wrote. Seen: 2026-12-26, the first version of the book and the wiki was committed without a read-through for "Writing plainly", and had to be rewritten (f0a6a22). Home: `AGENTS.md`; `plugins/docs-hygiene/skills/plain-prose/SKILL.md`. Enforced: none.
 - **§16** Another session can write the same skill — Search the open pull requests and the branches before you start, and again before the merge. Seen: 2026-12-26, two sessions wrote `record-a-lesson` at the same time, and one version had to be taken out again (315d816). Home: `.agents/skills/move-skill-to-helen/SKILL.md`. Enforced: none.
+- **§27** helen is younger than the repositories that it serves — Find out when each repository changed a rule before you correct one of them, and do not take helen's wording as the right one. Seen: 2026-12-27, a review took helen's rule for descriptions of skills as the right one, and had not looked at the dates in `factcheck` and `nixos-configs`. Home: `AGENTS.md`. Enforced: none.
 
 ## Add a lesson
 

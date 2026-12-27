@@ -61,8 +61,10 @@ checks, and its lock file.
    `--update`. For `--from`, `local_source` uses the checkout that the user named.
 4. `wanted_skills` refuses if helen does not have a listed skill, or if a skill contains a
    symlink.
-5. `replace_copies` deletes `skills/remote/`, and copies the skills and `helen.py`.
-6. It writes the lock file, and `write_links` updates the links.
+5. Without `--force`, it refuses to replace something newer, which `older_than_here` and
+   `newer_own_skills` find.
+6. `replace_copies` deletes `skills/remote/`, and copies the skills and `helen.py`.
+7. It writes the lock file, and `write_links` updates the links.
 
 For `--all`, `cmd_sync` then calls `sync_kinds`. It runs the `helen.py` that `sync` has just
 written, because an older copy may not know every table.
@@ -70,7 +72,7 @@ written, because an older copy may not know every table.
 `cmd_add` adds a name to `config.toml` and then calls `sync`. `with_skill` edits the
 text of the file with a regular expression, so it parses the text before and after the
 edit to make sure that only the list changed. `cmd_add` passes its own changes to `sync`
-as the function `prepare`. `sync` calls that function after step 4, when it can no
+as the function `prepare`. `sync` calls that function after step 5, when it can no
 longer refuse.
 
 ## Copying the other files
@@ -88,8 +90,8 @@ of each file. It calls a different function for each form of `source`:
 | `"owner/name"` | `repository_setup` |
 | `"path/to/file.toml"` | `written_setup` |
 
-`cmd_write` refuses if somebody edited a copy (without `--force`), if `--seen` has the
-wrong key, or if git could not restore a file that would be replaced. The last two are in
+`cmd_write` refuses if somebody edited a copy or if the source has an older version of helen
+(both without `--force`), if `--seen` has the wrong key, or if git could not restore a file that would be replaced. The last two are in
 `check_allowed`. It then calls `remove_unlisted`, `write_files` and `write_lock`. For
 workflows, `pin_own_workflows` also sets the versions of the actions in the repository's
 own workflows, unless `pins` is `false`.

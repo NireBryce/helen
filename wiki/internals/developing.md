@@ -72,7 +72,9 @@ change your real repository.
 ## What CI runs
 
 `.github/workflows/check.yml` runs for each pull request and each push to `main`. It
-runs the tests with two versions of Python, and factcheck on the docs.
+runs the tests with two versions of Python, and factcheck on the docs. For a pull request,
+it also runs `scripts/stamp.py check`, which fails when a shared file changed and its
+version did not.
 
 `.github/workflows/update-pins.yml` runs each day. It opens pull requests that change
 `actions/pins.toml`, using `scripts/update_pins.py`. The comment at the top of the
@@ -90,7 +92,9 @@ change one, [check it with `actionlint`](adding-a-shared-file.md#check-it).
 3. Make the change.
 4. Correct the docs in the same pull request. The skill `docs-sync` explains how to find
    the pages.
-5. Open a pull request to `main`. The skill `ship` has the steps. A person approves the
+5. If you changed a file that helen shares, run `python3 scripts/stamp.py update`. It sets
+   the versions and the dates.
+6. Open a pull request to `main`. The skill `ship` has the steps. A person approves the
    merge.
 
 helen has no releases. Other repositories copy from whatever commit is the newest on

@@ -66,6 +66,23 @@ class HooksTest(HooksBase):
         super().setUp()
         self.table('[hooks]\nscripts = ["guard"]\n')
 
+    def test_refuses_an_older_helen(self):
+        tool = self.source / "scripts/helen.py"
+        text = tool.read_text()
+        write(self.source / "hooks/guard/guard.sh", GUARD + "echo new\n")
+        tool.write_text(re.sub(r'^VERSION = ".*"', 'VERSION = "9.0.0"', text, flags=re.M))
+        self.commit("newer")
+        self.sync()
+        lock = self.folder / "hooks-lock.json"
+        self.assertEqual(json.loads(lock.read_text())["version"], "9.0.0")
+        tool.write_text(text)
+        write(self.source / "hooks/guard/guard.sh", GUARD)
+        self.commit("older")
+        self.fails("helen: version 9.0.0 is here", "hooks", "sync", "--update")
+        self.assertIn("echo new", (self.repo / ".agents/hooks/guard.sh").read_text())
+        self.ok("hooks", "sync", "--update", "--force")
+        self.assertNotIn("echo new", (self.repo / ".agents/hooks/guard.sh").read_text())
+
     def test_the_scripts_and_the_settings(self):
         said = self.sync()
         script = self.repo / ".agents/hooks/guard.sh"

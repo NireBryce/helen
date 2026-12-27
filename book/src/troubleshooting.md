@@ -17,6 +17,7 @@ that varies, such as a file name.
 | `needs exactly one of` | there is no `config.toml`, or both `.helen/` and `.agents/.helen/` have one | write one, or delete one of the two |
 | `no lock.json; run sync` | nobody has run `sync` in this repository | run `sync` from a helen checkout |
 | `refusing to overwrite:` | somebody edited a file that `sync` wrote | run `git diff` to read the edit. To keep it, move it to an extension, a setting or [helen](../../wiki/guides/changing-a-shared-file.md). Then run `sync --force` |
+| `refusing to replace what can be newer:` | `sync` would write an older version, or `add` would replace a skill of yours that is not older than helen's | compare the two. Put what helen lacks in an extension or in [helen](../../wiki/guides/changing-a-shared-file.md), then use `--force`. See [Versions](how-it-works.md#versions) |
 | `edited: …` | somebody edited a file that `sync` wrote | do the same as for `refusing to overwrite:` |
 | `missing: …` | somebody deleted a file that `sync` wrote | run `sync --force`, which writes it again |
 | `not from helen: …` | there is a file in `skills/remote/` that `sync` did not write | move it out of the folder if you need it, because `sync --force` deletes it |
@@ -36,6 +37,7 @@ that varies, such as a file name.
 | --- | --- | --- |
 | `this changes what this repository has: …` | `sync` would change a file that helen did not write | run `compare`, read the output, and run `sync --seen` with its key |
 | `refusing to replace …`, `refusing to change …` | the file has uncommitted changes, or was never committed | commit it |
+| `refusing to replace what is newer:` | the source has an older version of helen than the one that wrote the files | update the checkout or `ref` that you copy from. To go back on purpose, run `<kind> sync --force` |
 | `… was never synced; …` | the table is in `config.toml`, and nobody has run `sync` for it | run the `sync` command in the message |
 | `… changed since the last sync; …` | somebody changed the table in `config.toml` after the last `sync` | run the `sync` command in the message |
 | `takes only` | a key in the table does not exist | compare it with the keys in the message |

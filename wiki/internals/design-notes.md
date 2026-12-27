@@ -16,6 +16,7 @@ mechanism before you change it. The commit in parentheses introduced the decisio
 - [Skills are copied into each repository](#skills-are-copied-into-each-repository)
 - [Extensions are read from the repository that is being changed](#extensions-are-read-from-the-repository-that-is-being-changed)
 - [The commit is in a separate lock file](#the-commit-is-in-a-separate-lock-file)
+- [Versions are numbers in the files](#versions-are-numbers-in-the-files)
 - [`helen.py` is copied with the skills](#helenpy-is-copied-with-the-skills)
 - [`sync` requires a key from `compare`](#sync-requires-a-key-from-compare)
 - [Each table has its own lock file](#each-table-has-its-own-lock-file)
@@ -45,6 +46,19 @@ the extension in the repository that the agent is changing (cd32be8).
 The lock file also has the day on which the files were last compared with helen's newest
 commit. The commit alone does not say this, because helen can have had nothing newer. The
 skill `repo-status` reads the day, so that it asks helen only once a week.
+
+## Versions are numbers in the files
+
+The commit in a lock file says which files a repository has, but not whether another commit
+is older, unless you have helen's history. A number in each file can be compared without it,
+also between copies in two repositories. `sync` uses it to refuse an older file.
+
+`scripts/stamp.py` writes the numbers, and CI compares them with the branch that the pull
+request goes to, because a number that people change by hand stays behind. The date line has
+the form that `nixos-configs` used at the end of its skills since 2026-12-15.
+
+`add` compares days and not versions, because the versions of two skills with separate
+histories say nothing about each other.
 
 ## `helen.py` is copied with the skills
 

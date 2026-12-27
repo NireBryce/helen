@@ -1,0 +1,218 @@
+#!/usr/bin/env python3
+#: about: fails when a skill changed and its version and date did not; sets both
+#: path: .agents/checks/skill_stamps.py
+"""Keep a version and a date at the end of each skill.
+
+  skill_stamps.py [check] [--base REF] [--folder DIR ...]
+  skill_stamps.py update [--base REF] [--folder DIR ...]
+
+The last two lines of a SKILL.md are its stamp:
+
+  _Version: 3_
+  _Last modified: 2026-12-27_
+
+The stamp is for the whole folder of the skill, so a change to a script beside the SKILL.md
+counts. The version goes up by one for each change that lands, and the date is that day in
+UTC. With them, somebody who has two copies can see which one is newer.
+
+`check` fails when a skill has no stamp, when its date is not a real one or is in the
+future, and when the skill differs from the base but its version is not higher. `update`
+corrects all of these. It can run again: it adds one to the version at the base, and leaves
+a skill alone that is right already. A skill without a stamp gets version 1, and the day of
+the last commit that changed it.
+
+The base is the commit where the branch left --base, which is `origin/HEAD` without the
+option. In a pull request on GitHub Actions it is the branch that the pull request goes to,
+when the checkout has a `fetch-depth` of 2 or more. When there is no base, `check` looks at
+each stamp alone, and says so.
+
+It reads each SKILL.md below `.agents/skills`, or below each --folder, that git does not
+ignore. It does not read one behind a link, because that is a copy or has its own place.
+
+Exit status: 0 when each skill is right, 1 when one is not, 2 on wrong use.
+"""
+import argparse
+import datetime
+import os
+import pathlib
+import re
+import subprocess
+import sys
+
+STAMP = re.compile(r"\n+_Version: (\d+)_\n_Last modified: (\d{4}-\d\d-\d\d)_\s*\Z")
+# The date without a version, as it was in some repositories before.
+DATE = re.compile(r"\n+_Last modified: (\d{4}-\d\d-\d\d)_\s*\Z")
+FILE = "SKILL.md"
+
+
+def git(repo, *args, text=True):
+    """What git prints, or None when it fails."""
+    result = subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=text)
+    return result.stdout if result.returncode == 0 else None
+
+
+def split_stamp(text):
+    """(the text without its stamp, version, day). 0 and "" stand for what is not there."""
+    stamp = STAMP.search(text)
+    if stamp:
+        return text[:stamp.start()], int(stamp[1]), stamp[2]
+    date = DATE.search(text)
+    if date:
+        return text[:date.start()], 0, date[1]
+    return text.rstrip(), 0, ""
+
+
+class Skill:
+    """The files of one skill, at the base or in the checkout: {name: bytes}."""
+
+    def __init__(self, folder, files):
+        self.folder, self.files = folder, dict(files)
+        text = self.files.pop(FILE).decode(errors="replace")
+        self.text, self.version, self.day = split_stamp(text)
+
+    def content(self):
+        return self.text, self.files
+
+
+def by_skill(names):
+    """{folder of a skill: [the files in it]}. `names` are paths in the repository."""
+    folders = {name.removesuffix("/" + FILE) for name in names if name.endswith("/" + FILE)}
+    found = {folder: [] for folder in folders}
+    for name in names:
+        for parent in map(str, pathlib.PurePosixPath(name).parents):
+            if parent in found:
+                found[parent].append(name)
+                break
+    return found
+
+
+def skills_here(repo, folders):
+    names = git(repo, "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--",
+                *folders)
+    skills = {}
+    for folder, files in by_skill(sorted(set((names or "").split("\0")) - {""})).items():
+        contents = {}
+        for name in files:
+            path = repo / name
+            if path.is_symlink():
+                contents[name[len(folder) + 1:]] = os.readlink(path).encode()
+            elif path.is_file():
+                contents[name[len(folder) + 1:]] = path.read_bytes()
+        if FILE in contents:
+            skills[folder] = Skill(folder, contents)
+    return skills
+
+
+def skills_at(repo, commit, folders):
+    """{name of a skill: Skill}, because a skill that moved is still the same one."""
+    names = git(repo, "ls-tree", "-rz", "--name-only", commit, "--", *folders)
+    return {pathlib.PurePosixPath(folder).name: Skill(folder, {
+        name[len(folder) + 1:]: git(repo, "show", f"{commit}:{name}", text=False) or b""
+        for name in files})
+        for folder, files in by_skill((names or "").split("\0")).items()}
+
+
+def find_base(repo, wanted):
+    """The commit to compare with, or None."""
+    if wanted is None and os.environ.get("GITHUB_EVENT_NAME") == "pull_request":
+        # GitHub checks out a merge commit, whose first parent is the other branch.
+        parents = (git(repo, "rev-list", "--parents", "-n", "1", "HEAD") or "").split()
+        return parents[1] if len(parents) == 3 else None
+    base = git(repo, "merge-base", "HEAD", wanted or "origin/HEAD")
+    if base is None and wanted is not None:
+        sys.exit(f"skill_stamps: there is no common commit with {wanted!r}. Fetch it, or "
+                 "name another --base")
+    return base.strip() if base else None
+
+
+def today():
+    return datetime.datetime.now(datetime.timezone.utc).date()
+
+
+def problem(skill, before):
+    """What is wrong with the stamp of a skill, or None. `before` is the skill at the base."""
+    if not skill.version or not skill.day:
+        return "has no version and date at its end"
+    try:
+        day = datetime.date.fromisoformat(skill.day)
+    except ValueError:
+        return f"has a date that does not exist: {skill.day}"
+    if day > today():
+        return f"has a date in the future: {skill.day}"
+    if before and skill.version < before.version:
+        return f"went back from version {before.version} to {skill.version}"
+    if before and skill.content() != before.content():
+        if skill.version == before.version:
+            return f"changed, and still has version {skill.version}"
+        if skill.day < before.day:
+            return f"changed, and its date went back from {before.day} to {skill.day}"
+    return None
+
+
+def corrected(repo, skill, before, has_base):
+    """(version, day) for a skill that has a problem."""
+    if has_base and (before is None or skill.content() != before.content()):
+        version = max(skill.version, before.version + 1 if before else 1)
+        return version, today().isoformat()
+    day = skill.day or git(repo, "log", "-1", "--date=format-local:%Y-%m-%d",
+                           "--format=%cd", "--", skill.folder)
+    try:
+        day = min(datetime.date.fromisoformat((day or "").strip()), today())
+    except ValueError:
+        day = today()
+    return max(skill.version, before.version if before else 0, 1), day.isoformat()
+
+
+def write_stamp(repo, skill, version, day):
+    (repo / skill.folder / FILE).write_text(
+        f"{skill.text}\n\n_Version: {version}_\n_Last modified: {day}_\n", encoding="utf-8")
+
+
+def run(repo, update=False, wanted=None, folders=(".agents/skills",)):
+    os.environ["TZ"] = "UTC"
+    base = find_base(repo, wanted)
+    before = skills_at(repo, base, folders) if base else {}
+    bad = 0
+    for folder, skill in sorted(skills_here(repo, folders).items()):
+        old = before.get(pathlib.PurePosixPath(folder).name)
+        found = problem(skill, old)
+        if not found:
+            continue
+        if update:
+            version, day = corrected(repo, skill, old, bool(base))
+            write_stamp(repo, skill, version, day)
+            print(f"{folder}: version {version}, {day}")
+        else:
+            print(f"{folder}/{FILE}: {found}")
+            bad += 1
+    if not base:
+        print("skill_stamps: no commit to compare with, so a skill that changed without a "
+              "new version is not found")
+    return bad
+
+
+def main():
+    parser = argparse.ArgumentParser(prog="skill_stamps.py",
+                                     description=__doc__.split("\n\n")[0])
+    parser.add_argument("command", nargs="?", choices=("check", "update"), default="check")
+    parser.add_argument("--base", metavar="REF",
+                        help="the branch to compare with (default: origin/HEAD)")
+    parser.add_argument("--folder", action="append", metavar="DIR",
+                        help="where the skills are (default: .agents/skills)")
+    args = parser.parse_args()
+    for name in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR",
+                 "GIT_PREFIX"):
+        # A git hook exports these, and they would redirect every git call.
+        os.environ.pop(name, None)
+    top = git(pathlib.Path(__file__).resolve().parent, "rev-parse", "--show-toplevel")
+    if top is None:
+        sys.exit("skill_stamps: this file is not in a git repository")
+    bad = run(pathlib.Path(top.strip()), args.command == "update", args.base,
+              args.folder or [".agents/skills"])
+    if bad:
+        print("Run skill_stamps.py update with the same options")
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

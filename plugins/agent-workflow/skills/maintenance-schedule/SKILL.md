@@ -101,3 +101,6 @@ rotated.
 - **The page and the service disagree.** The service is right. Correct the entry.
 - **A credential was printed.** Tell the user at once, so that they can revoke it. Then follow
   the rules of the repository for a leaked secret.
+
+_Version: 1_
+_Last modified: 2026-12-27_
