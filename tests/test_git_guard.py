@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -320,6 +321,25 @@ class GitGuardPreToolUse(GuardCase):
             reason = out["hookSpecificOutput"]["permissionDecisionReason"]
             self.assertIn("dirty-000-", reason)       # the listing's start
             self.assertNotIn("dirty-119-", reason)    # cut at 21 lines
+
+    def test_a_long_command_is_checked_in_time(self):
+        # Claude Code runs a command when the hook does not answer within its limit.
+        repo = self.repo()
+        text = "Run git status to see it; reset or clean the rest, and git log.\n" * 1500
+        start = time.monotonic()
+        self.assertPass(self.script, f"cat > notes.md <<'EOF'\n{text}EOF", cwd=repo)
+        (repo / "tracked.txt").write_text("changed\n")
+        self.assertDeny(self.script, f"cat > notes.md <<'EOF'\n{text}EOF\ngit reset --hard",
+                        "tracked.txt", cwd=repo)
+        self.assertLess(time.monotonic() - start, 30)
+
+    def test_a_command_that_takes_too_long_to_check_asks(self):
+        repo = self.repo()
+        hurried = self.script.with_name("hurried.sh")
+        hurried.write_text(self.script.read_text().replace("time_limit=20", "time_limit=0"))
+        self.addCleanup(hurried.unlink)
+        self.assertAsk(hurried, "git status; git reset --hard", "too long to check", cwd=repo)
+        self.assertPass(hurried, "git status; git add x", cwd=repo)
 
     def test_untracked_only(self):
         # reset --hard leaves untracked files alone (-uno); clean deletes

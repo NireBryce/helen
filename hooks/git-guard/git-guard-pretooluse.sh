@@ -109,6 +109,15 @@ force_flag_re='(^|[[:space:]])-[a-zA-Z]*f[a-zA-Z]*([[:space:]]|$)|(^|[[:space:]]
 
 # --- Tier 1: state-checked ----------------------------------------------
 
+# trim <variable>: take the space off both ends of its value. It starts no program,
+# because a long command has thousands of segments.
+trim() {
+    local value=${!1}
+    value=${value#"${value%%[![:space:]]*}"}
+    value=${value%"${value##*[![:space:]]}"}
+    printf -v "$1" '%s' "$value"
+}
+
 # resolve_dir <path-word> <base>: print an absolute dir, or nothing when it
 # can't be known without running the shell (variables, substitutions, `-`).
 resolve_dir() {
@@ -481,7 +490,7 @@ tier1=$(classify "$command" loose)
 resets=$(branch_reset "$command")
 if [ -n "$tier1" ] || [ -n "$resets" ]; then
     while IFS= read -r segment; do
-        segment=$(sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//' <<<"$segment")
+        trim segment
         [ -n "$segment" ] || continue
         if ! [[ $segment =~ $plain_cd || $segment =~ $plain_git || $segment =~ $plain_set ]]; then
             unmodeled="'$segment' is outside the plain 'cd <path>' / 'git [-C <path>] <subcommand> <args>' shapes the guard can follow"
@@ -611,8 +620,17 @@ restored_files() {
     done
 }
 
+# A segment that has none of these subcommands of git changes nothing that is followed or
+# checked here. This test starts no program, and the ones below start several.
+git_options='([[:space:]]+-[Cc][[:space:]]+[^[:space:]]+|[[:space:]]+-[^[:space:]]+)*'
+followed_re="(^|[^[:alnum:]_-])git${git_options}[[:space:]]+(reset|checkout|checkout-index|switch|clean|restore|rm|mv|stash|branch|update-ref)([[:space:]]|\$)"
+# Claude Code stops the hook after the seconds in its settings, and then runs the command
+# without a check. So ask before that.
+time_limit=20
+SECONDS=0
+
 while IFS= read -r segment; do
-    segment=$(sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//' <<<"$segment")
+    trim segment
     [ -n "$segment" ] || continue
     if [[ $segment =~ ^cd([[:space:]]+([^[:space:]]+))?[[:space:]]*$ ]]; then
         if [ -n "${BASH_REMATCH[2]:-}" ]; then
@@ -628,7 +646,11 @@ while IFS= read -r segment; do
         dir=""
         continue
     fi
-    [[ $segment =~ $git_word_re ]] || continue
+    [[ $segment =~ $followed_re ]] || continue
+    if [ "$SECONDS" -ge "$time_limit" ]; then
+        unverified="found the command too long to check in time"
+        break
+    fi
 
     repo_dir=$dir
     if [[ $segment =~ (^|[[:space:]])git[[:space:]]+-C[[:space:]]+([^[:space:]]+) ]]; then
