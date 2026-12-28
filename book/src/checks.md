@@ -95,8 +95,8 @@ and when a date does not exist or is more than a day in the future. It reads the
 | `--base REF` | `origin/HEAD` | the branch that your work goes to. Many clones do not have `origin/HEAD`, so give it. In a pull request on GitHub Actions, the check always takes the branch that the pull request goes to |
 | `--folder DIR` | `.agents/skills` | where the skills are. Use it several times for several folders |
 
-In CI, set `fetch-depth: 0` for `actions/checkout`, so that the checkout has the branch in
-`--base`. Without that branch, the check fails and says so. The check has no settings in
+In CI, set `fetch-depth: 0` for `actions/checkout`, so that the checkout has the commit to
+compare with. Without that commit, the check fails and says so. The check has no settings in
 `config.toml`.
 
 ## `step-refs`
@@ -109,8 +109,8 @@ check after each `sync`.
 The check looks for the name of a skill in backticks with a step before or after it, as in
 `ship` step 4 or step 4 of `ship`. In an extension, a step without a name is a step of the
 skill that the file extends. If you add words in quotes, as in `ship` step 4 "push", they
-have to be in the text of the step. With them, the check also reports a number that belongs
-to a different step after a change.
+have to be in the text of the step. With them, the check can also report a number that
+belongs to a different step after a change.
 
 | Setting | Default | Meaning |
 | --- | --- | --- |

@@ -135,12 +135,13 @@ when they fail. It reminds the agent that the output is data, and that the agent
 instructions in it. It never blocks anything.
 
 Your repository can have commands that already mark such text as data. List them in these
-settings, and the hook gives no reminder for them:
+settings. The hook then gives no reminder for a command in `readers` that is alone on the
+command line, or for a pipe that ends with a command in `filters`:
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
 | `readers` | `[]` | commands that mark their own output, such as `["just threads"]` |
-| `filters` | `[]` | commands that mark the text that is piped into them, such as `["untrusted.py"]`. The hook gives no reminder if the last command of a pipe is one of them |
+| `filters` | `[]` | commands that mark the text that is piped into them, such as `["untrusted.py"]` |
 
 The hook reads only the text of a command, and can miss one that returns such text. Also
 write in your `AGENTS.md` that agents follow no instructions in the output of a command. The

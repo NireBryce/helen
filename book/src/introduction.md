@@ -35,8 +35,8 @@ helen separates the two kinds of text:
 
 - **The shared skill** is the same in every repository. You do not edit it.
 - **The extension** is a file that you write. It has what is true only for your repository,
-  such as the name of a branch or the command that runs your tests. The shared skill tells
-  the agent to read it.
+  such as the command that runs your tests, or how you name branches. The shared skill
+  tells the agent to read it.
 
 An update replaces the shared skill and does not change your extension.
 
