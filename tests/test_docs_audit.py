@@ -121,13 +121,29 @@ class Drift(Fixture):
         rows = {row["doc"]: row for row in doc_drift.rank(self.r)}
         self.assertEqual(rows["wiki/cold.md"]["score"], 0)
 
-    def test_a_directory_does_not_count(self):
+    def test_a_folder_counts_only_for_a_doc_that_cites_no_file(self):
         write(self.r, "wiki/folder.md", "_Last modified: 2026-01-10_\n\nSee `src/a/`.\n")
+        write(self.r, "wiki/both.md",
+              "_Last modified: 2026-01-10_\n\nSee `src/a/` and `src/a/two.nix`.\n")
         git(self.r, "add", "-A")
         git(self.r, "commit", "-qm", "folder", date="2026-01-11")
         rows = {row["doc"]: row for row in doc_drift.rank(self.r)}
-        self.assertEqual((rows["wiki/folder.md"]["score"], rows["wiki/folder.md"]["cited"]),
-                         (0, 0))
+        # one.nix, in the folder, changed after both docs. Both cite the folder.
+        self.assertEqual((rows["wiki/folder.md"]["score"], rows["wiki/folder.md"]["top"]),
+                         (0.5, [("src/a", 1)]))
+        self.assertEqual((rows["wiki/both.md"]["score"], rows["wiki/both.md"]["cited"]),
+                         (0, 1))
+
+    def test_a_doc_that_changes_in_a_folder_does_not_count(self):
+        write(self.r, "src/b/notes.md", "1\n")
+        write(self.r, "src/b/code.nix", "1\n")
+        write(self.r, "wiki/folder.md", "_Last modified: 2026-01-10_\n\nSee `src/b/`.\n")
+        git(self.r, "add", "-A")
+        git(self.r, "commit", "-qm", "folder", date="2026-01-10")
+        write(self.r, "src/b/notes.md", "2\n")
+        git(self.r, "commit", "-qam", "notes", date="2026-02-02")
+        rows = {row["doc"]: row for row in doc_drift.rank(self.r)}
+        self.assertEqual(rows["wiki/folder.md"]["score"], 0)
 
     def test_a_path_that_starts_like_the_mark_of_a_commit(self):
         write(self.r, "@types/app/one.d.ts", "1\n")

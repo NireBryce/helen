@@ -274,7 +274,10 @@ class ChoicesReminderTest(HookCase):
                         "gh api repos/x/y/issues -f title=z", "gh api --method=DELETE x",
                         "gh api repos/x/y/pulls/1 -XPATCH --input body.json",
                         "just host=laptop boot", "git -C /r \\\n  commit -m x",
-                        "git status\ngit push", "gh pr \\\n  create --title x"):
+                        "git status\ngit push", "gh pr \\\n  create --title x",
+                        "python3 .helen/skills/remote/ship/scripts/ship.py land 7 --head abc",
+                        "python3 ship.py open body.md --title x", "echo x | tee notes.txt",
+                        "echo x | tee -a /dev/shm/log", "echo x | tee /dev/stderr f"):
             with self.subTest(command=command):
                 self.assertIsNotNone(self.stop(*self.after(
                     self.tool("Bash", command=command))))
@@ -283,7 +286,9 @@ class ChoicesReminderTest(HookCase):
         for command in ("git status", "gh pr view 1", "just switcher", "just check",
                         "git log --grep commit", "gh api repos/x/y/issues",
                         "gh api -X GET search/issues -f q=x",
-                        "gh api repos/x/y --jq .name; ls -f"):
+                        "gh api repos/x/y --jq .name; ls -f",
+                        "python3 ship.py ready 7", "ls | tee /dev/stderr | wc -l",
+                        "ls | tee -a /dev/tty"):
             with self.subTest(command=command):
                 self.assertIsNone(self.stop(*self.after(
                     self.tool("Bash", command=command), self.tool("Read"))))
