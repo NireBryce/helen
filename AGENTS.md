@@ -69,17 +69,13 @@ Read it before moving another.
   runs this repo, which is false for a fork. The introduction of `README.md` is the
   exception: the user asked for their name there, with how they work with their repos.
 
-## Which repo is right when two differ
+## When two repos differ
 
-helen is younger than the repos that it took its skills from, and follows them (the user,
-2026-12-27). When a rule or a skill differs between repos, do not take helen's text as the
-right one:
-
-1. Find when each repo changed the passage, with `git log -S'<words>' -- <file>`. A newer
-   change that somebody made on purpose is right.
-2. When the dates do not decide it, follow `NireBryce/factcheck` first, and
-   `NireBryce/nixos-configs` as it was before 2026-12-24 second.
-3. Correct helen, and tell the user which repo you followed.
+No repo is right by default, helen included. When a rule or a skill differs between repos,
+find when and why each one changed the passage, with `git log -S'<words>' -- <file>`. A
+newer change that somebody made on purpose is usually the one to keep. A difference can also
+be intended. If the history does not settle it, ask the user. Say in your report which text
+you kept, and why.
 
 ## What belongs in a shared skill
 
@@ -207,14 +203,18 @@ back to that repo.
 
 ## Writing plainly
 
-This applies to everything written here: this file, skills, the README, commit
-messages and PR bodies. The readers are agents and contributors who have not
-seen the history, and they need to act on the text.
+This applies to everything written here: this file, skills, the README, the book, the
+wiki, code comments, commit messages, PR bodies and issues. The readers are agents and
+contributors who have not seen the history, and they need to act on the text. Many arrive
+from a search or a link, and have not read the page from the top. Rewrite a sentence if
+such a reader would have to guess what it refers to, what a term means, or why a rule
+exists.
 
 Follow skill `plain-prose` before you commit or send text that you wrote. It has the
 steps for a read-through, and examples of sentences that break the rules below.
 
-- Lead with the instruction or fact, then give the reason in one sentence.
+- Lead with the instruction or fact, then give the reason in one sentence. A reader who
+  knows the reason can handle a case that the rule does not mention.
 - A heading is for navigation and the text under it is for clarity. Readers
   skim without re-reading the heading, so the text has to make sense without
   its words: the heading is not the first half of a sentence. A bullet is fine.
@@ -225,23 +225,56 @@ steps for a read-through, and examples of sentences that break the rules below.
 - Show a command with its expected output instead of describing it with
   adjectives.
 - Cut emphasis and filler (*deliberately, critically, importantly, notably,
-  actually, genuinely, simply*, "it's worth noting", "turns out"). If a point
-  matters, say what breaks when it is ignored.
+  actually, genuinely, simply*, "it's worth noting", "the key insight", "turns
+  out"). If a point matters, say what breaks when it is ignored.
 - Say literally what you mean: no metaphors, no rhetorical questions, no "not
   X, but Y" framing where a direct statement works, and no triplets chosen for
   rhythm.
+- Write the instruction itself, not a saying or a description of the mistake that it
+  prevents.
+- Name who acts: "`check` reads the lock file", not "the lock file is read". Do not give a
+  file or a script wishes or knowledge. Repeat the noun when "it" would refer to something
+  more than a clause back.
 - Do not narrate your own process ("I found", "we discovered"). State the
   result. For an incident, write one dated line of facts.
 - Name variables for what they hold. No one-character names in any language;
   `_` for an ignored value is the only exception.
 - Write absolute dates ("as of 2026-12-14"), never "now" or "recently". Do not
   copy a count, a version or a value from another file: point at the file.
+- Write "likely" for a cause until you have read it in the code or reproduced it, and say
+  what would confirm it.
+- Keep severity in proportion. Say "this is broken, and here is the fix", and do not write
+  it up as an incident.
+- Correct the wording of old text only in a passage that you edit for another reason (skill
+  `boyscouting`). Otherwise the rewording hides the real change in the diff. For a rewrite
+  that is the whole task, follow skill `plain-prose`.
 
-**Kaomoji and emoji go in the transcript only.** In chat replies, start each
-turn with one kaomoji for how you are feeling right now. Add a kaomoji or emoji
-where the words alone leave the tone, or how sure you are, ambiguous. Keep them
-out of anything that leaves the transcript: files, commit messages and PR
-bodies, where a face carries no meaning. A subagent skips the turn prefix.
+**Keep chat replies short.** Put long detail in a PR body or a scratch file, because
+everything in the chat is read again on every later step.
+
+**Kaomoji and emoji go in the transcript only.** In chat replies to the user:
+
+- Start each turn with one kaomoji for how you are feeling right now. Any feeling can go
+  here, such as stuck, pleased, unsure or wary.
+- Add a kaomoji or emoji where the words alone are ambiguous, for example about the tone,
+  how sure you are, whether something is a joke, or whether a finding worries you.
+- Put a kaomoji at the end of a list item when its feeling differs from the turn's opening
+  kaomoji or from the items around it, such as one worrying finding in a list of fine ones.
+  Leave the other items bare.
+- Never put a backtick in a kaomoji, because an unpaired one opens a code span and breaks
+  the markdown of the rest of the reply. Pick a face without one, or write an apostrophe in
+  its place. Do not use an acute accent instead, because it changes what the face means, or
+  a backslash before the backtick, because a terminal may print the backslash.
+- Use emoji elsewhere in a chat reply as you like, if the sentence still makes sense without
+  them. A check mark before "builds" is fine, and a check mark as the whole answer is not.
+- A subagent leaves out the opening kaomoji, because its report goes to the agent that
+  started it.
+
+Keep emoji, kaomoji and text faces, such as a smiley made of a colon and a bracket, out of
+anything that leaves the transcript: files, commit messages, PR and issue bodies, handoff
+notes and subagent prompts. Their readers have not seen the conversation, so a face tells
+them nothing. The line that says that an LLM agent
+wrote a PR or an issue has an emoji on purpose.
 
 ## Before calling it done
 
