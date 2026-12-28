@@ -56,9 +56,10 @@ USES = re.compile(r"^[ \t]*(?:-[ \t]+)?uses:[ \t]*[\"']?([\w.-]+/[\w.-]+)[^\s@]*
                   r"([^\s\"'#]+)[\"']?[ \t]*(?:#[ \t]*(\S+))?", re.M)
 
 
-# One `uses:` line with a commit, in parts, so that the version can be replaced.
+# One `uses:` line with a commit, a tag or a branch, in parts, so that the version can be
+# replaced.
 OWN_USE = re.compile(r"^([ \t]*(?:-[ \t]+)?uses:[ \t]*[\"']?)([\w.-]+/[\w.-]+)([^\s@]*@)"
-                     r"[0-9a-f]{40,64}([\"']?)[ \t]*(?:#.*)?$", re.M)
+                     r"[^\s\"'#]+([\"']?)[ \t]*(?:#.*)?$", re.M)
 
 
 class Problem(Exception):

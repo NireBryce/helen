@@ -37,6 +37,7 @@ below are for changes to helen.
 | `actions/` | the GitHub Actions workflows that `helen.py actions sync` writes, as templates, and `pins.toml`, the version of each action |
 | `scripts/stamp.py` | sets the version and the date of each skill that changed, and the version of helen |
 | `scripts/update_pins.py` | finds newer versions of the actions in `pins.toml`, and checks them against security advisories; `.github/workflows/update-pins.yml` runs it each day |
+| `.agents/blocks/`, `.agents/factcheck` | the texts of the notice that an LLM wrote a page, and the settings of factcheck |
 | `tests/` | the tests, and the checks on each skill's shape and on the docs |
 | `book/src/` | the manual for somebody who uses helen. `tests/test_book.py` runs its first chapters |
 | `wiki/` | guides for repos that use helen, pages about helen's code, and definitions of helen's terms |
@@ -103,8 +104,8 @@ back to that repo.
   defaults and says so. An agent that is not told to read the extension skips
   it.
 - **A script takes the target repo as an argument** (`--repo`) and reads its
-  settings from the `[<skill name>]` table of that repo's `config.toml`. Never
-  hardcode a branch or a directory layout.
+  settings from the `[<skill name>]` table of that repo's `config.toml`. The table of
+  `move-skill-to-helen` is `[move-skill]`. Never hardcode a branch or a directory layout.
 - **Domains are plugins.** A repo installs only the plugins it uses, so a
   skill goes in the plugin for the tool it is about.
 
@@ -135,7 +136,7 @@ back to that repo.
   without it, because `sync` uses the versions to refuse an older file.
 - When a repo has to do something after an update, such as rename a setting, raise the
   second number of `VERSION` by hand, and say in the commit message what to do.
-- A skill whose commands rely on guard hooks says so on a `**Needs:**` line
+- A skill whose commands rely on guard hooks has the line `**Needs:** bash-guards`
   under the H1, because those hooks match only one harness's shell tool.
 - Number steps so another skill can cite them, and keep a step's number stable
   once cited.
@@ -171,6 +172,8 @@ back to that repo.
   setting for a behavior that the repo relies on and the workflow does not have.
 - A value from a setting is written as `@name@`. Do not put one where a shell expands it
   outside quotes.
+- GitHub runs each `run:` step with `bash -e`, so the first command that fails ends it. Write
+  `set +e` in a step that reads the exit status of a command afterwards (§28).
 - Run `actionlint` on the workflow that sync writes. No test here does that.
 
 ## Files in `hooks/` and `rules/`

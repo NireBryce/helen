@@ -78,7 +78,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           LANE: ${{ matrix.lane }}
         run: |
-          set -uo pipefail
+          # GitHub runs a step with `bash -e`. The script exits with 1 when something needs a
+          # person, and what it did change still has to reach the next step.
+          set +e -uo pipefail
           also=()
           if [[ "${LANE}" == security ]]; then
             # Their own workflows, which helen does not write.

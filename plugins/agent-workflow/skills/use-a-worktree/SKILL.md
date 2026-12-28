@@ -164,5 +164,5 @@ tool. This needs `.claude/` to be a real directory, not a symlink.
 - **Git's state does not match your last action.** Read `git reflog` before
   concluding something is broken; another session may have moved it.
 
-_Version: 1_
+_Version: 2_
 _Last modified: 2026-12-27_

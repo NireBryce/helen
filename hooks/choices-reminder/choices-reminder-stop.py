@@ -66,10 +66,11 @@ def blocks_of(entry):
 
 def last_turn(entries):
     """What came after the last message of the user. The results of tools are entries of
-    the user too, and have no text."""
+    the user too, and have no text. The text of a skill that the agent loads is one with
+    text, and `sourceToolUseID` says that a tool put it there."""
     start = 0
     for index, entry in enumerate(entries):
-        if entry.get("type") == "user" \
+        if entry.get("type") == "user" and not entry.get("sourceToolUseID") \
                 and any(block.get("type") == "text" for block in blocks_of(entry)):
             start = index + 1
     return [block for entry in entries[start:] if entry.get("type") == "assistant"

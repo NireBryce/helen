@@ -381,6 +381,8 @@ class PruneTest(Base):
         result = self.run_('prune', '--root', str(self.root), '--yes')
         self.assertIn('touched 0m ago', self.line(result.stdout, self.fresh))
         self.assertTrue(self.fresh.exists())
+        self.assertIn('touched 0m ago', self.line(result.stdout, self.detached))
+        self.assertTrue(self.detached.exists())
         self.assertFalse(self.landed.exists())
 
     def test_never_removes_the_worktree_it_runs_in(self):
