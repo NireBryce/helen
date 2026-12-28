@@ -58,6 +58,9 @@ If your code has such names already, run `short_names.py update` once. It writes
 when a Python file has more of them than the baseline says. It also fails when a file has
 fewer, for example after you rename some. Run `update` again to write the smaller number.
 
+`check` also fails when it cannot read a Python file, for example because of a syntax error.
+Correct the file, or add it to `exclude`.
+
 | Setting | Default | Meaning |
 | --- | --- | --- |
 | `baseline` | `".agents/short-names-baseline.json"` | the file with the numbers |
@@ -93,7 +96,7 @@ and when a date does not exist or is more than a day in the future. It reads the
 | Option | Default | Meaning |
 | --- | --- | --- |
 | `--base REF` | `origin/HEAD` | the branch that your work goes to. Many clones do not have `origin/HEAD`, so give it. In a pull request on GitHub Actions, the check always takes the branch that the pull request goes to |
-| `--folder DIR` | `.agents/skills` | where the skills are. Use it several times for several folders |
+| `--folder DIR` | `.agents/skills` | where the skills are. Use it several times for several folders. A folder that does not exist is an error |
 
 In CI, set `fetch-depth: 0` for `actions/checkout`, so that the checkout has the commit to
 compare with. Without that commit, the check fails and says so. The check has no settings in
