@@ -19,6 +19,7 @@ you are about to do.
 - [Before you write or change a skill's script](#before-you-write-or-change-a-skills-script)
 - [Before you change `helen.py`](#before-you-change-helenpy)
 - [Before you change a hook](#before-you-change-a-hook)
+- [Before you change a workflow](#before-you-change-a-workflow)
 - [Before you write a test](#before-you-write-a-test)
 - [Before you write docs or a skill](#before-you-write-docs-or-a-skill)
 - [Add a lesson](#add-a-lesson)
@@ -52,6 +53,11 @@ you are about to do.
 - **§23** A hook that takes too long does not count — Start no program for each line of a command, and answer before the limit in the settings. Seen: 2026-12-27, `git-guard` needed 5 seconds for 100 lines that name git, and its limit is 30 seconds (0569fdb). Home: `hooks/git-guard/git_guard.py`. Enforced: `tests/test_git_guard.py`.
 - **§24** Examples that you think of are not enough — Compare a script that reads a language, such as shell or Markdown, with a program that knows it, on generated input. Seen: 2026-12-27, a comparison of `shell_vars.py` with bash, and of `check_draft.py` with a parser of CommonMark, found cases that the tests did not have (ab89c09). Home: `wiki/internals/developing.md`. Enforced: `tests/test_git_guard.py` compares `git_guard.py` with bash, on examples from such a comparison.
 - **§25** A command is not a line — Read a command with `read_commands` of the git guard, or make one line of it before `grep` reads it. A backslash can join two lines, and a line can hold several commands. Seen: 2026-12-27, the hooks `nix-untracked` and `untrusted-output` read each line by itself (4f447bb). Home: `book/src/hooks-and-rules.md`. Enforced: `tests/test_reminders.py`.
+- **§29** Not every message of the user is from the user — Skip an entry of the transcript that has `sourceToolUseID` when you look for the start of a turn. Seen: 2026-12-27, `choices-reminder` took the text of a skill that the agent had loaded for a new message, and missed the edits before it (9171b25). Home: `hooks/choices-reminder/choices-reminder-stop.py`. Enforced: `tests/test_reminders.py`.
+
+## Before you change a workflow
+
+- **§28** GitHub runs a step with `bash -e` — Write `set +e` in a step that reads the exit status of a command afterwards. Seen: 2026-12-27, a step of `update-pins.yml` read `PIPESTATUS` after a command that can exit with 1. The step would have ended there, without its outputs (9171b25). Home: `AGENTS.md`, "Workflows in `actions/`". Enforced: `tests/test_update_pins.py`, for that step.
 
 ## Before you write a test
 

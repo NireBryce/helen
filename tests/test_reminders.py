@@ -298,6 +298,16 @@ class ChoicesReminderTest(HookCase):
             *self.after(self.tool("Edit", file_path="/x")), self.user("a question"),
             self.assistant(self.text("an answer"))))
 
+    def test_the_text_of_a_skill_does_not_start_a_turn(self):
+        skill = {**self.user([self.text("Base directory for this skill: /x")]),
+                 "isMeta": True, "sourceToolUseID": "x"}
+        turn = (*self.after(self.tool("Edit", file_path="/x")), skill,
+                self.assistant(self.text("done")))
+        self.assertEqual(self.stop(*turn)["decision"], "block")
+        other_session = {**self.user("a message of another session"), "isMeta": True}
+        self.assertIsNone(self.stop(*turn, other_session,
+                                    self.assistant(self.text("an answer"))))
+
     def test_without_settings(self):
         self.sync('[hooks]\nscripts = ["choices-reminder"]\n')
         self.assertIsNone(self.stop(*self.after(

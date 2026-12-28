@@ -9,6 +9,9 @@ import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+from tests.test_actions import step_script
+from tests.test_helen import ENV, git, write
+
 ROOT = Path(__file__).resolve().parent.parent
 TOOL = ROOT / "scripts/update_pins.py"
 OLD, NEW, NEWER, MAJOR, FIRST, SECOND = (digit * 40 for digit in "123456")
@@ -235,7 +238,7 @@ class SecurityTest(UpdatePinsTest):
         folder.mkdir()
         text = (f"steps:\n  - uses: some/action@{FIRST} # v1.1.0\n"
                 f"  - uses: 'some/action/below@{FIRST}'\n  - uses: odd/one@{FIRST}\n"
-                f"  # - uses: some/action@{FIRST}\n")
+                f"  # - uses: some/action@{FIRST}\n  - uses: some/action@v1\n")
         (folder / "check.yml").write_text(text)
         own = ("own", "--workflows", str(folder))
         self.fails("check.yml: some/action is not at v1.2.0", *own)
@@ -244,8 +247,27 @@ class SecurityTest(UpdatePinsTest):
         self.assertEqual((folder / "check.yml").read_text(),
                          f"steps:\n  - uses: some/action@{OLD} # v1.2.0\n"
                          f"  - uses: 'some/action/below@{OLD}' # v1.2.0\n"
-                         f"  - uses: odd/one@{FIRST}\n  # - uses: some/action@{FIRST}\n")
+                         f"  - uses: odd/one@{FIRST}\n  # - uses: some/action@{FIRST}\n"
+                         f"  - uses: some/action@{OLD} # v1.2.0\n")
         self.assertIn("nothing to change", self.ok(*own))
+
+    def test_the_step_of_the_workflow_goes_on_when_something_needs_a_person(self):
+        script = step_script(ROOT / ".github/workflows/update-pins.yml", "Look for versions")
+        write(self.tmp / "python3", "#!/bin/sh\necho changed >> actions/pins.toml\n"
+              "echo 'for a person: x'\nexit 1\n")
+        (self.tmp / "python3").chmod(0o755)
+        repo = self.tmp / "repo"
+        write(repo / "actions/pins.toml", "[pins]\n")
+        git(repo, "init", "-q")
+        git(repo, "add", "-A")
+        result = subprocess.run(["bash", "-e", "-c", script], cwd=repo, capture_output=True,
+                                text=True, env={
+            **ENV, "PATH": f"{self.tmp}:{os.environ['PATH']}", "LANE": "security",
+            "GITHUB_REPOSITORY_OWNER": "me", "GITHUB_OUTPUT": str(self.tmp / "output"),
+            "GITHUB_STEP_SUMMARY": str(self.tmp / "summary")})
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual((self.tmp / "output").read_text(), "status=1\nchanged=yes\n")
+        self.assertEqual((self.tmp / "summary").read_text(), "for a person: x\n")
 
     def test_the_workflows_of_other_repositories(self):
         workflow = (f"steps:\n  - uses: other/thing@{FIRST} # v3.1.0\n"

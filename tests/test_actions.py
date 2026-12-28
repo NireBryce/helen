@@ -1,4 +1,5 @@
 """`helen.py actions`, against a throwaway helen and throwaway repositories."""
+import itertools
 import json
 import os
 import re
@@ -39,6 +40,16 @@ jobs:
       - run: echo LOUD
 #: end
 """
+
+
+def step_script(path, name):
+    """The shell text of the step with this name in a workflow."""
+    step = path.read_text().split(f"- name: {name}\n")[1]
+    lines = step.split("run: |\n")[1].split("\n")
+    indent = len(lines[0]) - len(lines[0].lstrip())
+    script = itertools.takewhile(
+        lambda line: not line.strip() or line.startswith(" " * indent), lines)
+    return "\n".join(line[indent:] for line in script) + "\n"
 
 
 class ActionsBase(Base):
@@ -436,6 +447,19 @@ class ShippedTest(ActionsBase):
         self.assertTrue(all(re.fullmatch("[0-9a-f]{40}", ref)
                             for _, ref in self.USES.findall(text)))
         self.assertEqual(re.findall(r"@[a-z-]+@", text), [])
+
+    def test_update_flake_lock_when_github_does_not_answer(self):
+        self.shipped('base = "main"\n')
+        script = step_script(self.repo / ".github/workflows/update-flake-lock.yml",
+                             "Check that the token works, and when it expires")
+        write(self.tmp / "bin/curl", "#!/bin/sh\nexit 6\n")
+        (self.tmp / "bin/curl").chmod(0o755)
+        result = subprocess.run(["bash", "-e", "-c", script], capture_output=True, text=True,
+                                env={**ENV, "PATH": f"{self.tmp / 'bin'}:{os.environ['PATH']}",
+                                     "TOKEN": "x", "REPO": "me/mine",
+                                     "GITHUB_OUTPUT": str(self.tmp / "output")})
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertEqual((self.tmp / "output").read_text(), "state=unanswered\n")
 
     def test_update_flake_lock_keeps_the_names_that_a_repository_has(self):
         text, _ = self.shipped(

@@ -11,9 +11,10 @@ and sets VERSION_DATE. It can run again, and changes nothing the second time.
 
 For a change that a repository has to act on, such as a setting that is gone, raise the
 second number yourself, and set the last one to 0: 0.1.7 becomes 0.2.0. `update` leaves a
-version alone that is higher already.
+version alone that is higher already, and sets VERSION_DATE if it is still that of the base.
 
-`check` fails when `update` would change something. CI runs it for each pull request.
+`check` fails when `update` would change something other than VERSION_DATE alone. CI runs
+it for each pull request.
 `actions/pins.toml` does not count, because `update-pins.yml` changes it without a person.
 
 The base is `origin/main` without the option, and in CI the branch that the pull request
@@ -81,7 +82,14 @@ def stamp_helen(repo, base, update):
     here, before = numbers(text), numbers(stamps.git(repo, "show", f"{base}:scripts/helen.py"))
     if here is None:
         return "scripts/helen.py has no VERSION and VERSION_DATE"
-    if before is None or here[0] > before[0]:
+    if before is None:
+        return None
+    today = stamps.today().isoformat()
+    if here[0] > before[0]:
+        if update and here[1] == before[1] != today:
+            tool.write_text(text.replace(f'VERSION_DATE = "{here[1]}"',
+                                         f'VERSION_DATE = "{today}"', 1))
+            print(f"helen: VERSION_DATE {today}")
         return None
     changed = shared_changes(repo, base)
     if here[0] == before[0] and not changed:
@@ -93,7 +101,7 @@ def stamp_helen(repo, base, update):
                 f"VERSION in scripts/helen.py went back from {shown}")
     new = ".".join(map(str, [*before[0][:2], before[0][2] + 1]))
     tool.write_text(VERSION.sub(
-        f'VERSION = "{new}"\nVERSION_DATE = "{stamps.today().isoformat()}"', text))
+        f'VERSION = "{new}"\nVERSION_DATE = "{today}"', text))
     print(f"helen: version {new}")
     return None
 

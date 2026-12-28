@@ -96,6 +96,18 @@ class StampTest(unittest.TestCase):
         self.run_("update")
         self.assertEqual(self.version(), "0.2.0")
 
+    def test_the_date_of_a_version_that_somebody_raised(self):
+        tool = self.repo / "scripts/helen.py"
+        tool.write_text(re.sub(r'^VERSION_DATE = ".*"', 'VERSION_DATE = "2021-01-01"',
+                               tool.read_text(), flags=re.M))
+        self.commit()
+        self.git("update-ref", "refs/remotes/origin/main", "HEAD")
+        self.set_version("0.2.0")
+        self.assertIn("helen: VERSION_DATE 2", self.run_("update"))
+        self.assertNotIn('VERSION_DATE = "2021-01-01"', tool.read_text())
+        self.assertEqual(self.version(), "0.2.0")
+        self.assertEqual(self.run_("update"), "")
+
     def test_a_version_that_went_back(self):
         self.set_version("0.1.8")
         self.assertIn("went back from 0.1.9", self.run_("check", 1))
