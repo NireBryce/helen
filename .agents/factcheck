@@ -20,9 +20,9 @@ dir = ".agents/blocks"
 exempt = ['^wiki/concepts/']
 
 # The glossary and the lessons have no word limit. tests/test_docs.py checks the limit of recent.md.
-# The limit is 1,000 words, and the notice has 30.
+# The limit is 1,000 words, and the notice has 32.
 [siblings]
-required-words = 1030
+required-words = 1032
 exempt = ['^wiki/concepts/glossary\.md$', '^wiki/internals/lessons-learned\.md$']
 
 [skills]
