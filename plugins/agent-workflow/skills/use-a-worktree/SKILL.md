@@ -108,15 +108,18 @@ the session started in. Use its path as `<repo>` in every command below.
    - Pass the same `--root` as in step 2. If you passed `<base>` there, add `--base
      <base>`. Without it, `prune` compares with another branch and calls landed work
      `NOT landed`.
-   - Removing a worktree deletes the files in it that git ignores. The list names them
-     when it marks the worktree `remove`. Copy a file that you still need, such as
-     `.env`, first.
+   - Your own worktree can say `keep` and `touched 5m ago` when its work has landed,
+     because `prune` leaves a worktree alone for an hour. You know that you are done with
+     it, so remove it by its path all the same.
+   - Removing a worktree deletes the files in it that git ignores. `git -C <worktree>
+     status --short --ignored` marks them with `!!`. Copy a file that you still need,
+     such as `.env`, first.
    - `git worktree remove` refuses when there are uncommitted changes. Do not add
      `--force`: tell the user which files they are.
-   - `branch -D` deletes commits that did not land too. Before you run it, check that the
-     line says `landed` or `fresh`, or that the user gave the work up. A branch whose several commits
-     landed as one squashed commit says `NOT landed`, because `prune` compares commit by
-     commit. For that one, check that the work is in the base.
+   - `branch -D` also deletes commits that did not land. Before you run it, check that
+     the line says `landed` or `fresh`, or that the user gave the work up. A branch whose
+     several commits landed as one squashed commit says `NOT landed`, because `prune`
+     compares commit by commit. For that one, check that the work is in the base.
 
 ## Other cases
 
