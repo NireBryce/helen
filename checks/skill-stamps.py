@@ -18,15 +18,16 @@ newer.
 
 `check` fails when a skill has no stamp, when its date is not a real one or is in the future
 (tomorrow is allowed, because it can be that day in another time zone already), and when the
-skill differs from the base but its version is not higher. `update` corrects all of these.
-It can run again: it adds one to the version at the base, and leaves a skill alone that is
-right already. A skill without a stamp gets version 1, and the day of the last commit that
-changed it.
+skill differs from the base but its version is not higher.
+
+`update` corrects all of these. It can run again: it adds one to the version at the base, and
+sets the date of a skill that changed to today. A skill without a stamp gets version 1, and
+the day of the last commit that changed it.
 
 The base is the commit where the branch left --base, which is `origin/HEAD` without the
-option. In a pull request on GitHub Actions it is the branch that the pull request goes to,
-when the checkout has a `fetch-depth` of 2 or more. When there is no base, `check` looks at
-each stamp alone, and says so.
+option. Many clones do not have that name, so give the branch that your work goes to. In a
+pull request on GitHub Actions the base is the branch that the pull request goes to, whatever
+--base says; the checkout needs `fetch-depth: 0`. Both commands stop when there is no base.
 
 It reads each SKILL.md below `.agents/skills`, or below each --folder, that git does not
 ignore. It does not read one behind a link, because that is a copy or has its own place.
@@ -49,7 +50,8 @@ FILE = "SKILL.md"
 
 def git(repo, *args, text=True):
     """What git prints, or None when it fails."""
-    result = subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=text)
+    result = subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=text,
+                            errors="surrogateescape" if text else None)
     return result.stdout if result.returncode == 0 else None
 
 
@@ -115,16 +117,23 @@ def skills_at(repo, commit, folders):
 
 
 def find_base(repo, wanted):
-    """The commit to compare with, or None."""
-    if wanted is None and os.environ.get("GITHUB_EVENT_NAME") == "pull_request":
-        # GitHub checks out a merge commit, whose first parent is the other branch.
+    """The commit to compare with. It stops when there is none, because a check that
+    compares nothing would pass."""
+    head = (git(repo, "rev-parse", "HEAD") or "").strip()
+    pull_request = os.environ.get("GITHUB_EVENT_NAME") == "pull_request"
+    if pull_request and head == os.environ.get("GITHUB_SHA"):
+        # GitHub's own merge commit, whose first parent is the other branch.
         parents = (git(repo, "rev-list", "--parents", "-n", "1", "HEAD") or "").split()
-        return parents[1] if len(parents) == 3 else None
-    base = git(repo, "merge-base", "HEAD", wanted or "origin/HEAD")
-    if base is None and wanted is not None:
-        sys.exit(f"skill_stamps: there is no common commit with {wanted!r}. Fetch it, or "
-                 "name another --base")
-    return base.strip() if base else None
+        if len(parents) == 3:
+            return parents[1]
+    name = wanted or "origin/HEAD"
+    base = git(repo, "merge-base", "HEAD", name)
+    if base is None:
+        sys.exit(f"skill_stamps: there is no branch {name} here that has a commit in common "
+                 "with this one. " + (
+                     "Set `fetch-depth: 0` for actions/checkout" if pull_request else
+                     "Fetch it, or name another one with --base"))
+    return base.strip()
 
 
 def today():
@@ -151,9 +160,9 @@ def problem(skill, before):
     return None
 
 
-def corrected(repo, skill, before, has_base):
-    """(version, day) for a skill that has a problem."""
-    if has_base and (before is None or skill.content() != before.content()):
+def corrected(repo, skill, before):
+    """(version, day) for a skill that has a problem or that changed."""
+    if before is None or skill.content() != before.content():
         version = max(skill.version, before.version + 1 if before else 1)
         return version, today().isoformat()
     day = skill.day or git(repo, "log", "-1", "--date=format-local:%Y-%m-%d",
@@ -174,23 +183,21 @@ def write_stamp(repo, skill, version, day):
 
 def run(repo, update=False, wanted=None, folders=(".agents/skills",)):
     base = find_base(repo, wanted)
-    before = skills_at(repo, base, folders) if base else {}
+    before = skills_at(repo, base, folders)
     bad = 0
     for folder, skill in sorted(skills_here(repo, folders).items()):
         old = before.get(pathlib.PurePosixPath(folder).name)
         found = problem(skill, old)
-        if not found:
-            continue
         if update:
-            version, day = corrected(repo, skill, old, bool(base))
-            write_stamp(repo, skill, version, day)
-            print(f"{folder}: version {version}, {day}")
-        else:
+            if not found and old and skill.content() == old.content():
+                continue
+            version, day = corrected(repo, skill, old)
+            if (version, day) != (skill.version, skill.day):
+                write_stamp(repo, skill, version, day)
+                print(f"{folder}: version {version}, {day}")
+        elif found:
             print(f"{folder}/{FILE}: {found}")
             bad += 1
-    if not base:
-        print("skill_stamps: no commit to compare with, so a skill that changed without a "
-              "new version is not found")
     return bad
 
 

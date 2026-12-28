@@ -17,7 +17,7 @@ version alone that is higher already.
 `actions/pins.toml` does not count, because `update-pins.yml` changes it without a person.
 
 The base is `origin/main` without the option, and in CI the branch that the pull request
-goes to.
+goes to. The script stops when there is no base.
 
 Exit status: 0 when nothing has to change, 1 when something does, 2 on wrong use.
 """
@@ -109,13 +109,10 @@ def main():
         if name in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR",
                     "GIT_PREFIX"):
             del os.environ[name]
-    update, wanted = args.command == "update", args.base
-    in_ci = os.environ.get("GITHUB_ACTIONS") == "true"
-    if wanted is None and not in_ci:
-        wanted = "origin/main"
+    update, wanted = args.command == "update", args.base or "origin/main"
     bad = stamps.run(ROOT, update, wanted, ("plugins", ".agents/skills"))
     base = stamps.find_base(ROOT, wanted)
-    problem = stamp_helen(ROOT, base, update) if base else None
+    problem = stamp_helen(ROOT, base, update)
     if problem:
         print(problem)
     if bad or problem:

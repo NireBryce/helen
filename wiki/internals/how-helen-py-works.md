@@ -91,8 +91,8 @@ of each file. It calls a different function for each form of `source`:
 | `"path/to/file.toml"` | `written_setup` |
 
 `cmd_write` refuses if somebody edited a copy or if the source has an older version of helen
-(both without `--force`), if `--seen` has the wrong key, or if git could not restore a file that would be replaced. The last two are in
-`check_allowed`. It then calls `remove_unlisted`, `write_files` and `write_lock`. For
+(both without `--force`), if `--seen` has the wrong key, or if git could not restore a file
+that would be replaced. The last two are in `check_allowed`. It then calls `remove_unlisted`, `write_files` and `write_lock`. For
 workflows, `pin_own_workflows` also sets the versions of the actions in the repository's
 own workflows, unless `pins` is `false`.
 

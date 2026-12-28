@@ -50,6 +50,10 @@ helen is public. Do not write the names of your machines, accounts or networks i
 4. Use the file in your repository. Until you sync from a commit, `check` fails with
    `synced from uncommitted edits`.
 5. Run [helen's tests](../internals/developing.md#run-the-tests).
+6. In the helen worktree, run `python3 scripts/stamp.py update` before you commit.
+
+If you give up the change after that, your repository has a newer version than helen. Go
+back with `sync --update --force`.
 
 ## Merge it and update your copy
 

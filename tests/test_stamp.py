@@ -9,9 +9,9 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-ENV = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
-ENV.pop("GITHUB_ACTIONS", None)
-ENV.pop("GITHUB_EVENT_NAME", None)
+ENV = {**{name: value for name, value in os.environ.items()
+          if not name.startswith("GITHUB_")},
+       "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
 SKILL = "plugins/plug/skills/one/SKILL.md"
 
 
@@ -58,7 +58,7 @@ class StampTest(unittest.TestCase):
                                  command], capture_output=True, text=True,
                                 env={**ENV, **env})
         self.assertEqual(result.returncode, status, result.stdout + result.stderr)
-        return result.stdout
+        return result.stdout + result.stderr
 
     def test_nothing_changed(self):
         self.assertEqual(self.run_("check"), "")
@@ -100,11 +100,9 @@ class StampTest(unittest.TestCase):
         self.set_version("0.1.8")
         self.assertIn("went back from 0.1.9", self.run_("check", 1))
 
-    def test_in_ci_without_the_other_branch(self):
-        self.write("hooks/guard/guard.sh", "x\n")
-        self.commit()
+    def test_without_the_other_branch(self):
         self.git("update-ref", "-d", "refs/remotes/origin/main")
-        self.assertIn("no commit to compare with", self.run_("check", GITHUB_ACTIONS="true"))
+        self.assertIn("there is no branch origin/main here", self.run_("check", 1))
 
 
 if __name__ == "__main__":

@@ -242,8 +242,7 @@ def last_day(directory):
     of the last commit that changed its folder. "" when neither is there."""
     committed = subprocess.run(
         ["git", "log", "-1", "--date=format-local:%Y-%m-%d", "--format=%cd", "--",
-         directory.name], cwd=directory.parent, capture_output=True, text=True,
-        env={**os.environ, "TZ": "UTC"})
+         directory.name], cwd=directory.parent, capture_output=True, text=True)
     return max(stamp_of(directory)[1], committed.stdout.strip())
 
 
@@ -648,7 +647,8 @@ def sync(target, args, replaced=(), prepare=lambda: None):
         replace_copies(target, sources, checkout)
     version = version_in(target.folder / "helen.py")
     target.lock_file.write_text(json.dumps(
-        {"commit": commit, **({"version": version} if version else {}), **compared(target.lock, at_locked_commit),
+        {"commit": commit, **({"version": version} if version else {}),
+         **compared(target.lock, at_locked_commit),
          "files": target.written_files()}, indent=2) + "\n")
     write_links(target)
     for name, old in before.items():

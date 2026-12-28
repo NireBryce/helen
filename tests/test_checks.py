@@ -11,7 +11,10 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-ENV = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+# GitHub Actions says there which event it is, and `skill_stamps.py` reads that.
+ENV = {**{name: value for name, value in os.environ.items()
+          if not name.startswith("GITHUB_")},
+       "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
 
 
 class CheckCase(unittest.TestCase):
@@ -443,8 +446,16 @@ class SkillStampsTest(CheckCase):
         self.passes()
 
     def test_without_a_base(self):
-        self.assertIn("no commit to compare with", self.passes("check"))
-        self.finds("no common commit with 'nothing'", "--base", "nothing")
+        self.finds("there is no branch origin/HEAD here", "check")
+        self.finds("there is no branch origin/HEAD here", "update")
+        self.finds("there is no branch nothing here", "--base", "nothing")
+
+    def test_a_second_change_gets_a_new_date(self):
+        self.skill("one", "other", 4, "2021-01-05")
+        self.passes()
+        self.update()
+        self.assertEqual(self.end_of("one"),
+                         ["_Version: 4_", f"_Last modified: {self.today}_"])
 
     def test_a_pull_request_on_github(self):
         self.git("switch", "-qc", "topic")
@@ -454,10 +465,42 @@ class SkillStampsTest(CheckCase):
         self.write("other.txt", "x")
         self.commit()
         self.git("merge", "-q", "--no-edit", "topic")
-        env = {**ENV, "GITHUB_EVENT_NAME": "pull_request"}
-        self.assertEqual(self.run_check(env=env), (0, ""))
+        env = {**ENV, "GITHUB_EVENT_NAME": "pull_request",
+               "GITHUB_SHA": self.git("rev-parse", "HEAD")}
+        # The branch that is named can be missing there.
+        self.assertEqual(self.run_check("--base", "origin/main", env=env), (0, ""))
         self.skill("one", "topic", 3, "2021-01-02")
-        self.assertEqual(self.run_check(env=env)[0], 1)
+        self.assertEqual(self.run_check("--base", "origin/main", env=env)[0], 1)
+
+    def test_a_pull_request_whose_own_last_commit_is_a_merge(self):
+        # A job can check out the branch itself. Its first parent is not the other branch.
+        self.git("switch", "-qc", "topic")
+        self.skill("one", "topic", 3, "2021-01-01")
+        self.commit()
+        self.git("switch", "-q", "main")
+        self.write("other.txt", "x")
+        self.commit()
+        self.git("branch", "-f", "base")
+        self.git("switch", "-q", "topic")
+        self.git("merge", "-q", "--no-edit", "main")
+        env = {**ENV, "GITHUB_EVENT_NAME": "pull_request", "GITHUB_SHA": "0" * 40}
+        status, said = self.run_check("--base", "base", env=env)
+        self.assertEqual(status, 1, said)
+        self.assertIn("changed, and still has version 3", said)
+
+    def test_a_pull_request_without_its_history(self):
+        shallow = self.repo.parent / "shallow"
+        self.write("other.txt", "x")
+        self.commit()
+        subprocess.run(["git", "clone", "-q", "--depth", "1", f"file://{self.repo}",
+                        str(shallow)], check=True, env=ENV)
+        self.repo = shallow
+        self.git("remote", "set-head", "origin", "-d")
+        env = {**ENV, "GITHUB_EVENT_NAME": "pull_request",
+               "GITHUB_SHA": self.git("rev-parse", "HEAD")}
+        status, said = self.run_check(env=env)
+        self.assertEqual(status, 1, said)
+        self.assertIn("fetch-depth", said)
 
     def test_in_a_git_hook(self):
         env = {**ENV, "GIT_DIR": str(self.repo.parent / "elsewhere")}
