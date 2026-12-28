@@ -12,6 +12,7 @@ SKILL_FILES = sorted(ROOT.glob("plugins/*/skills/*/SKILL.md"))
 OWN_SKILL_FILES = sorted(path for path in ROOT.glob(".agents/skills/*/SKILL.md")
                          if not path.parent.is_symlink())
 ALLOWED = {"name", "description", "when_to_use"}
+STAMP = re.compile(r"\n\n_Version: \d+_\n_Last modified: \d{4}-\d\d-\d\d_\n\Z")
 
 
 def problems(folder_name, text, shared=True):
@@ -31,6 +32,8 @@ def problems(folder_name, text, shared=True):
             found.append(f"{key} is not a plain YAML scalar")
     if len(fields.get("description", "")) > 1024:
         found.append("description is over the spec's 1024 characters")
+    if not STAMP.search(text):
+        found.append("does not end with its version and date")
     if "**Form:**" not in text or "\n## Applies to\n" not in text:
         found.append("no Form line or Applies to section")
     if shared and f".helen/skills/extensions/{folder_name}.md" not in text:
@@ -119,6 +122,7 @@ class SkillTest(unittest.TestCase):
                 ("description: ", "description: \""),
                 ("when_to_use: ", "allowed-tools: "),
                 ("**Form:**", ""),
+                ("\n_Version: ", "\nVersion: "),
                 (".helen/skills/extensions/", "")):
             with self.subTest(old=old):
                 self.assertTrue(problems(name, good.replace(old, new)))

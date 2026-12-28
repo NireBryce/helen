@@ -133,3 +133,6 @@ Then run the repository's checks, even when only comments changed: in some
 languages a comment inside a string is still code. Say how far you got. No test
 reads a comment, so it is verified only by reading and running the code that it
 describes.
+
+_Version: 1_
+_Last modified: 2026-12-27_

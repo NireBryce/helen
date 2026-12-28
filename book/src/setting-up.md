@@ -116,8 +116,9 @@ python3 .helen/helen.py rules sync --update
 python3 .helen/helen.py checks sync --update
 ```
 
-`--update` takes the newest commit of helen's branch `main`. helen has no releases. Read
-`git diff` before you commit, to see what changed.
+`--update` takes the newest commit of helen's branch `main`. helen has no releases.
+`sync` prints the [version](how-it-works.md#versions) of each skill that changed. Read `git
+diff` before you commit, to see what changed.
 
 ## Stop using helen
 

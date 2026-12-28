@@ -1,6 +1,7 @@
 """scripts/helen.py against a throwaway helen and a throwaway consumer."""
 import json
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -24,8 +25,15 @@ def write(path, text):
     path.write_text(text)
 
 
-def skill(name):
-    return f"---\nname: {name}\ndescription: Does {name}.\n---\n"
+# A day before the tests make their helen, so that a skill from it is not newer.
+OLD = {"GIT_AUTHOR_DATE": "2020-01-02T00:00:00Z",
+       "GIT_COMMITTER_DATE": "2020-01-02T00:00:00Z"}
+
+
+def skill(name, version=0, day="2021-01-01"):
+    """A SKILL.md, with the two lines at its end when it has a version."""
+    stamp = f"\n_Version: {version}_\n_Last modified: {day}_\n" if version else ""
+    return f"---\nname: {name}\ndescription: Does {name}.\n---\n{stamp}"
 
 
 class Base(unittest.TestCase):
@@ -163,6 +171,71 @@ class SyncTest(Base):
         self.ok("sync", "--force")
         self.assertEqual(copy.read_text(), skill("one"))
 
+    def stamped(self, version, day="2021-01-01"):
+        write(self.source / "plugins/plug/skills/one/SKILL.md", skill("one", version, day))
+        return self.commit(f"version {version}")
+
+    def test_refuses_an_older_version_of_a_skill(self):
+        self.stamped(2)
+        old = self.commit_of_a_branch("old", lambda: self.stamped(1))
+        self.ok("sync")
+        self.configure_ref("old")
+        before = (self.folder / "lock.json").read_text()
+        self.fails("one: version 2 (2021-01-01) is here, and helen has version 1", "sync",
+                   "--update")
+        self.assertEqual((self.folder / "lock.json").read_text(), before)
+        self.ok("check")
+        self.ok("sync", "--update", "--force")
+        self.assertEqual(self.commit_in_lock(), old)
+
+    def test_refuses_a_skill_that_lost_its_version(self):
+        self.stamped(2)
+        self.commit_of_a_branch("old", lambda: (write(
+            self.source / "plugins/plug/skills/one/SKILL.md", skill("one")),
+            self.commit("no version")))
+        self.ok("sync")
+        self.configure_ref("old")
+        self.fails("one: version 2 (2021-01-01) is here, and helen has no version", "sync",
+                   "--update")
+
+    def test_says_which_versions_changed(self):
+        self.stamped(1)
+        self.ok("sync")
+        self.stamped(2)
+        self.assertIn("one: version 1 -> 2", self.ok("sync", "--update"))
+        self.assertNotIn("version 2 ->", self.ok("sync"))
+
+    def test_refuses_an_older_helen(self):
+        text = (self.source / "scripts/helen.py").read_text()
+        older = re.sub(r'^VERSION = ".*"', 'VERSION = "0.0.9"', text, flags=re.M)
+        self.assertNotEqual(text, older)
+        self.commit_of_a_branch("old", lambda: (
+            write(self.source / "scripts/helen.py", older), self.commit("older")))
+        self.ok("sync")
+        self.configure_ref("old")
+        self.fails("is here, and the source has 0.0.9", "sync", "--update")
+        self.ok("sync", "--update", "--force")
+        lock = json.loads((self.folder / "lock.json").read_text())
+        self.assertEqual(lock["version"], "0.0.9")
+
+    def test_a_tenth_version_is_newer_than_a_ninth(self):
+        self.stamped(9)
+        self.ok("sync")
+        self.stamped(10)
+        self.ok("sync", "--update")
+
+    def commit_of_a_branch(self, name, change):
+        """Run `change` on a branch of helen, and go back. -> the newest commit of it"""
+        git(self.source, "switch", "-qc", name)
+        change()
+        commit = git(self.source, "rev-parse", "HEAD")
+        git(self.source, "switch", "-q", "main")
+        return commit
+
+    def configure_ref(self, ref):
+        config = self.folder / "config.toml"
+        config.write_text(config.read_text() + f'ref = "{ref}"\n')
+
     def test_refuses_to_replace_a_real_skill_directory(self):
         write(self.repo / ".agents/skills/one/SKILL.md", "old copy\n")
         self.fails("not made by sync", "sync")
@@ -215,9 +288,10 @@ class AddTest(Base):
         self.ok("sync")
         self.save()
 
-    def save(self):
+    def save(self, dates=OLD):
         git(self.repo, "add", "-A")
-        git(self.repo, "commit", "-qm", "saved")
+        subprocess.run(["git", "commit", "-qm", "saved"], cwd=self.repo, check=True,
+                       env={**ENV, **dates})
 
     def config(self):
         return (self.folder / "config.toml").read_text()
@@ -271,6 +345,37 @@ class AddTest(Base):
         self.assertIn("git show HEAD:.agents/skills/two/SKILL.md", said)
         self.assertIn(f"{self.folder_name}/skills/extensions/two.md", said)
         self.ok("check")
+
+    def helens_two(self, day):
+        write(self.source / "plugins/plug/skills/two/SKILL.md", skill("two", 1, day))
+        self.commit("stamped")
+
+    def test_refuses_to_replace_a_skill_that_was_committed_later(self):
+        self.helens_two("2021-01-01")
+        self.old_copy()
+        write(self.repo / ".agents/skills/two/scripts/old.py", "2\n")
+        self.save(dates={})
+        self.unchanged("helen's two is from 2021-01-01", "two", "--update")
+        self.ok("add", "two", "--update", "--force")
+        self.ok("check")
+
+    def test_refuses_to_replace_a_skill_with_a_later_date(self):
+        self.helens_two("2021-01-01")
+        write(self.repo / ".agents/skills/two/SKILL.md", skill("two", 7, "2021-01-02"))
+        self.save()
+        self.unchanged(".agents/skills/two is from 2021-01-02", "two", "--update")
+
+    def test_the_same_day_does_not_say_which_one_is_newer(self):
+        self.helens_two("2021-01-02")
+        write(self.repo / ".agents/skills/two/SKILL.md", skill("two", 1, "2021-01-02"))
+        self.save()
+        self.unchanged("helen's two is from 2021-01-02", "two", "--update")
+
+    def test_replaces_a_skill_with_an_earlier_date(self):
+        self.helens_two("2021-01-03")
+        write(self.repo / ".agents/skills/two/SKILL.md", skill("two", 9, "2021-01-02"))
+        self.save()
+        self.ok("add", "two", "--update")
 
     def test_an_extension_that_exists_is_not_asked_for(self):
         self.old_copy()

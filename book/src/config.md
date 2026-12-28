@@ -18,7 +18,7 @@ helen's files in your repository are in one folder, `.helen/`. You can use
 | `skills/local/<name>/` | you | a skill that only your repository has |
 | `skills/remote/<name>/` | `sync` | an exact copy of a shared skill |
 | `helen.py` | `sync` | a copy of the script, so that you can run it without a helen checkout |
-| `lock.json` | `sync` | the commit of helen that the skills came from, the day on which they were last compared with helen's newest commit, and a hash of each copied file |
+| `lock.json` | `sync` | the commit and the [version](how-it-works.md#versions) of helen that the skills came from, the day on which they were last compared with helen's newest commit, and a hash of each copied file |
 | `actions-lock.json` | `actions sync` | the commit, the day and the hashes for the workflows, and the versions of the actions |
 | `templates-lock.json` | `templates sync` | the commit, the day and the hashes for the templates |
 | `hooks-lock.json` | `hooks sync` | the commit, the day and the hashes for the hooks, and the events that run them |

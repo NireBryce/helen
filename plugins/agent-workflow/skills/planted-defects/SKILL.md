@@ -88,3 +88,6 @@ files.
   commit or in an untracked file. Make it again from the branch that work lands on.
 - **The run takes much longer than on the real tree.** The checker may be walking
   `.git` or a linked directory.
+
+_Version: 1_
+_Last modified: 2026-12-27_

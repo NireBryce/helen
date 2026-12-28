@@ -154,3 +154,6 @@ This finds concepts that a change brought without an entry.
 | the same term is on both pages | keep one |
 | an entry lacks its dates, definition, `Where` or `Anchor` | complete it |
 | the line with the date of the last sweep is missing, or in the future | write it with the real date |
+
+_Version: 1_
+_Last modified: 2026-12-27_

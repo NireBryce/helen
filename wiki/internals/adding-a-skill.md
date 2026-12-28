@@ -44,6 +44,7 @@ useful only in helen.
 | `plugins/<plugin>/skills/<name>/SKILL.md` | write the skill. Its first step has to tell the agent to read the extension |
 | `plugins/<plugin>/skills/<name>/scripts/` | add a [script](writing-a-script.md) for each step that is the same every time |
 | `.agents/skills/<name>` | link to the skill, so that agents that start in helen find it: `ln -s ../../plugins/<plugin>/skills/<name> .agents/skills/<name>` |
+| the last lines of the `SKILL.md` | run `python3 scripts/stamp.py update`, which writes the version and the date |
 | `tests/test_<script>.py` | test the script, including a case that it has to refuse |
 | `book/src/skills.md` | add the skill to the table of its plugin. If its script has settings, add a table for them |
 
@@ -56,7 +57,8 @@ that they use. To add a plugin:
 2. Add an entry to `.claude-plugin/marketplace.json`, with the same name and
    description.
 3. Run `claude plugin validate .`, and `claude plugin validate plugins/<plugin>`. Both warn
-   that there is no version, which is fine because helen has no releases.
+   that there is no version. Leave it out: Claude Code then takes the commit as the version,
+   and each skill has its own.
 4. Add a section for the plugin to `book/src/skills.md`, and a row to the table in
    `README.md`.
 

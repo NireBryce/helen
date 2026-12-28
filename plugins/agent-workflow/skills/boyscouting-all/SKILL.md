@@ -77,3 +77,6 @@ rest.
 If the sweep needs more than about five commits, it has found real work. Stop, and
 propose it: one issue for each finding, or one that lists them. A full audit is another
 task.
+
+_Version: 1_
+_Last modified: 2026-12-27_

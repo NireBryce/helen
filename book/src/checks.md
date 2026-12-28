@@ -62,6 +62,41 @@ become smaller. After you rename some of them, `check` fails until you run `upda
 | `baseline` | `".agents/short-names-baseline.json"` | the file with the numbers |
 | `exclude` | `[]` | the check does not read files whose path starts with one of these, such as `["vendor/"]` |
 
+## `skill-stamps`
+
+`skill_stamps.py` keeps two lines at the end of each skill, the version and the day of the
+last change:
+
+```text
+_Version: 3_
+_Last modified: 2026-12-27_
+```
+
+With them, you can see which of two copies of a skill is newer, and `helen.py add` can
+refuse to replace a skill of yours that is newer than helen's.
+
+```sh
+python3 .agents/checks/skill_stamps.py update --base origin/main    # before you commit
+python3 .agents/checks/skill_stamps.py check --base origin/main     # in CI
+```
+
+`update` adds one to the version of each skill that differs from the branch you started
+from, and sets the date. It counts a change to any file in the folder of the skill. You can
+run it again after more changes: it adds one for each branch, and not one for each run. A skill without the
+lines gets version 1, and the day of its last commit.
+
+The check fails when a skill changed and its version did not, when the lines are missing,
+and when a date does not exist or is more than a day in the future. It reads the skills in
+`.agents/skills` that are not links, so it leaves out the copies from helen.
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `--base REF` | `origin/HEAD` | the branch that your work goes to. Many clones do not have `origin/HEAD`, so give it. In a pull request on GitHub Actions, the check always takes the branch that the pull request goes to |
+| `--folder DIR` | `.agents/skills` | where the skills are. Use it several times for several folders |
+
+In CI, set `fetch-depth: 0` for `actions/checkout`. When the other branch is not there, the
+check fails and says so. It has no settings in `config.toml`.
+
 ## `step-refs`
 
 `step_refs.py` fails when a Markdown file names a step of a skill that the skill does not

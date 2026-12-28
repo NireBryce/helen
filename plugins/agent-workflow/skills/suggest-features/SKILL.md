@@ -84,3 +84,6 @@ ones that save the most steps, and leave the others in the report.
 - **A repository does not pass step 4.** Leave the suggestion in the report, and offer a draft.
 - **`gh api` answers 404 or 403.** You cannot see the repository, or this session has no access
   to it. Tell the user, and do not file the issue in another place.
+
+_Version: 1_
+_Last modified: 2026-12-27_

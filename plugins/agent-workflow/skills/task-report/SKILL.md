@@ -80,3 +80,6 @@ Without one, ask the user where the report goes. `<reports>` is that folder.
 - **A report names no pull request.** Find it with `git log -- <report>`, and correct the
   status line.
 - **You cannot tell whether the task is done.** Keep the report, and ask the user.
+
+_Version: 1_
+_Last modified: 2026-12-27_

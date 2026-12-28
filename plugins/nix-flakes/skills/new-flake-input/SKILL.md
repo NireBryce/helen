@@ -149,3 +149,6 @@ possible cause.
   that the edit is in a file git tracks.
 - **`nix flake lock --update-input` prints a deprecation warning.** Use
   `nix flake update <name>`.
+
+_Version: 1_
+_Last modified: 2026-12-27_

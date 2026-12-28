@@ -137,3 +137,6 @@ for agents, because its explanation is then incomplete.
 - **A check complains about a generated part.** Restore it, and change its source.
 - **There are more warnings than in step 1.** Find the file that gained one, and undo
   that cut.
+
+_Version: 1_
+_Last modified: 2026-12-27_
