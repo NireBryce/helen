@@ -246,8 +246,8 @@ steps for a read-through, and examples of sentences that break the rules below.
 - Keep severity in proportion. Say "this is broken, and here is the fix", and do not write
   it up as an incident.
 - Correct the wording of old text only in a passage that you edit for another reason (skill
-  `boyscouting`). Otherwise the rewording hides the real change in the diff. A rewrite that
-  is the whole task is a change of its own.
+  `boyscouting`). Otherwise the rewording hides the real change in the diff. For a rewrite
+  that is the whole task, follow skill `plain-prose`.
 
 **Keep chat replies short.** Put long detail in a PR body or a scratch file, because
 everything in the chat is read again on every later step.
@@ -265,14 +265,15 @@ everything in the chat is read again on every later step.
   the markdown of the rest of the reply. Pick a face without one, or write an apostrophe in
   its place. Do not use an acute accent instead, because it changes what the face means, or
   a backslash before the backtick, because a terminal may print the backslash.
-- Use emoji elsewhere as you like, if the sentence still makes sense without them. A check
-  mark before "builds" is fine, and a check mark as the whole answer is not.
+- Use emoji elsewhere in a chat reply as you like, if the sentence still makes sense without
+  them. A check mark before "builds" is fine, and a check mark as the whole answer is not.
 - A subagent leaves out the opening kaomoji, because its report goes to the agent that
   started it.
 
-Keep kaomoji, text faces and emoji out of anything that leaves the transcript: files,
-commit messages, PR and issue bodies, handoff notes and subagent prompts. Their readers have
-not seen the conversation, so a face tells them nothing. The line that says that an LLM agent
+Keep emoji, kaomoji and text faces, such as a smiley made of a colon and a bracket, out of
+anything that leaves the transcript: files, commit messages, PR and issue bodies, handoff
+notes and subagent prompts. Their readers have not seen the conversation, so a face tells
+them nothing. The line that says that an LLM agent
 wrote a PR or an issue has an emoji on purpose.
 
 ## Before calling it done
