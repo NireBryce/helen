@@ -26,16 +26,19 @@ import sys
 CHANGING_COMMANDS = @changing-commands@
 PHRASE = "choices i made"
 EDIT_TOOLS = {"Edit", "Write", "MultiEdit", "NotebookEdit"}
+# One word of a shell command. A part in quotes can have spaces, as in '/a b'.
+WORD = r"""(?:'[^']*'|"[^"]*"|[^\s|;&'"])+"""
 # `name=value` can come between the words, as in `just host=laptop switch`.
 CHANGES = re.compile("|".join([
-    r"(?:^|[^\w-])(?:git\s+(?:-[cC]\s+\S+\s+|--\S+\s+)*"
+    r"(?:^|[^\w-])(?:git\s+(?:-[cC]\s+" + WORD + r"\s+|--" + WORD + r"\s+)*"
     r"(?:commit|push|merge|rebase|cherry-pick)\b"
     r"|gh\s+(?:pr|issue)\s+(?:create|merge|close|comment|edit)\b"
     # A field makes a request of `gh api` a POST, unless it says that it is a GET.
     r"|gh\s+api\b(?![^|;&\n]*\s(?:-X|--method)[\s=]*GET\b)"
     r"(?=[^|;&\n]*\s(?:-X|--method\b|-[fF]\b|--(?:raw-)?field\b|--input\b))"
     r"|ship\.py\s+(?:open|land)\b"
-    r"|sed\s+-[a-zA-Z]*i\b"
+    # The option can come after others, and a suffix can follow it, as in `-i.bak`.
+    r"|sed(?:[ \t]+" + WORD + r")*?[ \t]+(?:-[nErsuz]*i|--in-place\b)"
     # With one of these as its only target, it writes no file.
     r"|tee(?!\s+(?:-\S+\s+)*/dev/(?:stderr|stdout|tty|null)\s*(?:$|[|;&)\n]))\s)",
     *(r"(?:^|[^\w-])" + r"\s+(?:\w+=\S+\s+)*".join(map(re.escape, command.split()))

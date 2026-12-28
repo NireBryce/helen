@@ -282,7 +282,34 @@ class ShortNamesTest(CheckCase):
 
     def test_a_file_that_does_not_parse(self):
         self.write("broken.py", "def (:\n")
-        self.assertIn("skipped broken.py", self.run_check("check")[1])
+        self.write("vendor/broken.py", "def (:\n")
+        status, said = self.run_check("check")
+        self.assertEqual(status, 1, said)
+        self.assertIn("skipped broken.py", said)
+        self.assertNotIn("vendor", said)
+
+    def test_a_file_that_is_deleted_and_still_in_the_index(self):
+        self.write("old.py", "a = 1\n")
+        self.assertEqual(self.run_check("update")[0], 0)
+        self.write("gone.py", "value = 1\n").unlink()
+        self.assertEqual(self.run_check("check")[0], 0)
+        (self.repo / "old.py").unlink()
+        self.assertIn("old.py: now clean (or removed)", self.run_check("check")[1])
+        self.assertEqual(self.run_check("update")[0], 0)
+        self.assertEqual(self.run_check("check")[0], 0)
+
+    def test_update_keeps_the_number_of_a_file_that_does_not_parse(self):
+        self.write("old.py", "a = b = 1\n")
+        self.write("other.py", "a = 1\n")
+        self.assertEqual(self.run_check("update")[0], 0)
+        self.write("old.py", "def (:\n")
+        self.write("other.py", "")
+        status, said = self.run_check("check")
+        self.assertEqual(status, 1)
+        self.assertNotIn("old.py: now clean", said)
+        self.assertEqual(self.run_check("update")[0], 0)
+        self.assertEqual(json.loads((self.repo / "tools/baseline.json").read_text()),
+                         {"old.py": 2})
 
     def test_without_settings(self):
         self.helen("sync", '[checks]\nnames = ["short-names"]\n')
@@ -449,6 +476,18 @@ class SkillStampsTest(CheckCase):
         self.finds("there is no branch origin/HEAD here", "check")
         self.finds("there is no branch origin/HEAD here", "update")
         self.finds("there is no branch nothing here", "--base", "nothing")
+
+    def test_a_folder_that_does_not_exist(self):
+        for command in ("check", "update"):
+            status, said = self.run_check(command, "--base", "base", "--folder",
+                                          ".agents/skills", "--folder", "no/such")
+            self.assertEqual(status, 2, said)
+            self.assertIn("no/such", said)
+
+    def test_a_folder_outside_the_repository(self):
+        status, said = self.run_check("--base", "base", "--folder", str(self.repo.parent))
+        self.assertEqual(status, 1, said)
+        self.assertIn("git cannot list the files", said)
 
     def test_a_second_change_gets_a_new_date(self):
         self.skill("one", "other", 4, "2021-01-05")

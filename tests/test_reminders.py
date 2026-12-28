@@ -277,7 +277,11 @@ class ChoicesReminderTest(HookCase):
                         "git status\ngit push", "gh pr \\\n  create --title x",
                         "python3 .helen/skills/remote/ship/scripts/ship.py land 7 --head abc",
                         "python3 ship.py open body.md --title x", "echo x | tee notes.txt",
-                        "echo x | tee -a /dev/shm/log", "echo x | tee /dev/stderr f"):
+                        "echo x | tee -a /dev/shm/log", "echo x | tee /dev/stderr f",
+                        "sed -E -i s/a/b/ f", "sed -Ei s/a/b/ f", "sed -i.bak s/a/b/ f",
+                        "sed --in-place s/a/b/ f", "sed -e 's/a|b/ c/' -i f",
+                        "git -C '/a b' commit -m x", 'git -C "/a b" push',
+                        "git -c user.name='x y' commit -m z"):
             with self.subTest(command=command):
                 self.assertIsNotNone(self.stop(*self.after(
                     self.tool("Bash", command=command))))
@@ -288,7 +292,10 @@ class ChoicesReminderTest(HookCase):
                         "gh api -X GET search/issues -f q=x",
                         "gh api repos/x/y --jq .name; ls -f",
                         "python3 ship.py ready 7", "ls | tee /dev/stderr | wc -l",
-                        "ls | tee -a /dev/tty"):
+                        "ls | tee -a /dev/tty", "sed -n 's/ -i / x /p' f",
+                        "sed -n 1,5p f | grep -i x", "sed -n 1p f; ls -i",
+                        "sed -n 1p f\nls -i",
+                        "git -C '/a commit b' status"):
             with self.subTest(command=command):
                 self.assertIsNone(self.stop(*self.after(
                     self.tool("Bash", command=command), self.tool("Read"))))
