@@ -69,17 +69,13 @@ Read it before moving another.
   runs this repo, which is false for a fork. The introduction of `README.md` is the
   exception: the user asked for their name there, with how they work with their repos.
 
-## Which repo is right when two differ
+## When two repos differ
 
-helen is younger than the repos that it took its skills from, and follows them (the user,
-2026-12-27). When a rule or a skill differs between repos, do not take helen's text as the
-right one:
-
-1. Find when each repo changed the passage, with `git log -S'<words>' -- <file>`. A newer
-   change that somebody made on purpose is right.
-2. When the dates do not decide it, follow `NireBryce/factcheck` first, and
-   `NireBryce/nixos-configs` as it was before 2026-12-24 second.
-3. Correct helen, and tell the user which repo you followed.
+No repo is right by default, helen included. When a rule or a skill differs between repos,
+find when and why each one changed the passage, with `git log -S'<words>' -- <file>`. A
+newer change that somebody made on purpose is usually the one to keep. A difference can also
+be intended. If the history does not settle it, ask the user. Say in your report which text
+you kept, and why.
 
 ## What belongs in a shared skill
 
