@@ -1,6 +1,6 @@
 # helen wiki
 
-_Last modified: 2026-12-26_
+_Last modified: 2026-12-28_
 
 <!-- block:llm-notice -- from .agents/blocks/llm-notice.md; edit it there -->
 
@@ -10,8 +10,6 @@ _Last modified: 2026-12-26_
 
 <!-- /block:llm-notice -->
 
-Where a page and the code disagree, trust the code.
-
 This wiki has guides for adding helen to a repository, and pages for people and agents
 who change helen. Two other places hold the rest of the documentation:
 
@@ -20,6 +18,8 @@ who change helen. Two other places hold the rest of the documentation:
 - [`AGENTS.md`](../AGENTS.md) has the rules for changing helen. Coding agents load it
   when they start.
 
+Where a page and the code disagree, trust the code.
+
 ## Contents
 
 - [Start here by task](#start-here-by-task)
@@ -27,6 +27,8 @@ who change helen. Two other places hold the rest of the documentation:
 - [Why pages link instead of repeating](#why-pages-link-instead-of-repeating)
 
 ## Start here by task
+
+Find your task in this table, and read the page next to it:
 
 | Task | Read |
 | --- | --- |

@@ -13,6 +13,9 @@ helen's files in your repository are in one folder, `.helen/`. You can use
 
 ## The files in it
 
+The config folder can contain these files. You write some of them, and `helen.py` writes
+the others:
+
 | Path in the folder | Written by | Contains |
 | --- | --- | --- |
 | `config.toml` | you | the list of files to copy, and the settings |
@@ -80,13 +83,14 @@ on GitHub, or from files in your own repository. Choose with these keys in `[act
 
 ### `source = "helen"`
 
-helen's own files, which you can adapt with settings.
+With `source = "helen"`, helen copies its own files, which you can adapt with settings.
 
 ### `source = "owner/name"`
 
-The files of another repository on GitHub. helen adds a comment at the top of each copy
-and changes nothing else, and the files have no settings. If the repository belongs to a
-different owner than yours does, add it to `trusted`.
+With `source = "owner/name"`, helen copies the files of another repository on GitHub. It
+adds a comment at the top of each copy and changes nothing else, and the files have no
+settings. If the repository belongs to a different owner than yours does, add it to
+`trusted`.
 
 helen looks for the files in these folders of the other repository:
 
@@ -108,9 +112,10 @@ hyphens.
 
 ### `source = "path/to/file.toml"`
 
-Files in your own repository, listed in a TOML file. The path starts at the top of the
-repository. The TOML file has a table with the same name as the key with the list, and
-gives the path of each file from the folder of the TOML file:
+When `source` is the path of a TOML file, helen copies the files of your own repository
+that the TOML file lists. The path starts at the top of the repository. The TOML file has a
+table with the same name as the key with the list, and gives the path of each file from the
+folder of the TOML file:
 
 ```toml
 [workflows]

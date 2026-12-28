@@ -111,8 +111,8 @@ moving it to helen; see [Adding a skill](../internals/adding-a-skill.md).
 
 ## Add rules, templates, hooks and workflows
 
-Add each of these files, and each check, in its own commit. Add workflows last, because
-they can need a secret or a setting on GitHub. For each file:
+Add each rule, template, hook, workflow and check in its own commit. Add workflows last,
+because they can need a secret or a setting on GitHub. For each file:
 
 1. Add it to `config.toml`. [The config folder](../../book/src/config.md#configtoml)
    shows which table it belongs in.

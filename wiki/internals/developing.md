@@ -88,6 +88,8 @@ change one, [check it with `actionlint`](adding-a-shared-file.md#check-it).
 
 ## Get a change merged
 
+To get a change into helen:
+
 1. Create a worktree with a new branch. The skill `use-a-worktree` has the steps.
 2. Write a test that fails without your change. If the test expects success before a time
    limit, make the limit long, because a CI runner can be slow (§10).

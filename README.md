@@ -12,7 +12,7 @@
 
 <!-- /block:llm-notice-full -->
 
-Agent skills that work in any repo, with the scripts they run.
+helen is a collection of agent skills that work in any repo, with the scripts they run.
 
 helen comes from how [@NireBryce](https://github.com/NireBryce) works with repos: agent
 skills and memory go in the repo, and not in one person's local setup. The agents and
@@ -31,11 +31,14 @@ wiki](wiki/00-INDEX.md) has guides for larger tasks, and pages for changing hele
 
 ## Status
 
-helen is new and has no releases. Each skill, and helen as a whole, has a version. Repos copy its files from the newest commit on `main`.
-The first move of skills from `NireBryce/nixos-configs` finished on 2026-12-25. A skill
-is added when more than one repo would use it.
+helen is new and has no releases. Each skill, and helen as a whole, has a version. Repos
+copy its files from the newest commit on `main`. The first move of skills from
+`NireBryce/nixos-configs` finished on 2026-12-25. A skill is added when more than one
+repo would use it.
 
 ## What it has
+
+helen groups its skills into plugins, one for each kind of work:
 
 | Plugin | For |
 | --- | --- |
@@ -49,11 +52,11 @@ the [hooks and rules](book/src/hooks-and-rules.md), and the [checks](book/src/ch
 
 ## Start
 
-The scripts need Python 3.11 or newer and git. Some also need [`gh` or
-`jq`](book/src/setting-up.md#what-it-needs). There are three ways to use the skills.
+helen's scripts need Python 3.11 or newer and git. Some also need [`gh` or
+`jq`](book/src/setting-up.md#what-it-needs). There are three ways to use helen's skills.
 
-**Copy skills into a repo.** Every agent that starts in the repo then has them. List the
-skills in `.helen/config.toml` in the repo:
+**Copy skills into a repo.** Every agent that starts in a repo has the skills that you
+copied into it. List the skills in `.helen/config.toml` in the repo:
 
 ```toml
 skills = ["use-a-worktree"]
@@ -77,8 +80,8 @@ cd helen
 claude --add-dir ../my-repo
 ```
 
-**Install the Claude Code plugin.** Skills are then named with a prefix, such as
-`agent-workflow:use-a-worktree`.
+**Install the Claude Code plugin.** Claude Code puts the name of a plugin before the names
+of its skills, as in `agent-workflow:use-a-worktree`. Type these commands in Claude Code:
 
 ```text
 /plugin marketplace add NireBryce/helen
@@ -105,13 +108,15 @@ security notes before it is added.
 
 ## Working on helen
 
+This command runs helen's tests:
+
 ```sh
 python3 -m unittest discover -t . -s tests
 ```
 
-This command runs the tests. [`AGENTS.md`](AGENTS.md) has the rules for every change to
-helen. [Changing helen](wiki/internals/00-INDEX.md) has the steps for common changes,
-such as [adding a skill](wiki/internals/adding-a-skill.md).
+[`AGENTS.md`](AGENTS.md) has the rules for every change to helen. [Changing
+helen](wiki/internals/00-INDEX.md) has the steps for common changes, such as [adding a
+skill](wiki/internals/adding-a-skill.md).
 
 ## License
 

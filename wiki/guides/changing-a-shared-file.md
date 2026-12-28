@@ -37,6 +37,8 @@ helen is public. Do not write the names of your machines, accounts or networks i
 
 ## Make the change and test it
 
+To change a file in helen, and test it in your repository before the merge:
+
 1. Create a worktree with a new branch in your helen checkout.
 2. Change the file there. Skills are in `plugins/<plugin>/skills/<name>/`. The other
    files are in `actions/workflows/`, `templates/`, `hooks/`, `rules/` and `checks/`.
@@ -60,6 +62,8 @@ repository has a newer version than helen. To go back to helen's version, run
 
 ## Merge it and update your copy
 
+When the changed file works in your repository, bring the change into helen:
+
 1. Open a pull request in helen, and wait until it is merged.
 2. Run the `sync` command from step 3 again, with `--update` instead of
    `--from <helen worktree>`.
@@ -74,6 +78,8 @@ rewrites it, `sync` fails for everybody else with `reference is not a tree`.
 `sync --update` repairs the lock file.
 
 ## If you already edited the copy
+
+If you edited the copy in your repository, move the edit to the right place:
 
 1. Read your edit with `git diff`.
 2. Move it to helen, the extension or a setting, as described

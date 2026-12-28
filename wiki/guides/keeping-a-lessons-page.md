@@ -30,9 +30,11 @@ explains how to write an entry.
 An agent does not remember earlier sessions. Without a record, the next session repeats
 a mistake that the last one already understood.
 
-The page also shows people why a rule in `AGENTS.md` exists.
+The lessons page also shows people why a rule in `AGENTS.md` exists.
 
 ## Decide what goes on the page
+
+This table says where to write what you learned:
 
 | What you learned | Where to write it |
 | --- | --- |
@@ -48,8 +50,8 @@ first.
 
 ## The form of the page
 
-Use the same form in every repository, so that agents and checks can read each page in the
-same way. It is a list of numbered lessons, grouped by the moment at which each one applies:
+Use the same form in every repository, so that agents and checks can read every page. A
+lessons page is a list of numbered lessons, grouped by the moment at which each one applies:
 
 ```md
 # Lessons learned
@@ -65,7 +67,7 @@ same way. It is a list of numbered lessons, grouped by the moment at which each 
 
 | Part | What it is for |
 | --- | --- |
-| the group | a reader needs to read only the lessons for the work that they are about to do |
+| the group | readers need only the lessons for the work that they are about to do |
 | the number | other files cite the lesson with it, so it never changes, even if the lesson moves to another group |
 | the title and the rule | what to do or avoid |
 | `Seen` | what happened, and when |
@@ -73,12 +75,12 @@ same way. It is a list of numbered lessons, grouped by the moment at which each 
 | `Enforced` | the test, check or hook that catches the mistake, or "none" |
 | an article, in a file of its own | the output, the commands and the explanation, if a few sentences are not enough |
 
-The skill `record-a-lesson` explains how to write each part.
-
 A citation is the number with the sign `§`, such as `§2`. If you mean a lesson of another
 repository, name the repository in words and link to its page.
 
 ## Set it up
+
+To set up a lessons page:
 
 1. Create the page, for example `wiki/lessons-learned.md`. Say at the top what it is for, and
    that the skill `record-a-lesson` adds to it.
@@ -91,7 +93,7 @@ repository, name the repository in words and link to its page.
 
 ## Check it
 
-[factcheck](https://github.com/NireBryce/factcheck) can check the page and the citations.
+[factcheck](https://github.com/NireBryce/factcheck) can check a lessons page and the citations.
 This is the configuration, in the file `.agents/factcheck`:
 
 ```toml
@@ -114,7 +116,7 @@ If every lesson has an article, leave out `articles` and `fields`. Entries then 
 
 ## Help agents find a lesson in time
 
-Agents rarely read the whole page. These measures help, and the first one works best:
+Agents rarely read the whole lessons page. These measures help, and the first one works best:
 
 1. **Prevent the mistake** with a test, a check or a hook.
 2. **Put the rule in the Home**, in the step at which the mistake happens.
@@ -123,7 +125,8 @@ Agents rarely read the whole page. These measures help, and the first one works 
 
 ## Change the form of a page
 
-Do this if your page has another form, such as a table. Use a commit that adds no lesson.
+If your lessons page has another form, such as a table, change it in a commit that adds no
+lesson:
 
 1. Search the repository for references to the page and to its headings.
 2. Number the lessons in the order in which they were added. The oldest one gets `§1`.

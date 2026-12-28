@@ -1,6 +1,6 @@
 # Language examples
 
-_Last modified: 2026-12-26_
+_Last modified: 2026-12-28_
 
 <!-- block:llm-notice -- from .agents/blocks/llm-notice.md; edit it there -->
 
@@ -52,7 +52,7 @@ Copy both passages without changes, and say in one line what changed.
 
 ## A sentence the reader has to decode
 
-From helen's manual, in the chapter about sharing hooks. The reader has to
+This passage is from helen's manual, in the chapter about sharing hooks. The reader has to
 work out that the hook gives no sign of the problem, and that `check`
 therefore reports it.
 
@@ -75,7 +75,7 @@ The rewrite names the command, the condition and the reason.
 
 ## A pronoun whose referent is out of sight
 
-From the guide to adopting helen, in helen's wiki. "Neither" refers to two
+This passage is from the guide to adopting helen, in helen's wiki. "Neither" refers to two
 folders in the sentence before it, and "touches" does not say what helen
 leaves alone.
 
@@ -98,7 +98,7 @@ places.
 
 ## A saying in place of an instruction
 
-From helen's wiki, in a list of rules for scripts. The second sentence is
+This passage is from helen's wiki, in a list of rules for scripts. The second sentence is
 true, but does not say what to do.
 
 Before:
@@ -119,7 +119,7 @@ The rewrite gives the instruction, and says what counts as proof.
 
 ## A contrast that adds nothing
 
-From the guide to writing an extension, in helen's wiki. The habit is "X,
+This passage is from the guide to writing an extension, in helen's wiki. The habit is "X,
 and not Y", where X alone is the whole rule.
 
 Before:
@@ -139,7 +139,7 @@ The rewrite states the rule once, and shows a good and a bad example.
 
 ## A sentence that needs its heading
 
-From helen's manual, under the heading "Network". A reader who skims past
+This passage is from helen's manual, under the heading "Network". A reader who skims past
 the heading does not know what "none" is.
 
 Before:
@@ -158,7 +158,7 @@ The rewrite names the network in the sentence.
 
 ## A term used before it is explained
 
-A heading from the guide to adopting helen, in helen's wiki. "Kind" is a
+This heading is from the guide to adopting helen, in helen's wiki. "Kind" is a
 word from helen's code that the page never explains.
 
 Before:
@@ -238,8 +238,8 @@ say.
 
 ## A reason that describes the feature
 
-From the "Why" section of a factcheck pull request. The first version describes the
-feature, and does not say which problem it solves.
+This passage is from the "Why" section of a factcheck pull request. The first version
+describes the feature, and does not say which problem it solves.
 
 Before:
 
@@ -259,7 +259,7 @@ that file.
 
 ## A table cell that finishes its column header
 
-From factcheck's README checks table, where the column was headed
+This passage is from the table of checks in factcheck's README, where the column was headed
 "claims it checks". Each cell only made sense read as the end of that
 header, and a reader scanning the rows met a fragment such as the one
 below. The user pointed this out. The column is now headed "what it
@@ -283,8 +283,9 @@ inside fenced code is a REVIEW. ...
 
 ## A problem stated as if the tool still has it
 
-From factcheck's README. factcheck is a program that reports outdated docs. A reader
-can take "nothing flags" to include factcheck, and conclude that it does not work.
+This passage is from factcheck's README. factcheck is a program that reports outdated
+docs. A reader can take "nothing flags" to include factcheck, and conclude that it does not
+work.
 
 Before:
 

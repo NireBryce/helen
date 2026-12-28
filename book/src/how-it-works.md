@@ -14,6 +14,9 @@ edited the copies. It runs only when you call it.
 
 ## Shared files and your own files
 
+This diagram shows the files that `helen.py` copies into your repository, and the files
+that you write yourself:
+
 ```text
 helen                                    your repository
 -----                                    ---------------

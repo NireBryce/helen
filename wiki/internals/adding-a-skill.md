@@ -23,6 +23,8 @@ a skill, under "What belongs in a shared skill" and "Writing a skill".
 
 ## Move a skill from another repository
 
+To move a skill from another repository into helen:
+
 1. In the repository that has the skill, list the names that must not be published. Add
    them to `.helen/config.toml`:
 
@@ -40,6 +42,8 @@ a skill, under "What belongs in a shared skill" and "Writing a skill".
 useful only in helen.
 
 ## Files to create or change
+
+Create or change these files when you add a skill:
 
 | File | What to do |
 | --- | --- |

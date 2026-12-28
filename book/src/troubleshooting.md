@@ -14,6 +14,8 @@ that varies, such as a file name.
 
 ## About the skills
 
+helen prints these messages about skills:
+
 | Message | Cause | What to do |
 | --- | --- | --- |
 | `needs exactly one of` | there is no `config.toml`, or both `.helen/` and `.agents/.helen/` have one | write one, or delete one of the two |
@@ -35,6 +37,8 @@ that varies, such as a file name.
 
 ## About workflows, templates, hooks, rules and checks
 
+helen prints these messages about workflows, templates, hooks, rules and checks:
+
 | Message | Cause | What to do |
 | --- | --- | --- |
 | `this changes what this repository has: …` | `sync` would change a file that helen did not write | run `compare`, read the output, and run `sync --seen` with its key |
@@ -54,6 +58,8 @@ that varies, such as a file name.
 | `is gone from config.toml, and what it wrote is still here` | somebody deleted a table before `sync` deleted its files | add the table again with an empty list, and run `sync` for it |
 
 ## Other messages
+
+The tables above do not contain these messages:
 
 - **`git … failed:` with `reference is not a tree`.** The lock file names a commit that
   helen's repository does not have. The cause is usually `sync --from` with a commit

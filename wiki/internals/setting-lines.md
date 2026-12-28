@@ -25,6 +25,8 @@ own](../../book/src/config.md#source--pathtofiletoml).
 
 ## The lines
 
+`helen.py` reads these setting lines:
+
 | Line | Meaning |
 | --- | --- |
 | `#: about: <text>` | a description of the file, which `list` prints |
@@ -57,6 +59,8 @@ Declare each setting in the script that uses it.
 with the commit from `actions/pins.toml`.
 
 ## Allowed values
+
+`helen.py` refuses a value in `config.toml` that breaks one of these rules:
 
 - An ordinary setting accepts letters, digits, spaces and `. : / , * _ + -`, because its
   value can end up in a shell command.

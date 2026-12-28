@@ -64,7 +64,8 @@ histories say nothing about each other.
 
 ## `helen.py` is copied with the skills
 
-`check` can then run in CI without a helen checkout (cd32be8).
+`sync` copies `helen.py` together with the skills, so that `check` can run in CI without a
+helen checkout (cd32be8).
 
 ## `sync` requires a key from `compare`
 

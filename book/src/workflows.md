@@ -24,6 +24,8 @@ base = "main"
 
 ## Replacing a workflow that you have
 
+To replace a workflow in your repository with one from helen:
+
 1. Commit your workflow. helen refuses to replace a file with uncommitted changes.
 2. Run `actions compare`. This is part of its output for a repository that already has a
    file `update-flake-lock.yml`:
@@ -50,9 +52,9 @@ base = "main"
 
 ## `update-flake-lock`
 
-This workflow opens a pull request each week that updates `flake.lock`. If a run fails,
-or the token is about to expire, it opens an issue. If its issue is still open, it adds
-a comment there.
+The workflow `update-flake-lock` opens a pull request each week that updates `flake.lock`.
+If a run fails, or the token is about to expire, it opens an issue. If its issue is still
+open, it adds a comment there.
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
@@ -81,7 +83,7 @@ are merged, so turn this on only if your checks would catch a bad update.
 
 ## Versions of actions
 
-A tag such as `v4` can be moved to a different commit by the owner of the action. helen
+The owner of a GitHub action can move a tag such as `v4` to a different commit. helen
 therefore uses the full commit, and writes the version in a comment after it. The list
 of actions with their commits is [`actions/pins.toml`](../../actions/pins.toml);
 `actions list` prints the versions.

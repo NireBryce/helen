@@ -19,6 +19,8 @@ in the same way. Run its commands in a new, empty directory.
 
 ## Create the example repository
 
+Clone helen, and create an empty repository next to it:
+
 <!-- walkthrough: run -->
 ```console
 $ git clone -q https://github.com/NireBryce/helen

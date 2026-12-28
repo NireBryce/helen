@@ -1,6 +1,6 @@
 # Writing an extension
 
-_Last modified: 2026-12-26_
+_Last modified: 2026-12-28_
 
 <!-- block:llm-notice -- from .agents/blocks/llm-notice.md; edit it there -->
 
@@ -23,6 +23,9 @@ read this file, and to follow it where it differs from the skill.
 
 ## Decide what to put in it
 
+An extension is the right place for only some of your rules. This table says where to put
+each kind:
+
 | What you want to write | Where to put it |
 | --- | --- |
 | a value that a script of the skill reads | the skill's table in `config.toml`, because scripts do not read the extension |
@@ -33,7 +36,7 @@ read this file, and to follow it where it differs from the skill.
 
 ## Write it
 
-This is an example for the skill `ship`:
+This is an example of an extension, for the skill `ship`:
 
 ```md
 # ship in my-repo
@@ -45,6 +48,8 @@ The step numbers here are the skill's.
 - Step 4: use the sections of `.github/PULL_REQUEST_TEMPLATE.md`.
 - A change to `api/` needs a line in `CHANGELOG.md`. CI fails without one.
 ```
+
+Follow these rules when you write an extension:
 
 - Name the skill and the repository in the title, because an agent can have several
   extensions open at once.
