@@ -1,6 +1,6 @@
 # Developing helen
 
-_Last modified: 2026-12-27_
+_Last modified: 2026-12-28_
 
 <!-- block:llm-notice -- from .agents/blocks/llm-notice.md; edit it there -->
 
@@ -9,7 +9,7 @@ _An LLM (Claude, through Claude Code) wrote this page. The maintainer checks it,
 <!-- /block:llm-notice -->
 
 This page explains how to run helen's tests, what CI runs, and how to get a change
-merged.
+merged. A number such as §10 names an entry in [lessons-learned.md](lessons-learned.md).
 
 ## Contents
 

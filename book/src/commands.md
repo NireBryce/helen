@@ -19,9 +19,10 @@ All commands belong to one script, `helen.py`. In your repository, run the copy 
 | `add <skill>` | adds a skill to the list in `config.toml`, removes your repository's skill of the same name from `.agents/skills/` or `skills/local/`, and runs `sync` | `config.toml`, and the files that `sync` writes |
 | `check` | reports each problem with the copies, the links, the extensions, and your workflows, templates, hooks, rules and checks from helen | none |
 
-`add` keeps the rest of `config.toml` as it is, comments included. It refuses to remove
-a skill that has files with uncommitted changes, and one that can be newer than helen's.
-When it refuses, it has not changed anything.
+`add` keeps the rest of `config.toml` as it is, comments included. It refuses to remove a
+skill of yours if the skill has uncommitted changes, or if it can be
+[newer](how-it-works.md#versions) than helen's. When `add` refuses, it has not changed
+anything.
 
 ## For workflows, templates, hooks, rules and checks
 

@@ -1,6 +1,6 @@
 # Adding a skill
 
-_Last modified: 2026-12-27_
+_Last modified: 2026-12-28_
 
 <!-- block:llm-notice -- from .agents/blocks/llm-notice.md; edit it there -->
 
@@ -57,8 +57,8 @@ that they use. To add a plugin:
 2. Add an entry to `.claude-plugin/marketplace.json`, with the same name and
    description.
 3. Run `claude plugin validate .`, and `claude plugin validate plugins/<plugin>`. Both warn
-   that there is no version. Leave it out: Claude Code then takes the commit as the version,
-   and each skill has its own.
+   that there is no version. Do not add one: without it, Claude Code uses the commit as the
+   version of the plugin, and each skill has a version of its own.
 4. Add a section for the plugin to `book/src/skills.md`, and a row to the table in
    `README.md`.
 

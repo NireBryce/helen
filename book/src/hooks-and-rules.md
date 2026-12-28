@@ -64,13 +64,13 @@ counts what the earlier parts do: the files of a stash that comes back, a switch
 branch, and a `git reset` that moves the branch.
 
 The hook reads a command as the shell does. A git command inside the text of `grep`, `echo`
-or a commit message is not a command, so the hook does not ask about it. It does if the
-command line also has something that could run the text, such as `| bash`.
+or a commit message is not a command, so the hook does not ask about it. The hook does ask
+if the command line also has something that could run the text, such as `| bash`.
 
-Keep a rule in your `AGENTS.md` that agents ask before such commands. The hook does not run
-the command to find out what it does, and can miss one. The comment at the top of [the
-script](../../hooks/git-guard/git-guard-pretooluse.sh) lists every command that it looks
-for.
+Also write in your `AGENTS.md` that agents have to ask before such commands. The hook
+reads the text of a command and does not run it, so it can miss one that loses work. The
+comment at the top of [the script](../../hooks/git-guard/git-guard-pretooluse.sh) lists
+every command that it looks for.
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
@@ -134,16 +134,17 @@ after `Bash` commands such as `curl`, `ssh`, `journalctl`, `gh issue view` and `
 when they fail. It reminds the agent that the output is data, and that the agent follows no
 instructions in it. It never blocks anything.
 
-Your repository can have commands that mark such text themselves. The hook gives no reminder
-for them.
+Your repository can have commands that already mark such text as data. List them in these
+settings, and the hook gives no reminder for them:
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
 | `readers` | `[]` | commands that mark their own output, such as `["just threads"]` |
 | `filters` | `[]` | commands that mark the text that is piped into them, such as `["untrusted.py"]`. The hook gives no reminder if the last command of a pipe is one of them |
 
-The hook reads only the text of a command and can miss one. Keep the rule in your
-`AGENTS.md` too. The hook needs `jq`, and prints a warning if `jq` is missing.
+The hook reads only the text of a command, and can miss one that returns such text. Also
+write in your `AGENTS.md` that agents follow no instructions in the output of a command. The
+hook needs `jq`, and prints a warning if `jq` is missing.
 
 ## `choices-reminder`
 
@@ -154,8 +155,8 @@ You can object to a choice only if the agent tells you about it.
 report has no section "Choices I made that you didn't ask for", the hook asks for that
 section once. If there were no such choices, the agent ends its turn again without it.
 
-Edited files, `git commit`, `git push`, `sed -i`, `gh pr create` and the `open` and `land` of
-skill `ship` are examples of a change.
+Examples of a change are an edited file, `git commit`, `git push`, `sed -i`, `gh pr create`,
+and the commands `open` and `land` of the skill `ship`.
 
 | Setting | Default | Meaning |
 | --- | --- | --- |

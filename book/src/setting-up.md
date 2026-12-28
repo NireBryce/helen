@@ -122,9 +122,10 @@ diff` before you commit, to see what changed.
 
 ## Stop using helen
 
-1. Set `workflows`, `files`, `scripts`, `topics` and `names` in `config.toml` to `[]`.
-   Delete the tables with the settings of one file, such as `[hooks.git-guard]`. Otherwise
-   the next step refuses, because the file is not listed.
+1. Empty the lists of files in `config.toml`: set `workflows`, `files`, `scripts`, `topics`
+   and `names` to `[]`. Delete the tables with the settings of one file, such as
+   `[hooks.git-guard]`. The next step refuses if `config.toml` has settings for a file that
+   is not listed.
 2. Run `sync` for workflows, templates, hooks, rules and checks. It deletes the files, and
    removes the entries of the hooks from the settings of Claude Code.
 3. Set `skills = []`, and run `helen.py sync`. It deletes the copies of the skills and

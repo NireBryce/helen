@@ -32,8 +32,8 @@ python3 .agents/checks/short_names.py check
 The checks need git and Python 3.11 or newer, and nothing else. The text at the top of
 each script lists its commands and its exit statuses.
 
-If a file elsewhere in your repository has the name of a check, `checks compare` and
-`checks sync` name it, because it can be an older copy.
+If a file elsewhere in your repository has the same name as a check, `checks compare` and
+`checks sync` print its path, because it can be an older copy of the check.
 
 ## `no-faces`
 
@@ -54,8 +54,9 @@ class, `match` pattern or `import ... as` name of one letter. `_` is allowed. To
 another name, write `# short-name: ok` at the end of its line.
 
 If your code has such names already, run `short_names.py update` once. It writes a
-**baseline**: the number of these names in each file. The number of a file can then only
-become smaller. After you rename some of them, `check` fails until you run `update` again.
+**baseline**, a file with the number of these names in each Python file. `check` then fails
+when a Python file has more of them than the baseline says. It also fails when a file has
+fewer, for example after you rename some. Run `update` again to write the smaller number.
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
@@ -81,9 +82,9 @@ python3 .agents/checks/skill_stamps.py check --base origin/main     # in CI
 ```
 
 `update` adds one to the version of each skill that differs from the branch you started
-from, and sets the date. It counts a change to any file in the folder of the skill. You can
-run it again after more changes: it adds one for each branch, and not one for each run. A skill without the
-lines gets version 1, and the day of its last commit.
+from, and sets the date. A change to any file in the folder of the skill counts. You can run
+`update` again after more changes on the same branch: it raises each version only once for
+each branch. A skill without the lines gets version 1, and the day of its last commit.
 
 The check fails when a skill changed and its version did not, when the lines are missing,
 and when a date does not exist or is more than a day in the future. It reads the skills in
@@ -94,19 +95,22 @@ and when a date does not exist or is more than a day in the future. It reads the
 | `--base REF` | `origin/HEAD` | the branch that your work goes to. Many clones do not have `origin/HEAD`, so give it. In a pull request on GitHub Actions, the check always takes the branch that the pull request goes to |
 | `--folder DIR` | `.agents/skills` | where the skills are. Use it several times for several folders |
 
-In CI, set `fetch-depth: 0` for `actions/checkout`. When the other branch is not there, the
-check fails and says so. It has no settings in `config.toml`.
+In CI, set `fetch-depth: 0` for `actions/checkout`, so that the checkout has the branch in
+`--base`. Without that branch, the check fails and says so. The check has no settings in
+`config.toml`.
 
 ## `step-refs`
 
-`step_refs.py` fails when a Markdown file names a step of a skill that the skill does not
-have. When a skill gets other steps, the text that refers to them does not change. This happens above all with a skill from helen, whose steps change in another
-repository. Run the check after each `sync`.
+`step_refs.py` fails when a Markdown file refers to a step that the skill does not have.
+Such a reference becomes wrong when somebody changes the steps of the skill. You can easily
+miss this for a skill from helen, because its steps change in another repository. Run the
+check after each `sync`.
 
-It reads a step after or before the name of a skill in backticks. In an extension, it also
-reads a step without a name, as a step of the skill that the file extends. If you add words
-in quotes, as in `ship` step 4 "push", they have to be in the text of the step. The check then
-also finds a number that belongs to another step now.
+The check looks for the name of a skill in backticks with a step before or after it, as in
+`ship` step 4 or step 4 of `ship`. In an extension, a step without a name is a step of the
+skill that the file extends. If you add words in quotes, as in `ship` step 4 "push", they
+have to be in the text of the step. With them, the check also reports a number that belongs
+to a different step after a change.
 
 | Setting | Default | Meaning |
 | --- | --- | --- |

@@ -74,10 +74,11 @@ both:
   branch, or when a local checkout for `--from` is not up to date.
 - **`add` would replace a skill of yours that can be newer.** It compares the date of helen's
   skill with the date at the end of yours, and with the day of the last commit that changed
-  yours. If yours is from the same day or later, compare the two first. Put what helen lacks
-  in helen, or in an extension.
+  yours. If yours is from the same day or later, `add` refuses. Compare the two skills, and
+  put what helen's lacks in helen or in an extension. Then use `--force`.
 
-To give your own skills such lines, use the check [`skill-stamps`](checks.md#skill-stamps).
+To add a version and a date to your own skills, use the check
+[`skill-stamps`](checks.md#skill-stamps).
 
 ## Where the files come from
 
