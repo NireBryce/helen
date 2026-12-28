@@ -154,7 +154,8 @@ You can object to a choice only if the agent tells you about it.
 report has no section "Choices I made that you didn't ask for", the hook asks for that
 section once. If there were no such choices, the agent ends its turn again without it.
 
-Edited files, `git commit`, `git push`, `sed -i` and `gh pr create` are examples of a change.
+Edited files, `git commit`, `git push`, `sed -i`, `gh pr create` and the `open` and `land` of
+skill `ship` are examples of a change.
 
 | Setting | Default | Meaning |
 | --- | --- | --- |

@@ -143,7 +143,7 @@ that is not listed here has no settings.
 | `helen-days` | `7` | how many days after the last comparison with helen its files are due, if helen has newer commits |
 | `pull-days` | `7` | after how many days an open pull request is due |
 | `expires-days` | `21` | how many days before its expiry date something is due |
-| `drift-score` | `2` | the score that makes a doc due. A file that changed after the doc adds 1 if only this doc cites it, and less if other docs cite it too |
+| `drift-score` | `2` | the score that makes a doc due. A file that changed after the doc adds 1 if only this doc cites it, and less if other docs cite it too. For a doc that cites only folders, a folder counts as a file does |
 | `dates` | `["Last checked: 90"]` | labels of dates in Markdown files, each with the number of days after which the date is due |
 | `exclude` | `[]` | starts of paths that are not read |
 | `command` | the path of the script | the command that shows the whole list in this repository, such as `just repo-status` |

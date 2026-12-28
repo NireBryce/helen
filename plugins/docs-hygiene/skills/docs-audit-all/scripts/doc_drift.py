@@ -12,8 +12,12 @@ A file that only this doc cites counts as 1. A file that many docs cite, such as
 of all recipes, counts for little, because most changes to it have nothing to do with the
 doc. These do not count:
   - a commit that also changed the doc, because its author had the change in mind;
-  - a directory, because a change in it is often not about the doc;
+  - a folder, because a change in it is often not about the doc;
   - another doc.
+
+A doc that cites folders and no file, such as an index, is the exception, because nothing
+else could show that it is out of date. For it, a folder counts as a file does, and it has
+changed when a file in it has.
 
 A doc with a high score is not always wrong, and one with 0 is not always right.
 
@@ -27,7 +31,7 @@ import argparse
 import json
 import sys
 from collections import Counter, defaultdict
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 sys.dont_write_bytecode = True      # a copy of a skill holds no other files
 import docscope  # noqa: E402
@@ -49,21 +53,37 @@ def change_log(root):
     return history
 
 
+def add_folders(history, folders):
+    """Give each folder the commits of the files in it, without the docs."""
+    found = {folder: {} for folder in folders}
+    for path, commits in history.items():
+        if not path.endswith(".md"):
+            for parent in map(str, PurePosixPath(path).parents):
+                if parent in found:
+                    found[parent].update(commits)
+    history.update(found)
+
+
 def rank(root):
     root = Path(root)
     index = docscope.Index(root)
     history = change_log(root)
-    dates, cites = {}, {}
+    dates, cites, folders = {}, {}, {}
     for rel in docscope.docs(root):
         if (root / rel).is_symlink():
             continue
         date, source = docscope.last_modified(root, rel)
         if date:
             dates[rel] = date, source
-            cites[rel] = {path for path in docscope.cited(
-                (root / rel).read_text(errors="replace"), index)
-                if path in index.files and not path.endswith(".md")}
-    citing = Counter(path for paths in cites.values() for path in paths)
+            cited = docscope.cited((root / rel).read_text(errors="replace"), index)
+            cites[rel] = {path for path in cited
+                          if path in index.files and not path.endswith(".md")}
+            folders[rel] = cited & index.dirs
+    citing = Counter(path for paths in (*cites.values(), *folders.values())
+                     for path in paths)
+    for rel in cites:
+        cites[rel] = cites[rel] or folders[rel]
+    add_folders(history, set().union(*folders.values()))
 
     rows = []
     for rel, (date, source) in dates.items():
@@ -94,7 +114,7 @@ def main(argv=None):
         print(json.dumps(rows))
         return 0
     print(f"{'score':>6} {'commits':>7} {'cited':>5}  {'modified':<12} "
-          "doc  [changed files, with their commits]")
+          "doc  [what changed, with its commits]")
     for row in rows[:args.top]:
         mark = "" if row["src"] == "line" else "*"
         top = ", ".join(f"{path} ({count})" for path, count in row["top"])

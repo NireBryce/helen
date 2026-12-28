@@ -55,7 +55,8 @@ check each report against the source.
    ```
 
    The first ranks docs by the files that they cite and that changed since the doc did. A file
-   that few docs cite counts for more. Audit the top of that list first. The second gives
+   that few docs cite counts for more. For a doc that cites only folders, the folders count.
+   Audit the top of that list first. The second gives
    every doc exactly one owner, in groups of about the same length, and fails when it cannot.
    A page `X.md` stays with `X-for-agents.md` and `X-history.md`.
 
@@ -113,5 +114,5 @@ Do not change code in an audit. Propose those findings with skill `propose-issue
   (step 2).
 - **The checks fail after the audit.** Read the finding, correct it, and do step 7 again.
 
-_Version: 1_
-_Last modified: 2026-12-27_
+_Version: 2_
+_Last modified: 2026-12-28_
