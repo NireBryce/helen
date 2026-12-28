@@ -17,8 +17,8 @@ workflows = ["update-flake-lock"]
 base = "main"
 ```
 
-[Commands](commands.md) describes `actions compare`, `actions sync` and the others. [The config
-folder](config.md#sources) describes the keys `source`, `ref` and `trusted`.
+[Commands](commands.md) describes `actions compare`, `actions sync` and the other commands.
+[The config folder](config.md#sources) describes the keys `source`, `ref` and `trusted`.
 
 ## Replacing a workflow that you have
 

@@ -1,6 +1,6 @@
 # Known limits
 
-_Last modified: 2026-12-27_
+_Last modified: 2026-12-28_
 
 <!-- block:llm-notice -- from .agents/blocks/llm-notice.md; edit it there -->
 
@@ -76,8 +76,8 @@ GitHub accepts a workflow.
 ## A new version of an action does not reach helen's own workflows
 
 The workflow `update-pins` changes `actions/pins.toml`, and not the workflows in
-`.github/workflows/`, because its token has no permission for them. When the two differ, its
-lane `own` fails, and it opens an issue.
+`.github/workflows/`, because its token has no permission for them. When the versions differ,
+the job of `update-pins` for the lane `own` fails, and the workflow opens an issue.
 
 **Workaround:** run `python3 scripts/update_pins.py own --write`, and open a pull request.
 

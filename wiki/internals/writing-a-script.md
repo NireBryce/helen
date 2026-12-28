@@ -1,6 +1,6 @@
 # Writing a script
 
-_Last modified: 2026-12-27_
+_Last modified: 2026-12-28_
 
 <!-- block:llm-notice -- from .agents/blocks/llm-notice.md; edit it there -->
 
@@ -9,8 +9,8 @@ _An LLM (Claude, through Claude Code) wrote this page. The maintainer checks it,
 <!-- /block:llm-notice -->
 
 This page has the rules for scripts in the `scripts/` folder of a skill. Many of them
-prevent a mistake that was made in helen; [lessons-learned.md](lessons-learned.md) has
-the details.
+prevent a mistake that was made in helen. A number such as §14 names the entry about it in
+[lessons-learned.md](lessons-learned.md).
 
 ## Contents
 

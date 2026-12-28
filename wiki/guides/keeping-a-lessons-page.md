@@ -1,6 +1,6 @@
 # Keeping a lessons page
 
-_Last modified: 2026-12-27_
+_Last modified: 2026-12-28_
 
 <!-- block:llm-notice -- from .agents/blocks/llm-notice.md; edit it there -->
 
@@ -34,15 +34,15 @@ The page also shows people why a rule in `AGENTS.md` exists.
 
 | What you learned | Where to write it |
 | --- | --- |
-| a mistake, or a surprising behavior of a tool | the lessons page, and its rule in the Home |
+| a mistake, or a surprising behavior of a tool | the lessons page, and its rule in the Home (see below) |
 | how a part of the repository works | the doc about that part |
 | the steps for a task that comes up again | a skill |
 | a rule for every task | `AGENTS.md` |
 | a bug that you do not fix now | an issue |
 
-The **Home** of a lesson is the file that people and agents read while they do the kind
-of work that the lesson is about. The rule has to be there, because few readers open the
-lessons page first.
+The **Home** of a lesson is the file that people and agents read while they do the work
+that the lesson is about. Write the rule there, because few readers open the lessons page
+first.
 
 ## The form of the page
 

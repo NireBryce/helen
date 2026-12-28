@@ -1,6 +1,6 @@
 # Changing a shared file
 
-_Last modified: 2026-12-27_
+_Last modified: 2026-12-28_
 
 <!-- block:llm-notice -- from .agents/blocks/llm-notice.md; edit it there -->
 
@@ -52,8 +52,9 @@ helen is public. Do not write the names of your machines, accounts or networks i
 5. Run [helen's tests](../internals/developing.md#run-the-tests).
 6. In the helen worktree, run `python3 scripts/stamp.py update` before you commit.
 
-If you give up the change after that, your repository has a newer version than helen. Go
-back with `sync --update --force`.
+If you copied the file into your repository after step 6 and then give up the change, your
+repository has a newer version than helen. To go back to helen's version, run
+`sync --update --force`.
 
 ## Merge it and update your copy
 

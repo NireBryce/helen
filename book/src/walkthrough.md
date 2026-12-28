@@ -6,9 +6,9 @@ _An LLM (Claude, through Claude Code) wrote this page. The maintainer checks it,
 
 <!-- /block:llm-notice -->
 
-This chapter copies two of helen's skills into a small repository. For the first skill,
-you copy it, write an extension for it, and see how helen reports an edit to the copy.
-The second one replaces a skill that the repository already has.
+This chapter copies two of helen's skills into a small repository. After you copy the first
+skill, you write your repository's own rules for it, and see how helen reports an edit to
+the copy. The second skill replaces one that the repository already has.
 
 You need git and Python 3.11 or newer. Run the commands in an empty directory. In a
 block, each line that starts with `$` is a command, and the lines under it are its
@@ -174,9 +174,9 @@ $ git status --short
 ## Replace a skill that you already have
 
 helen also has a skill named `git-archaeology`. `add` lists it in `config.toml`, removes
-the repository's skill of that name, and syncs. It refuses to replace a skill that can be
-[newer](how-it-works.md#versions) than helen's. You committed the old skill today, so this
-one is. You know what is in it, so use `--force`:
+the repository's skill of that name, and runs `sync`. It refuses to replace a skill that can
+be [newer](how-it-works.md#versions) than helen's. You committed the old skill today, so
+`add` would refuse here. You know what the old skill says, so use `--force`:
 
 <!-- walkthrough: run -->
 ```console

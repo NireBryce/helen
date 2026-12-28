@@ -54,8 +54,8 @@ These tables list the workflows, templates, hooks, rules and checks that you wan
 | `[rules]` | `topics` | [Hooks and rules](hooks-and-rules.md) |
 | `[checks]` | `names` | [Checks](checks.md) |
 
-The settings of one file go in a table below that, such as `[hooks.git-guard]`. helen
-stops with an error if the file is not in the list.
+The settings of one file go in a table with the name of that file, such as
+`[hooks.git-guard]`. helen stops with an error if the file is not in the list.
 
 The settings for the script of a skill go in a table with the name of the skill, such as
 `[ship]`. [The skills](skills.md#settings) lists them. helen does not report a

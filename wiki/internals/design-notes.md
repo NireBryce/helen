@@ -1,6 +1,6 @@
 # Design notes
 
-_Last modified: 2026-12-27_
+_Last modified: 2026-12-28_
 
 <!-- block:llm-notice -- from .agents/blocks/llm-notice.md; edit it there -->
 
@@ -44,8 +44,8 @@ the extension in the repository that the agent is changing (cd32be8).
 `skills`. It refuses if it cannot do so without changing the rest of the file (834d0bb).
 
 The lock file also has the day on which the files were last compared with helen's newest
-commit. The commit alone does not say this, because helen can have had nothing newer. The
-skill `repo-status` reads the day, so that it asks helen only once a week.
+commit. The commit alone does not show this, because it stays the same when helen has
+nothing newer. The skill `repo-status` reads the day, so that it asks helen only once a week.
 
 ## Versions are numbers in the files
 
@@ -54,8 +54,8 @@ is older, unless you have helen's history. A number in each file can be compared
 also between copies in two repositories. `sync` uses it to refuse an older file.
 
 `scripts/stamp.py` writes the numbers, and CI compares them with the branch that the pull
-request goes to, because a number that people change by hand stays behind. The date line has
-the form that `nixos-configs` used at the end of its skills since 2026-12-15.
+request goes to, because people forget to change a number by hand. The date line has the
+form that `nixos-configs` used at the end of its skills since 2026-12-15.
 
 `add` compares days and not versions, because the versions of two skills with separate
 histories say nothing about each other.
@@ -103,8 +103,8 @@ write a word, such as quotes or an escape, needed a pattern of its own, and a se
 shell does, so the rules compare words.
 
 Python's `shlex` splits words too. It does not say which words the shell would change, such as
-`$name` or `*`, and it does not know heredocs or `$(...)`. The guard has to know both, because
-it must not call such a word certain.
+`$name` or `*`, and it does not recognize heredocs or `$(...)`. The guard has to recognize all
+of these, because it must not treat a word as final when the shell would still change it.
 
 `git-guard-pretooluse.sh` stays as the file that Claude Code starts. Settings and tests of
 other repositories name it, and it can say that nothing was checked when Python is missing.

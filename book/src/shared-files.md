@@ -12,8 +12,8 @@ repository. This chapter adds a hook, a rule and a template to a repository that
 has settings for Claude Code. When one of these files would change something that you
 already have, helen shows you the change and waits for your confirmation.
 
-Read [A walk-through](walkthrough.md) first. The blocks in this chapter work in the same
-way. Start again in an empty directory.
+Read [A walk-through](walkthrough.md) first. This chapter shows commands, output and files
+in the same way. Run its commands in a new, empty directory.
 
 ## Create the example repository
 
@@ -227,9 +227,9 @@ $ git diff .github | grep '^[-+][^-+]'
 +<!-- CI runs `make test`. Say here what it cannot see. -->
 ```
 
-This `sync` needed no key, because helen wrote the file that it changed. `compare` prints
-such a change too. To see what a newer version of helen would change, run `compare --update`
-before `sync --update`.
+This `sync` needed no key, because helen wrote the file that it changed. `compare` also
+prints changes to files that helen wrote. To see what a newer version of helen would change,
+run `compare --update` before `sync --update`.
 
 ## Remove the hook
 
@@ -265,8 +265,8 @@ synced 0 hook(s) from helen 28fad7beba54
 ```
 
 If the hook has a table with settings, such as `[hooks.git-guard]`, delete that table
-before you run `sync`. Delete the `[hooks]` table only after this `sync`. If you delete it
-first, the files stay, and `check` reports them.
+before you run `sync`. Delete the `[hooks]` table only after this `sync`. If you delete
+`[hooks]` first, the files of the hook stay, and `check` reports them.
 
 ## Next
 

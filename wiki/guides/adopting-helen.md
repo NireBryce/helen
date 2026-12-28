@@ -1,6 +1,6 @@
 # Adopting helen
 
-_Last modified: 2026-12-27_
+_Last modified: 2026-12-28_
 
 <!-- block:llm-notice -- from .agents/blocks/llm-notice.md; edit it there -->
 
@@ -27,8 +27,8 @@ separately. If your repository has none of these, the book's
 
 - Commit all your changes. helen refuses to replace a file with uncommitted changes.
 - Check whether `.claude/skills` is a folder or a link. helen puts links to its skills
-  in `.agents/skills/`, but Claude Code reads only `.claude/skills`. If that is a folder,
-  move its skills to `.helen/skills/local/` and delete it. `sync` then creates a link
+  in `.agents/skills/`, but Claude Code reads only `.claude/skills`. If `.claude/skills` is a
+  folder, move its skills to `.helen/skills/local/` and delete it. `sync` then creates a link
   from `.claude/skills` to `.agents/skills`.
 - Compare your skills with [helen's skills](../../book/src/skills.md). `add` replaces a
   skill of yours only if the names are the same. If helen has your skill under a
@@ -109,8 +109,8 @@ moving it to helen; see [Adding a skill](../internals/adding-a-skill.md).
 
 ## Add rules, templates, hooks and workflows
 
-Do these, and helen's checks, in separate commits too. Leave the workflows for last,
-because they can need a secret or a setting on GitHub. For each file:
+Add each of these files, and each check, in its own commit. Add workflows last, because
+they can need a secret or a setting on GitHub. For each file:
 
 1. Add it to `config.toml`. [The config folder](../../book/src/config.md#configtoml)
    shows which table it belongs in.
