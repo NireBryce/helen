@@ -34,8 +34,8 @@ for a hook, because they would make each `git` command act on the wrong reposito
 and `sync --all` also updates them. `actions`, `templates`, `hooks`, `rules` and `checks`
 share one set of functions, and `blocks` has [its own](compiling-blocks.md). The table `KINDS`
 has a `Kind` object for each, with its table name, its folder in helen, the path of its copies,
-and a function that finds such files in another repository. To support a new type of file, add
-a `Kind`, and describe it in the book, because `tests/test_docs.py` fails without that.
+and a function that finds such files in another repository. For a new type of file, add a
+`Kind`, and describe it in the book, or `tests/test_docs.py` fails.
 
 ## Reading a repository
 
