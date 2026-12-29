@@ -2083,7 +2083,7 @@ def cmd_offer(args):
 
 # ---- blocks: text portals ----------------------------------------------
 
-# The version of https://github.com/NireBryce/text-portals/blob/main/SPEC.md that this
+# The version of https://github.com/NireBryce/text-portal/blob/main/SPEC.md that this
 # follows. helen writes portals only in markdown, so it reads no other comments.
 PORTALS = 1
 _PART = r"[A-Za-z0-9_](?:[A-Za-z0-9_-]*[A-Za-z0-9_])?"

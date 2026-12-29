@@ -72,7 +72,7 @@ helen prints these messages about workflows, templates, hooks, rules and checks:
 | `helen's block has no rule …` | `drop` or `after` names a rule that helen does not have, or does not have any more | choose one of the rules in the message |
 | `replaces the whole block, so it cannot have changes to its rules too` | there is a local file for the block and also a change to one of its rules | delete one of the two |
 | `CLAUDE.md is not the same file as AGENTS.md` | both files exist, and neither is a link to the other | put all the text in `AGENTS.md`, and make `CLAUDE.md` a link to it |
-| `line …: block …` | the markers in the file are wrong, for example because one has no end | correct the markers. The [specification](https://github.com/NireBryce/text-portals/blob/main/SPEC.md) has the rules |
+| `line …: block …` | the markers in the file are wrong, for example because one has no end | correct the markers. The [specification](https://github.com/NireBryce/text-portal/blob/main/SPEC.md) has the rules |
 | `is from a newer helen, whose format of blocks this one does not know` | your copy of `helen.py` is older than the lock file | run `sync --update` |
 | `is the same as helen's text now` | helen has the text of your local block | delete your file, and run `blocks sync` |
 | `there is no open finding about …` | the name is wrong, or somebody has decided it | run `blocks check` to see the open ones |

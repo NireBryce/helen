@@ -49,7 +49,7 @@ If your repository has a `CLAUDE.md`, it has to be a link to `AGENTS.md`. helen 
 the two are separate files, because it writes only one of them.
 
 The comments follow the [text portal
-specification](https://github.com/NireBryce/text-portals/blob/main/SPEC.md), version 1. Other
+specification](https://github.com/NireBryce/text-portal/blob/main/SPEC.md), version 1. Other
 programs that follow it, such as [factcheck](https://github.com/NireBryce/factcheck), can read
 them. helen does not need factcheck.
 

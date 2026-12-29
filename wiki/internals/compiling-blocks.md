@@ -24,7 +24,7 @@ commands do.
 `blocks` writes one file from many, so it does not use `Plan`:
 
 - `portals_in` reads the markers in a Markdown file, by the [text portal
-  specification](https://github.com/NireBryce/text-portals/blob/main/SPEC.md). `PORTALS` is the
+  specification](https://github.com/NireBryce/text-portal/blob/main/SPEC.md). `PORTALS` is the
   version that it follows. `tests/test_text_portals.py` runs the cases of the specification.
 - A `Blocks` object has the shared and the local texts. `check_names` refuses a name that leads
   to nothing, and `compiled` returns the text of `AGENTS.md`.

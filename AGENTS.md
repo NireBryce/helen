@@ -251,7 +251,7 @@ back to that repo.
   that a repository can replace or drop it. Keep a rule's name when its text changes, because
   the files and settings of other repositories use it.
 - The markers follow the [text portal
-  specification](https://github.com/NireBryce/text-portals/blob/main/SPEC.md).
+  specification](https://github.com/NireBryce/text-portal/blob/main/SPEC.md).
 - helen's own `AGENTS.md` is not compiled (as of 2026-12-29). Change a rule of "Writing
   plainly" here and in `blocks/write-plainly.md` together. `tests/test_blocks.py` compares them.
 

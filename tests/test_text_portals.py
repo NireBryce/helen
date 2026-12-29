@@ -1,6 +1,6 @@
 """The test cases of the text portal specification, against the reader in helen.py.
 
-The specification is https://github.com/NireBryce/text-portals. tests/text_portals/ holds a
+The specification is https://github.com/NireBryce/text-portal. tests/text_portals/ holds a
 copy of two of its files of cases, and source.json there names the commit and the hash of
 each. To update the copy, take the files from a newer commit, and write both to source.json.
 
@@ -58,7 +58,7 @@ class PortalsTest(unittest.TestCase):
         self.assertEqual(source["sha256"], {
             path.name: hashlib.sha256(path.read_bytes()).hexdigest()
             for path in CASES.glob("*.json") if path.name != "source.json"},
-            "change a case in the repository text-portals, and copy the files again")
+            "change a case in the repository text-portal, and copy the files again")
 
 
 if __name__ == "__main__":

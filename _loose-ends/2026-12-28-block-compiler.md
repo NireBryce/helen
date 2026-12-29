@@ -14,7 +14,7 @@ with an issue or the code, follow the issue or the code.
 ## Read first
 
 - [#84](https://github.com/NireBryce/helen/issues/84): the design.
-- [The text portal specification](https://github.com/NireBryce/text-portals/blob/main/SPEC.md),
+- [The text portal specification](https://github.com/NireBryce/text-portal/blob/main/SPEC.md),
   version 1. It answers the two questions that the comment on #84 asks: a rule is a nested block
   named `<block>.<rule>`, and a marker names the file to edit as `source="<path>"`.
 - [The chapter about blocks](../book/src/blocks.md), and
