@@ -365,6 +365,10 @@ class RemotePathTest(StopCase):
                         'git remote set-url origin "$URL"',
                         "git remote set-url origin $URL",
                         f'git -C "$repo" remote set-url origin {self.URL}',
+                        'git -C "$(pwd)" remote set-url origin "$URL"',
+                        'git -C $PWD remote set-url origin "$URL"',
+                        'git -C "${PWD}/x" remote set-url origin "$URL"',
+                        'git -C "$(git rev-parse --show-toplevel)" remote set-url origin $URL',
                         f"git -C remote-x remote set-url origin {self.URL}",
                         f"git -C remote remote set-url origin {self.URL}",
                         f"git -C /srv/a remote set-url origin {self.URL}\n"

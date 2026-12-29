@@ -38,7 +38,9 @@ COMMAND = re.compile(
 FULL_PATH = re.compile(
     r"""(?:^|\s)(?:-C[ \t]+|--git-dir[= \t]+)['"]?(?:/|~/|\$HOME/|\$\{HOME\}/|<)""")
 # In a script, both the path and the URL can be variables. Nobody pastes such a line alone.
-PATH_IN_VARIABLE = re.compile(r"""(?:^|\s)(?:-C[ \t]+|--git-dir[= \t]+)['"]?\$""")
+# `$PWD` and `$(pwd)` are the folder of the terminal, and name no repository.
+PATH_IN_VARIABLE = re.compile(
+    r"""(?:^|\s)(?:-C[ \t]+|--git-dir[= \t]+)['"]?\$\{?(?!(?:OLD)?PWD\b)[A-Za-z_]""")
 # Claude Code writes the message of a hook that stops a turn as an entry of the user.
 FEEDBACK = "Stop hook feedback:"
 REMINDER = (
