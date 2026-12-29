@@ -668,16 +668,12 @@ ASKS = (
 )
 
 
-def sets_url(git):
-    words = [arg for arg in git.args if not arg.startswith("-")]
-    return git.name == "remote" and words[:1] == ["set-url"]
-
-
 def unnamed_repository(git):
     """Whether a command gives a remote a new URL without a full path to the repository. A
     `cd` before it does not count: the command alone, pasted into another terminal, changes
     the repository of that terminal."""
-    if not sets_url(git):
+    words = [arg for arg in git.args if not arg.startswith("-")]
+    if git.name != "remote" or words[:1] != ["set-url"]:
         return False
     given = [git.folder] if git.folder else []
     # `options` has the value of an option before the option.
@@ -727,24 +723,19 @@ def is_data(command):
 SEPARATORS = re.compile(r"&&|\|\||[;|\n]")
 
 
-# A word that can have quoted parts with spaces.
-QUOTED = r"(?:[^\s\"']|\"[^\"]*\"|'[^']*')+"
-
-
-def git_in_text(before, *with_value, word=r"\S+"):
+def git_in_text(before, *with_value):
     """A pattern for a git command in a text. `with_value` are the options that can have a
     value after a space. A value that starts with a hyphen counts as an option: a pattern
     that can read a text in two ways takes too long on a long one."""
     after_one = "|".join(rf"(?<=\s{option})" for option in with_value)
-    return re.compile(rf"(?:^|{before})git((?:\s+-{word}|(?:{after_one})\s+(?!-){word})*"
+    return re.compile(rf"(?:^|{before})git((?:\s+-\S+|(?:{after_one})\s+[^-\s]\S*)*"
                       r"\s+[a-z][^;&|()<>]*)")
 
 
 GIT_IN_TEXT = git_in_text(r"[^\w-]", "-C", "-c")
 # Only for `git remote set-url`: more options, and not the end of a name such as `.git`.
-URL_OPTIONS = ("-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env")
-URL_IN_TEXT = git_in_text(r"[^\w.-]", *URL_OPTIONS)
-QUOTED_URL_IN_TEXT = git_in_text(r"[^\w.-]", *URL_OPTIONS, word=QUOTED)
+URL_IN_TEXT = git_in_text(r"[^\w.-]", "-C", "-c", "--git-dir", "--work-tree", "--namespace",
+                          "--config-env")
 JOINED = re.compile(r"(?<!\\)((?:\\\\)*)\\\n")
 CD_IN_TEXT = re.compile(r"cd(?:\s+(.*))?$")
 LITERAL = re.compile(r"[\w./:@=+,^%~-]+")
@@ -768,22 +759,8 @@ def urls_in_text(text):
     ends with a backslash with the next one. This reads the text in both ways, because a
     second git command would become an argument of the first in a joined line."""
     for part in SEPARATORS.split(text + "\n" + JOINED.sub(r"\1 ", text)):
-        found = {match.start(1): Git(text_words(match[1]), sure=False)
-                 for match in URL_IN_TEXT.finditer(part)}
-        # This pattern knows better where a word ends. It replaces what the other one found
-        # only when it sees a `set-url` too, because a quoted word can hold a git command.
-        for match in QUOTED_URL_IN_TEXT.finditer(part):
-            git = Git(quoted_words(match[1]), sure=False)
-            if sets_url(git):
-                found[match.start(1)] = git
-        yield from found.values()
-
-
-def quoted_words(text):
-    """The words of a text, where quotes can hold a space. A word is sure when the shell
-    changes nothing in it."""
-    words = [re.sub(r"\\?[\"']", "", word) for word in re.findall(QUOTED, text)]
-    return [Word(word, not re.search(r"[$`*?\[\\]", word)) for word in words if word]
+        for match in URL_IN_TEXT.finditer(part):
+            yield Git(text_words(match[1]), sure=False)
 
 
 def text_words(text):
@@ -878,9 +855,7 @@ def may_discard(text):
     """Whether a text has a word such as `reset` with its flag anywhere, as in git through a
     variable or an alias. The shell's own `rm` is not one: it is where the name of a program
     goes, or after a program that starts another one. The shell joins a line that ends with
-    a backslash with the next one, so an `rm` there is not at the start of a command. This
-    joins after two backslashes too, because in double quotes they are one for the program
-    that gets the text."""
+    a backslash with the next one, so an `rm` there is not at the start of a command."""
     text = text.replace("\\\n", " ")
     if re.search(r"\breset\b", text) and re.search(r"--ha(?:rd?)?\b", text):
         return True
