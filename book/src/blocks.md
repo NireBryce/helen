@@ -131,4 +131,5 @@ A decision holds until one of the two texts changes.
 
 This block has rules for writing docs, comments, commit messages and issues, so that a reader
 understands them without knowing their history. It is a section with the heading `Writing
-plainly`, and has no settings.
+plainly`, and has no settings. The heading and the first paragraph are the rule `intro`, so you
+can replace them when your `AGENTS.md` has the rules under another heading.

@@ -248,7 +248,8 @@ back to that repo.
 ## Files in `blocks/`
 
 - Each file is one block. Put each rule in a nested block, `<!-- block:<file>.<rule> -->`, so
-  that a repository can replace or drop it. Keep a rule's name when its text changes, because
+  that a repository can replace or drop it. The heading and the introduction are a rule too,
+  because a repository can have the block under another heading. Keep a rule's name when its text changes, because
   the files and settings of other repositories use it.
 - The markers follow the [text portal
   specification](https://github.com/NireBryce/text-portal/blob/main/SPEC.md).
@@ -280,8 +281,10 @@ steps for a read-through, and examples of sentences that break the rules below.
   skim without re-reading the heading, so the text has to make sense without
   its words: the heading is not the first half of a sentence. A bullet is fine.
   Under "Before you start", write "do all work in a worktree", not "a
-  worktree". Begin a section with a sentence that names its subject, also when a
-  table, a block of code or a numbered list follows.
+  worktree". Under "Applies to", state the case itself ("a sweep of the docs that is
+  the whole task"), not "use this when asked to sweep". Begin a section with a
+  sentence that names its subject, also when a table, a block of code or a
+  numbered list follows.
 - Write complete sentences. Do not leave out the subject or the verb because a
   heading, a bold label, the header of a column, the line before a list or the
   previous sentence implies it. Repeating words from the heading is fine. Table
@@ -294,9 +297,9 @@ steps for a read-through, and examples of sentences that break the rules below.
 - Cut emphasis and filler (*deliberately, critically, importantly, notably,
   actually, genuinely, simply*, "it's worth noting", "the key insight", "turns
   out"). If a point matters, say what breaks when it is ignored.
-- Say literally what you mean: no metaphors, no rhetorical questions, no "not
-  X, but Y" framing where a direct statement works, and no triplets chosen for
-  rhythm.
+- Say literally what you mean: no metaphors ("bitten", "footgun", "paper
+  over"), no rhetorical questions, no "not X, but Y" framing where a direct
+  statement works, and no triplets chosen for rhythm.
 - Write the instruction itself, not a saying or a description of the mistake that it
   prevents.
 - Name who acts: "`check` reads the lock file", not "the lock file is read". Do not give a

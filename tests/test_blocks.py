@@ -413,6 +413,14 @@ class SharedBlocksTest(unittest.TestCase):
                     self.assertRegex(portal.name, rf"^{name}\.[a-z0-9-]+$")
                     self.assertIsNone(portal.parent)
                     self.assertIsNone(portal.source)
+                # A repository can replace or drop a rule, and nothing else. Its AGENTS.md
+                # can have the section under another heading.
+                rules = helen.portals_in(text).values()
+                outside = [line for number, line in enumerate(helen.lines_of(text), 1)
+                           if line.strip() and not line.startswith("#: ")
+                           and not any(rule.first - 1 <= number <= rule.last + 1
+                                       for rule in rules)]
+                self.assertEqual(outside, [])
 
     def test_helens_own_agents_md_has_the_same_rules(self):
         """helen's AGENTS.md is not compiled yet, so its rules could differ from the block."""
@@ -420,6 +428,9 @@ class SharedBlocksTest(unittest.TestCase):
         text = (ROOT / "blocks/write-plainly.md").read_text()
         own = set(helen.passages((ROOT / "AGENTS.md").read_text()))
         for name, portal in helen.portals_in(text).items():
+            if name == "write-plainly.intro":
+                # helen's own text names files of helen here.
+                continue
             with self.subTest(rule=name):
                 self.assertLessEqual(set(helen.passages(helen.text_in(text, portal))), own)
 
