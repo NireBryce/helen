@@ -49,6 +49,9 @@ shared text and the text of the repository into one
 - **A local file with the name of a rule replaces that rule.** The library of the specification
   finds the text of a portal by the name of its file in the same way. A change is about a whole
   rule, because a change to single lines stops fitting when helen changes the wording.
+- **helen's own `AGENTS.md` has `source = "here"`.** The lock file of another repository names the
+  commit of helen that its portals came from. In helen, that would be the commit that is being
+  written. The lock file has a hash of each shared portal in place of the commit.
 - **The compiled file has no markers around unchanged rules.** Agents read it in each session,
   and two comments for each rule would make it much longer.
 - **`sync` writes the text that it keeps to a local portal at once**, also while the finding is

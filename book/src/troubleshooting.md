@@ -66,7 +66,7 @@ helen prints these messages about workflows, templates, hooks, rules and checks:
 | `REVIEW …` | your text and helen's differ, and helen cannot tell which one should stay | this is no error. Settle it with [`portals decide`](portals.md#when-your-text-and-helens-differ) |
 | `portal …: edit …` | somebody edited the portal in `AGENTS.md` | make the change in the file that the message names. Then run `portals sync --force`, which replaces the edit |
 | `the edit is outside every portal` | somebody added text to `AGENTS.md` between or after the portals | put the text in a local portal |
-| `changed since the last sync: portal …` | somebody changed, added or deleted a local portal | run `portals sync` |
+| `changed since the last sync: portal …` | somebody changed, added or deleted a local portal, or a shared one in the repository that has it | run `portals sync` |
 | `there is no portal named …` | the list `agents` has a name that neither helen nor `portals/local/` has | correct the name, or write the local portal |
 | `is in no file: list …` | there is a local portal that no list has, so its text would be missing | add it to `agents` or `after`, or delete it |
 | `helen's portal has no rule …` | `drop` or `after` names a rule that helen does not have, or does not have any more | choose one of the rules in the message |

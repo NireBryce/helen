@@ -26,11 +26,9 @@ with an issue or the code, follow the issue or the code.
 
 ## Next step
 
-Finish the pilot in `nixos-configs`. Then two things are open:
+The pilot in `nixos-configs` is merged, and helen compiles its own `AGENTS.md` with `source =
+"here"`. One thing is open:
 
-- **helen cannot compile its own `AGENTS.md` yet.** The lock file names the commit that the
-  portals came from, and in helen that is the commit that is being written. Until then,
-  `tests/test_portals.py` compares the rules of `AGENTS.md` with `portals/write-plainly.md`.
 - **Skills are not compiled.** Step 3 of #84 needs it: `sync` has to write a compiled skill to
   another folder than `skills/remote/`, and to change the link in `.agents/skills/`.
 

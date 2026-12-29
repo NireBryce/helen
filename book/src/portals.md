@@ -127,6 +127,21 @@ REVIEW  write-plainly.dates: the text here is newer than helen's
 
 A decision holds until one of the two texts changes.
 
+## Share portals from your own repository
+
+helen compiles its own `AGENTS.md` too, and a fork of helen can do the same:
+
+```toml
+[portals]
+source = "here"
+agents = ["guide", "write-plainly"]
+```
+
+With `source = "here"`, the shared portals are the files in `portals/` at the top of the same
+repository. `sync` makes no copies of them, and the lock file names no commit, because it cannot
+name the one that it is in. `check` fails when a file in `portals/` changed and nobody ran
+`portals sync` afterwards. The default is `source = "helen"`.
+
 ## `write-plainly`
 
 This portal has rules for writing docs, comments, commit messages and issues, so that a reader
