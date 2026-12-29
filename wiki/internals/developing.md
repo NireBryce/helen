@@ -78,7 +78,7 @@ change your real repository.
 `.github/workflows/check.yml` runs for each pull request and each push to `experimental`
 or `main`. It runs the tests with two versions of Python, and factcheck. For a pull request,
 it also runs `scripts/stamp.py check`, which fails when a shared file changed and its
-version did not, and [`scripts/compare_guards.py`](comparing-guards.md).
+version did not. `guard.yml` runs [`scripts/compare_guards.py`](comparing-guards.md).
 
 `.github/workflows/promotion.yml` fails for a pull request to `main` that does not come from
 `experimental` and is not a security fix.

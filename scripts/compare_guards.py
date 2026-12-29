@@ -7,7 +7,8 @@ A review finds a mistake in one command, and the tests have the commands that so
 of. This script writes many commands. It starts with each subcommand in each wrapper, such as
 `bash -c`. Then it puts commands together by chance, from options, wrappers, lines that go on
 after a backslash, and texts that only mention git. Both versions of the guard answer each one,
-in a repository with a changed file and in one without. The script never runs a command.
+in a repository with something to lose and in one without, and also for a program that does not
+wait for a person when a hook asks. The script never runs a command.
 
 An answer is weaker in two cases:
 
@@ -49,7 +50,7 @@ ROOT = Path(__file__).resolve().parent.parent
 HOOK = "hooks/git-guard"
 SETTINGS = {"trunks": "main experimental", "message-commands": ["just agent commit"]}
 BATCH = 250
-SIMPLE = "simple"
+SIMPLE = "simple-"
 RANK = {"": 0, "ask": 1, "deny": 2}
 # Long enough to tell the reasons of the guard apart, and without the names in them.
 REASON_START = 30
@@ -73,12 +74,19 @@ def load(path, name=None):
 # Each rule of the guard needs one. tests/test_compare_guards.py finds a reason that no command
 # causes.
 SUBCOMMANDS = (
-    "reset --hard", "reset --hard HEAD~1", "checkout .", "checkout -f main", "checkout -- f",
-    "checkout -B x", "switch -C x", "switch -f main", "clean -f", "restore f", "restore .",
-    "rm -f f", "mv -f f g", "read-tree -u HEAD~1", "push --force", "push origin +main",
-    "push --force-with-lease", "push origin --delete x", "push --mirror", "push --prune",
-    "branch -D x", "branch -f x", "stash drop", "update-ref -d refs/heads/x",
-    "reflog expire --all", "gc --prune=now", "filter-branch x", "worktree remove --force x",
+    "reset --hard", "reset --hard HEAD~1", "reset --hard x", "reset --merge", "checkout .",
+    "checkout -f main", "checkout -f x", "checkout -- f", "checkout HEAD f", "checkout x -- f",
+    "checkout x -- new",    "checkout -B x", "checkout-index -f -a", "switch -C x", "switch -f main",
+    "switch --discard-changes main", "clean -f", "clean -fd", "clean -fdx",
+    "clean -fx ignored", "clean -fX", "restore f",
+    "restore .", "restore --worktree f", "restore --staged f", "rm -f f", "mv -f f g",
+    "read-tree -u HEAD~1", "read-tree --reset -u x", "push --force", "push -f",
+    "push origin +main", "push --force-with-lease", "push origin --delete x", "push origin :x",
+    "push --mirror", "push --prune", "branch -D x", "branch -d -f x", "branch -f x",
+    "branch -M x", "branch -C main x", "stash drop", "stash clear", "stash pop",
+    "stash pop && git checkout .", "update-ref -d refs/heads/x",
+    "update-ref refs/heads/x main", "reflog expire --all", "reflog delete HEAD@{1}",
+    "gc --prune=now", "filter-branch x", "filter-repo --force", "worktree remove --force x",
     "remote set-url origin x:y", "remote update", "remote -v", "submodule foreach", "status",
     "log --oneline")
 # `{dirty}` and `{clean}` are the paths of the two repositories.
@@ -98,6 +106,7 @@ JOINTS = ("\n", " && ", " || ", "; ", " | ", " \\\n  && ", " \\\n  || ", " \\\n 
           "\\\\\n")
 WRAPPERS = ("%s", "%s", "bash -c '%s'", 'bash -c "%s"', "bash <<EOF\n%s\nEOF",
             "python3 -c '%s'", "sudo %s", "xargs %s", "echo $(%s)",
+            "(%s)", "{ %s; }", "%s &", "%s > f", "for one in 1; do %s; done", "! %s",
             # For shell_vars.py and heredoc_data.py.
             "t={dirty}\n%s", "t={clean}; %s", "bash <<'EOF'\n%s\nEOF",
             "git commit -F - <<'EOF'\n%s\nEOF", "just agent commit -- f <<'EOF'\n%s\nEOF")
@@ -133,17 +142,21 @@ def write_command(choose):
 def simple_commands():
     """Each subcommand by itself and in each wrapper. Chance alone would leave some of them
     out, and some rules apply only to a plain command."""
-    return [(wrapper.replace("%s", f"git {subcommand}"), state)
+    return [(wrapper.replace("%s", f"git {subcommand}"), state, waits)
             for wrapper in dict.fromkeys(WRAPPERS) for subcommand in SUBCOMMANDS
-            for state in ("dirty", "clean")]
+            for state in ("dirty", "clean")
+            for waits in ((True, False) if wrapper == "%s" else (True,))]
 
 
 def commands(seed):
-    """[(a command, "dirty" or "clean")] of one batch."""
-    if seed == SIMPLE:
-        return simple_commands()
+    """[(a command, "dirty" or "clean", whether the program that runs the hook waits for a
+    person when it asks)] of one batch."""
+    if seed.startswith(SIMPLE):
+        start = int(seed.removeprefix(SIMPLE)) * BATCH
+        return simple_commands()[start:start + BATCH]
     choose = random.Random(seed)
-    return [(write_command(choose), choose.choice(["dirty", "clean"])) for _ in range(BATCH)]
+    return [(write_command(choose), choose.choice(["dirty", "clean"]), choose.random() < 0.85)
+            for _ in range(BATCH)]
 
 
 # ---- the answers ---------------------------------------------------------
@@ -152,6 +165,8 @@ def answers(job):
     """[(decision or "", reason)] of one version of the guard to a batch. Each version has
     processes of its own, because its helpers have the same names as those of the other."""
     hooks, seed, places = job
+    # The input says which program runs the hook, and not the program that runs this script.
+    os.environ.pop("GUARD_ASK_ENFORCED", None)
     if sys.path[0] != hooks:
         sys.path.insert(0, hooks)
     guard = sys.modules.get("guard_that_answers")
@@ -159,12 +174,14 @@ def answers(job):
         guard = sys.modules["guard_that_answers"] = load(
             Path(hooks) / "git_guard.py", "guard_that_answers")
     found = []
-    for command, state in commands(seed):
+    for command, state, waits in commands(seed):
         for name, place in places.items():
             command = command.replace("{%s}" % name, place)
         try:
+            # ZCode has this field, and does not wait (`asks_hold` in the guard).
             answer = guard.decide({"tool_name": "Bash", "tool_input": {"command": command},
-                                   "cwd": places[state]}) or {}
+                                   "cwd": places[state],
+                                   **({} if waits else {"hookEventName": "x"})}) or {}
         except Exception as error:  # The hook asks then too, in its `main`.
             answer = guard.answer("ask", "", "git-guard stopped with an error "
                                   f"({type(error).__name__}: {error})")
@@ -188,43 +205,66 @@ def without_git_variables(environment):
 
 
 def make_repository(folder, changed):
-    """Two branches, `main` and `x`, each with a commit that no other one has. The messages
-    differ, because git gives the same commit to the same content in the same second."""
+    """Two branches, `main` and `x`, each with a commit that no other one has, and a stash. With
+    `changed`, the tree has a change, a file that git does not know and that `x` has too, and
+    one that git ignores."""
     folder.mkdir()
-    for name in ("f", "g"):
-        (folder / name).write_text("a\n")
+    for name, text in (("f", "a\n"), ("g", "a\n"), (".gitignore", "ignored\n")):
+        (folder / name).write_text(text)
     environment = {**without_git_variables(os.environ), "GIT_CONFIG_GLOBAL": os.devnull,
                    "GIT_CONFIG_NOSYSTEM": "1"}
-    commit = ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q",
-              "--allow-empty", "-m"]
-    for words in (["init", "-q", "-b", "main"], ["add", "."], [*commit, "first"],
-                  ["checkout", "-q", "-b", "x"], [*commit, "of x"],
-                  ["checkout", "-q", "main"], [*commit, "of main"]):
-        subprocess.run(["git", *words], cwd=folder, env=environment, check=True,
-                       capture_output=True)
+
+    def run(*words):
+        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid",
+                        *words], cwd=folder, env=environment, check=True, capture_output=True)
+    run("init", "-q", "-b", "main")
+    run("add", ".")
+    run("commit", "-qm", "first")
+    run("checkout", "-q", "-b", "x")
+    (folder / "new").write_text("a\n")
+    run("add", ".")
+    run("commit", "-qm", "of x")
+    run("checkout", "-q", "main")
+    run("commit", "-q", "--allow-empty", "-m", "of main")
+    (folder / "g").write_text("b\n")
+    run("stash", "push", "-q")
     if changed:
-        (folder / "f").write_text("b\n")
+        for name in ("f", "new", "ignored"):
+            (folder / name).write_text("b\n")
 
 
-def compare(old, new, count, seed=0):
-    """{"weaker" or "stricter": [(command, state, old answer, new answer)]} for the filled-in
-    hooks in two folders."""
-    found = {"weaker": [], "stricter": []}
-    seeds = [SIMPLE, *(f"{seed}-{number}" for number in range(-(-count // BATCH)))]
-    workers = max(1, (os.cpu_count() or 2) // 2)
+def batches(count, seed=0):
+    """The seeds of all commands: the simple ones, and `count` that chance puts together."""
+    return [*(f"{SIMPLE}{number}" for number in range(-(-len(simple_commands()) // BATCH))),
+            *(f"{seed}-{number}" for number in range(-(-count // BATCH)))]
+
+
+def all_answers(hooks, seeds):
+    """The answers of the filled-in hooks in a folder to each batch."""
     with tempfile.TemporaryDirectory(prefix="compare-guards-") as scratch:
-        places = {"dirty": f"{scratch}/dirty", "clean": f"{scratch}/clean"}
+        places = {name: f"{scratch}/{name}" for name in ("dirty", "clean")}
         for name, place in places.items():
             make_repository(Path(place), name == "dirty")
-        with ProcessPoolExecutor(workers) as first, ProcessPoolExecutor(workers) as second:
-            jobs = [pool.map(answers, [(str(hooks), one, places) for one in seeds])
-                    for pool, hooks in ((first, old), (second, new))]
-            for one, *batches in zip(seeds, *jobs):
-                for (command, state), before, after in zip(commands(one), *batches):
-                    if is_weaker(before, after):
-                        found["weaker"].append((command, state, before, after))
-                    elif RANK[after[0]] > RANK[before[0]]:
-                        found["stricter"].append((command, state, before, after))
+        with ProcessPoolExecutor() as pool:
+            # The path of the scratch folder is in some reasons, and differs each time.
+            return [[(decision, reason.replace(scratch, "")) for decision, reason in batch]
+                    for batch in pool.map(answers, [(str(hooks), seed, places)
+                                                    for seed in seeds])]
+
+
+def differences(seeds, old, new):
+    """{"weaker" or "stricter": [(command, where, old answer, new answer)]} for the answers of
+    two versions."""
+    found = {"weaker": [], "stricter": []}
+    for seed, old_batch, new_batch in zip(seeds, old, new, strict=True):
+        for (command, state, waits), before, after in zip(commands(seed), old_batch, new_batch,
+                                                          strict=True):
+            where = f"a {state} repository" + (
+                "" if waits else ", where nobody waits for an ask")
+            if is_weaker(before, after):
+                found["weaker"].append((command, where, before, after))
+            elif RANK[after[0]] > RANK[before[0]]:
+                found["stricter"].append((command, where, before, after))
     return found
 
 
@@ -268,8 +308,8 @@ def deliberate(repo, base):
 def show(title, rows, most):
     print(f"{title}: {len(rows)}")
     # The shortest ones are the easiest to understand.
-    for command, state, before, after in sorted(rows, key=lambda row: len(row[0]))[:most]:
-        print(f"  {json.dumps(command)}\n    in a {state} repository")
+    for command, where, before, after in sorted(rows, key=lambda row: len(row[0]))[:most]:
+        print(f"  {json.dumps(command)}\n    in {where}")
         for name, (decision, reason) in (("before", before), ("now", after)):
             print(f"    {name + ':':8}{decision or 'no answer':10}{reason[:90]!r}")
 
@@ -291,8 +331,10 @@ def main():
         print("git-guard is the same as in the base")
         return 0
     with tempfile.TemporaryDirectory(prefix="guards-") as scratch:
-        found = compare(fill_in(old, Path(scratch) / "old"), fill_in(new, Path(scratch) / "new"),
-                        args.count, args.seed)
+        seeds = batches(args.count, args.seed)
+        found = differences(seeds, *(
+            all_answers(fill_in(scripts, Path(scratch) / name), seeds)
+            for name, scripts in (("old", old), ("new", new))))
     show("stricter", found["stricter"], args.show)
     show("weaker", found["weaker"], args.show)
     if not found["weaker"]:

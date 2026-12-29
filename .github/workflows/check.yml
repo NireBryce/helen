@@ -35,21 +35,6 @@ jobs:
           python-version: '3.14'
       - run: python3 scripts/stamp.py check
 
-  # Fails when git-guard gives a weaker answer than in the branch that the pull request goes to,
-  # and no commit says why. It needs the messages of all commits of the branch. A promotion to
-  # main has only what was compared before.
-  guard:
-    if: github.event_name == 'pull_request' && github.base_ref != 'main'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: '3.14'
-      - run: python3 scripts/compare_guards.py
-
   # Checks the links, headings, dates and tables of contents in the docs. The settings are
   # in .agents/factcheck. The commit is fixed because a new version of factcheck can report
   # different problems.

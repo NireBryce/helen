@@ -1,0 +1,25 @@
+# Fails when git-guard gives a weaker answer than in the branch that the pull request goes to,
+# and no commit says why. wiki/internals/comparing-guards.md explains it. A promotion to main
+# has only what was compared before. `edited` is here because a pull request can get another
+# base after it was opened.
+name: guard
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, edited]
+
+permissions:
+  contents: read
+
+jobs:
+  guard:
+    if: github.base_ref != 'main'
+    runs-on: ubuntu-latest
+    steps:
+      # The messages of all commits of the branch are needed.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14'
+      - run: python3 scripts/compare_guards.py
