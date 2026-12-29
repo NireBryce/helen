@@ -22,8 +22,8 @@ the others:
 | `skills/extensions/<name>.md` | you | what your repository adds to the shared skill `<name>` |
 | `skills/local/<name>/` | you | a skill that only your repository has |
 | `skills/remote/<name>/` | `sync` | an exact copy of a shared skill |
-| `blocks/local/<name>.md` | you | a [local block](blocks.md) of your `AGENTS.md`. The first `blocks sync` can write it from an existing file |
-| `blocks/shared/<name>.md` | `blocks sync` | an exact copy of a shared block |
+| `portals/local/<name>.md` | you | a [local portal](portals.md) of your `AGENTS.md`. The first `portals sync` can write it from an existing file |
+| `portals/shared/<name>.md` | `portals sync` | an exact copy of a shared portal |
 | `helen.py` | `sync` | a copy of the script, so that you can run it without a helen checkout |
 | `lock.json` | `sync` | the commit and the [version](how-it-works.md#versions) of helen that the skills came from, the day on which they were last compared with helen's newest commit, and a hash of each copied file |
 | `actions-lock.json` | `actions sync` | the commit, the day and the hashes for the workflows, and the versions of the actions |
@@ -31,7 +31,7 @@ the others:
 | `hooks-lock.json` | `hooks sync` | the commit, the day and the hashes for the hooks, and the events that run them |
 | `rules-lock.json` | `rules sync` | the commit, the day and the hashes for the rules |
 | `checks-lock.json` | `checks sync` | the commit, the day and the hashes for the checks |
-| `blocks-lock.json` | `blocks sync` | the commit, the day and the hashes for the blocks and the compiled file, and the [findings](blocks.md#when-your-text-and-helens-differ) with your decisions |
+| `portals-lock.json` | `portals sync` | the commit, the day and the hashes for the portals and the compiled file, and the [findings](portals.md#when-your-text-and-helens-differ) with your decisions |
 
 Commit all of these files. Edit only the ones that you write: `helen.py check` fails
 when somebody changed a file that `sync` wrote.
@@ -52,7 +52,7 @@ These keys go at the top of the file, before any table:
 | `source` | `"https://github.com/NireBryce/helen"` | the address of helen's repository. Change it to use a fork |
 | `ref` | `"main"` | the branch or tag of helen that the first `sync` and `sync --update` copy from |
 
-These tables list the workflows, templates, hooks, rules, checks and blocks that you want:
+These tables list the workflows, templates, hooks, rules, checks and portals that you want:
 
 | Table | Key with the list | Chapter |
 | --- | --- | --- |
@@ -61,7 +61,7 @@ These tables list the workflows, templates, hooks, rules, checks and blocks that
 | `[hooks]` | `scripts` | [Hooks and rules](hooks-and-rules.md) |
 | `[rules]` | `topics` | [Hooks and rules](hooks-and-rules.md) |
 | `[checks]` | `names` | [Checks](checks.md) |
-| `[blocks]` | `agents` | [Blocks of AGENTS.md](blocks.md) |
+| `[portals]` | `agents` | [Portals of AGENTS.md](portals.md) |
 
 The settings of one file go in a table with the name of that file, such as
 `[hooks.git-guard]`. helen stops with an error if the file is not in the list.
@@ -83,7 +83,7 @@ on GitHub, or from files in your own repository. Choose with these keys in `[act
 | `ref` | `"main"` | the branch or tag of the other repository. When `source` is `"helen"`, the `ref` at the top of `config.toml` is used |
 | `trusted` | `[]` | repositories of other owners that you accept files from, as `owner/name` |
 
-Blocks come only from helen, so `[blocks]` has none of these keys.
+Portals come only from helen, so `[portals]` has none of these keys.
 
 `[actions]` also has the key [`pins`](workflows.md#versions-of-actions).
 

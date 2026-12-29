@@ -51,7 +51,7 @@ helen groups its skills into plugins, one for each kind of work:
 [The skills](book/src/skills.md) lists every skill with its scripts and settings. The book also
 lists the [workflows](book/src/workflows.md), the [templates](book/src/templates.md),
 the [hooks and rules](book/src/hooks-and-rules.md), the [checks](book/src/checks.md), and the
-[blocks of `AGENTS.md`](book/src/blocks.md).
+[portals of `AGENTS.md`](book/src/portals.md).
 
 ## Start
 

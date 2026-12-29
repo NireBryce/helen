@@ -57,25 +57,25 @@ helen prints these messages about workflows, templates, hooks, rules and checks:
 | `… turns every hook off, with \`disableAllHooks\`` | somebody set `disableAllHooks` to `true` in the settings of Claude Code | take it out of the file in the message, if the hooks should run |
 | `is gone from config.toml, and what it wrote is still here` | somebody deleted a table before `sync` deleted its files | add the table again with an empty list, and run `sync` for it |
 
-## About blocks
+## About portals
 
-`helen.py blocks` prints these messages:
+`helen.py portals` prints these messages:
 
 | Message | Cause | What to do |
 | --- | --- | --- |
-| `REVIEW …` | your text and helen's differ, and helen cannot tell which one should stay | this is no error. Settle it with [`blocks decide`](blocks.md#when-your-text-and-helens-differ) |
-| `block …: edit …` | somebody edited the block in `AGENTS.md` | make the change in the file that the message names. Then run `blocks sync --force`, which replaces the edit |
-| `the edit is outside every block` | somebody added text to `AGENTS.md` between or after the blocks | put the text in a local block |
-| `changed since the last sync: block …` | somebody changed, added or deleted a local block | run `blocks sync` |
-| `there is no block named …` | the list `agents` has a name that neither helen nor `blocks/local/` has | correct the name, or write the local block |
-| `is in no file: list …` | there is a local block that no list has, so its text would be missing | add it to `agents` or `after`, or delete it |
-| `helen's block has no rule …` | `drop` or `after` names a rule that helen does not have, or does not have any more | choose one of the rules in the message |
-| `replaces the whole block, so it cannot have changes to its rules too` | there is a local file for the block and also a change to one of its rules | delete one of the two |
+| `REVIEW …` | your text and helen's differ, and helen cannot tell which one should stay | this is no error. Settle it with [`portals decide`](portals.md#when-your-text-and-helens-differ) |
+| `portal …: edit …` | somebody edited the portal in `AGENTS.md` | make the change in the file that the message names. Then run `portals sync --force`, which replaces the edit |
+| `the edit is outside every portal` | somebody added text to `AGENTS.md` between or after the portals | put the text in a local portal |
+| `changed since the last sync: portal …` | somebody changed, added or deleted a local portal | run `portals sync` |
+| `there is no portal named …` | the list `agents` has a name that neither helen nor `portals/local/` has | correct the name, or write the local portal |
+| `is in no file: list …` | there is a local portal that no list has, so its text would be missing | add it to `agents` or `after`, or delete it |
+| `helen's portal has no rule …` | `drop` or `after` names a rule that helen does not have, or does not have any more | choose one of the rules in the message |
+| `replaces the whole portal, so it cannot have changes to its rules too` | there is a local file for the portal and also a change to one of its rules | delete one of the two |
 | `CLAUDE.md is not the same file as AGENTS.md` | both files exist, and neither is a link to the other | put all the text in `AGENTS.md`, and make `CLAUDE.md` a link to it |
-| `line …: block …` | the markers in the file are wrong, for example because one has no end | correct the markers. The [specification](https://github.com/NireBryce/text-portal/blob/main/SPEC.md) has the rules |
-| `is from a newer helen, whose format of blocks this one does not know` | your copy of `helen.py` is older than the lock file | run `sync --update` |
-| `is the same as helen's text now` | helen has the text of your local block | delete your file, and run `blocks sync` |
-| `there is no open finding about …` | the name is wrong, or somebody has decided it | run `blocks check` to see the open ones |
+| `line …: portal …` | the markers in the file are wrong, for example because one has no end | correct the markers. The [specification](https://github.com/NireBryce/text-portal/blob/main/SPEC.md) has the rules |
+| `is from a newer helen, whose format of portals this one does not know` | your copy of `helen.py` is older than the lock file | run `sync --update` |
+| `is the same as helen's text now` | helen has the text of your local portal | delete your file, and run `portals sync` |
+| `there is no open finding about …` | the name is wrong, or somebody has decided it | run `portals check` to see the open ones |
 
 ## Other messages
 

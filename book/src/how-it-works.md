@@ -26,8 +26,8 @@ plugins/<plugin>/skills/<name>/  ----->  .helen/skills/remote/<name>/         an
 actions/workflows/, templates/,  ----->  .github/, .agents/hooks/,            filled in from
 hooks/, rules/, checks/                  .agents/checks/,                     your settings
                                          .claude/rules/helen/
-blocks/                          ----->  AGENTS.md                            compiled from
-                                                                              helen's blocks and yours
+portals/                         ----->  AGENTS.md                            compiled from
+                                                                              helen's portals and yours
 ```
 
 - A **shared skill** is a skill in helen. It contains nothing that is true for only one
@@ -37,8 +37,8 @@ blocks/                          ----->  AGENTS.md                            co
   extension and to follow it where the two differ.
 - A **local skill** is a skill that only your repository has. helen links it next to the
   shared skills, so that agents find both, and never changes it.
-- A **block** is a passage of `AGENTS.md`. helen compiles the file from its own blocks and
-  yours, as [Blocks of AGENTS.md](blocks.md) describes.
+- A **portal** is a passage of `AGENTS.md`. helen compiles the file from its own portals and
+  yours, as [Portals of AGENTS.md](portals.md) describes.
 - A **setting** is a value in your `config.toml`. helen fills settings into workflows,
   templates, hooks and checks when it writes them. The scripts of skills read their settings
   when they run.
@@ -58,7 +58,7 @@ of helen that the copies came from, and a hash of each file.
   the recorded one. It needs no network and no helen checkout, because `sync` also puts
   a copy of `helen.py` in your repository.
 
-The skills have one lock file. Workflows, templates, hooks, rules, checks and blocks each have
+The skills have one lock file. Workflows, templates, hooks, rules, checks and portals each have
 their own, so you can update the hooks without updating the skills. The copy of `helen.py` is
 updated together with the skills.
 

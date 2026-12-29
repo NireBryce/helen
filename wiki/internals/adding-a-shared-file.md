@@ -33,7 +33,7 @@ The type of a shared file decides its path in helen and in the other repository:
 | hook | `hooks/<name>/`, with all the scripts that it needs | the path in the `#: path:` line of each script |
 | rule | `rules/<name>.md` | `.claude/rules/helen/<name>.md` |
 | check | `checks/<name>.py` | the path in its `#: path:` line, in `.agents/checks/` |
-| block | `blocks/<name>.md` | a passage of `AGENTS.md` |
+| portal | `portals/<name>.md` | a passage of `AGENTS.md` |
 
 People write `<name>` in their `config.toml`. Use only lower-case letters, digits and
 hyphens.
@@ -53,8 +53,8 @@ To add a file that `helen.py` writes into other repositories:
      `actions/pins.toml`.
    - In a hook, add an `#: on:` line to the script that Claude Code should run. Leave
      the line out of scripts that only help that one.
-   - In a block, put each rule in a [nested block](../../book/src/blocks.md#change-a-rule-of-a-shared-block)
-     with the name `<block>.<rule>`. Copy the wording from the file where the rule was before,
+   - In a portal, put each rule in a [nested portal](../../book/src/portals.md#change-a-rule-of-a-shared-portal)
+     with the name `<portal>.<rule>`. Copy the wording from the file where the rule was before,
      so that git can tell how old it is.
    - In a rule, start with `paths:`, and keep the text short. Claude Code reads the
      whole rule for every file that matches.
@@ -65,7 +65,7 @@ To add a file that `helen.py` writes into other repositories:
 6. Describe the file and its settings in the book, in
    [Workflows](../../book/src/workflows.md), [Templates](../../book/src/templates.md),
    [Hooks and rules](../../book/src/hooks-and-rules.md),
-   [Checks](../../book/src/checks.md) or [Blocks of AGENTS.md](../../book/src/blocks.md).
+   [Checks](../../book/src/checks.md) or [Portals of AGENTS.md](../../book/src/portals.md).
 7. Run `compare --from <your helen checkout>` in a clone of a repository that already
    has its own version.
 

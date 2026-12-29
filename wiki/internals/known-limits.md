@@ -19,7 +19,7 @@ delete its section in the same pull request.
 - [helen does not report a misspelled table](#helen-does-not-report-a-misspelled-table)
 - [`compare` does not understand all YAML](#compare-does-not-understand-all-yaml)
 - [A rewrapped passage counts as new](#a-rewrapped-passage-counts-as-new)
-- [`blocks` does not compile skills](#blocks-does-not-compile-skills)
+- [`portals` does not compile skills](#portals-does-not-compile-skills)
 - [`check` does not report old copies](#check-does-not-report-old-copies)
 - [The `list` commands need a helen checkout](#the-list-commands-need-a-helen-checkout)
 - [The tests do not run the workflows](#the-tests-do-not-run-the-workflows)
@@ -56,16 +56,16 @@ prints the words between them as separate events.
 
 ## A rewrapped passage counts as new
 
-`blocks sync` finds the day of a passage with `git blame`, which reports the commit that wrapped
+`portals sync` finds the day of a passage with `git blame`, which reports the commit that wrapped
 the lines differently as their last change. If that happened in helen, helen's text can look
-newer than it is, and the first `blocks sync` in a repository takes it.
+newer than it is, and the first `portals sync` in a repository takes it.
 
 **Workaround:** read the lines `helen's text is from … and would replace the one here` that
-`blocks compare` prints. To keep your text, write it to `blocks/local/<block>.<rule>.md`.
+`portals compare` prints. To keep your text, write it to `portals/local/<portal>.<rule>.md`.
 
-## `blocks` does not compile skills
+## `portals` does not compile skills
 
-`blocks` compiles only `AGENTS.md`. A skill still needs an extension in a separate file. [Issue
+`portals` compiles only `AGENTS.md`. A skill still needs an extension in a separate file. [Issue
 84](https://github.com/NireBryce/helen/issues/84) has the plan for skills.
 
 **Workaround:** [write an extension](../guides/writing-an-extension.md).
@@ -80,7 +80,7 @@ says when the files are out of date.
 ## The `list` commands need a helen checkout
 
 A repository has only a copy of `helen.py`. The commands `list`, `actions list`,
-`templates list`, `hooks list`, `rules list`, `checks list` and `blocks list` read helen's other files, so
+`templates list`, `hooks list`, `rules list`, `checks list` and `portals list` read helen's other files, so
 they refuse in another repository.
 
 **Workaround:** use a helen checkout, or look in the

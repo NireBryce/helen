@@ -76,7 +76,7 @@ differences. A user could lose a schedule, a permission or a message without not
 
 ## Each table has its own lock file
 
-Workflows, templates, hooks, rules, checks and blocks each have a lock file, so a repository can
+Workflows, templates, hooks, rules, checks and portals each have a lock file, so a repository can
 update one of them and leave the others at their commit (c2746bc, e6bc9e3).
 
 ## Rules go into a separate folder
