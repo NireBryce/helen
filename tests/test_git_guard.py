@@ -251,6 +251,38 @@ class GitGuardPreToolUse(GuardCase):
             with self.subTest(cmd):
                 self.assertPass(self.script, cmd)
 
+    def test_a_new_url_of_a_remote_needs_the_path_of_the_repository(self):
+        url = "git@example.com:o/r.git"
+        for cmd in (f"git remote set-url origin {url}",
+                    f"git remote set-url --push origin {url}",
+                    f"git -C . remote set-url origin {url}",
+                    f"git -C ../other remote set-url origin {url}",
+                    f'git -C "$repo" remote set-url origin {url}',
+                    f"cd /srv/repo && git remote set-url origin {url}",
+                    f"git -c user.name=x remote set-url origin {url}",
+                    f"git status\ngit remote set-url origin {url}"):
+            with self.subTest(cmd):
+                self.assertDeny(self.script, cmd, "git -C /full/path")
+        self.assertAsk(self.script, f"bash -c 'git remote set-url origin {url}'",
+                       "git -C /full/path")
+        for cmd in (f"git -C /srv/repo remote set-url origin {url}",
+                    f"git -C '/srv/a repo' remote set-url origin {url}",
+                    f"git -C ~/repo remote set-url origin {url}",
+                    f"git -c user.name=x -C /srv/repo remote set-url origin {url}",
+                    f"git --git-dir=/srv/repo/.git remote set-url origin {url}",
+                    f"git --git-dir /srv/repo/.git remote set-url origin {url}",
+                    f"bash -c 'git -C /srv/repo remote set-url origin {url}'",
+                    "git remote -v", "git remote get-url origin",
+                    "grep -rn 'git remote set-url origin' docs"):
+            with self.subTest(cmd):
+                self.assertPass(self.script, cmd)
+
+    def test_a_url_in_a_text_does_not_hide_that_work_would_be_lost(self):
+        repo = self.repo()
+        (repo / "tracked.txt").write_text("changed\n")
+        self.assertDeny(self.script, "git reset --hard; bash -c 'git remote set-url origin x:y'",
+                        "tracked.txt", cwd=repo)
+
     def test_push_mirror_trips(self):
         self.assertAsk(self.script, "git push --mirror origin")
 
