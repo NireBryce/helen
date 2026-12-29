@@ -31,6 +31,9 @@ there are, and examples. Read them, because a question that nobody needs costs a
 The guard gives one reason for an ask, apart from the one about a URL. A new rule that comes
 before another one can therefore take its place, and the script reports that as weaker.
 
+The script compares the Python files, which decide. `tests/test_git_guard.py` runs the shell script
+that starts them.
+
 The base is `origin/experimental` without the option, and in CI the branch that the pull request
 goes to. The same seed gives the same commands.
 
@@ -343,8 +346,11 @@ def main():
         del os.environ[name]
     base = load(ROOT / "checks/skill-stamps.py").find_base(ROOT, args.base)
     old, new = scripts_at(ROOT, base), scripts_here(ROOT)
+    if git(ROOT, "diff", "--name-only", base, "--", f"{HOOK}/*.sh"):
+        print("The shell script that starts git-guard changed. It is not compared here: "
+              "tests/test_git_guard.py runs it")
     if old == new:
-        print("git-guard is the same as in the base")
+        print("The Python files of git-guard, which decide, are the same as in the base")
         return 0
     with tempfile.TemporaryDirectory(prefix="guards-") as scratch:
         seeds = batches(args.count, args.seed)
