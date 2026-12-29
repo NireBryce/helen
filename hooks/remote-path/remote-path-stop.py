@@ -9,25 +9,40 @@ prints nothing (§30 in helen's lessons).
 When the agent's text in this turn has a `git remote set-url` with a URL, and without a full
 path after `-C` or `--git-dir`, the hook stops the agent once and asks for the command with
 the path. The reply is on the screen by then, so the agent can only add the correct command.
-The second time `stop_hook_active` is set, and the hook does nothing, so it cannot loop.
+
+`stop_hook_active` says that some hook has stopped this turn already. The hook then reads what
+came after that, but only when the transcript shows the message of another hook and none of its
+own. In any other case it does nothing, so it cannot loop.
+
+Claude Code gives the last reply to the hook as `last_assistant_message`, also when it is not in
+the transcript yet (seen in 2.1.332, on 2026-12-29).
 
 The hook `git-guard` checks the commands that the agent runs itself. This one reads only
-text. It is a reminder and not a gate: when it cannot read the transcript, it does nothing.
+text. It is a reminder and not a gate: when it cannot read its input, it does nothing.
 """
 import json
+import os
 import re
 import sys
 
 # One word of a shell command. A part in quotes can have spaces, as in '/a b'.
 WORD = r"""(?:'[^']*'|"[^"]*"|[^\s`|;&'"])+"""
 # The options before `remote`, the name of the remote, and something with the signs of a
-# URL. Without one, the text only mentions the command.
+# URL, or a variable. Without one, the text only mentions the command.
 COMMAND = re.compile(
-    r"\bgit(?P<options>(?:[ \t]+-" + WORD + r"(?:[ \t]+(?!-|remote\b)" + WORD + r")?)*)"
-    r"[ \t]+remote[ \t]+set-url(?:[ \t]+--?[a-z]+)*[ \t]+[\w.-]+[ \t]+"
-    r"(?=" + WORD + r")['\"]?[^\s`'\"]*[:/]")
+    r"\bgit(?P<options>(?:[ \t]+-" + WORD
+    + r"(?:[ \t]+(?!-|remote[ \t]+set-url\b)" + WORD + r")?)*)"
+    r"[ \t]+remote[ \t]+set-url(?:[ \t]+--?[a-z]+)*[ \t]+['\"]?\w[\w./-]*['\"]?[ \t]+"
+    r"(?=" + WORD + r")['\"]?(?:(?P<variable>\$)|[^\s`'\"]*[:/])")
 # `<` is for a placeholder, as in `-C <repo>`.
-FULL_PATH = re.compile(r"""(?:^|\s)(?:-C[ \t]+|--git-dir[= \t]+)['"]?(?:/|~/|\$HOME/|<)""")
+FULL_PATH = re.compile(
+    r"""(?:^|\s)(?:-C[ \t]+|--git-dir[= \t]+)['"]?(?:/|~/|\$HOME/|\$\{HOME\}/|<)""")
+# In a script, both the path and the URL can be variables. Nobody pastes such a line alone.
+# `$PWD` and `$(pwd)` are the folder of the terminal, and name no repository.
+PATH_IN_VARIABLE = re.compile(
+    r"""(?:^|\s)(?:-C[ \t]+|--git-dir[= \t]+)['"]?\$\{?(?!(?:OLD)?PWD\b)[A-Za-z_]""")
+# Claude Code writes the message of a hook that stops a turn as an entry of the user.
+FEEDBACK = "Stop hook feedback:"
 REMINDER = (
     "Your reply has a 'git remote set-url' that does not say which repository it changes. If "
     "the user pastes it into the wrong terminal, it changes another repository. Give the "
@@ -71,17 +86,36 @@ def last_turn(entries):
 def lacks_path(text):
     # A backslash at the end of a line joins it to the next one.
     return any(not FULL_PATH.search(match["options"])
+               and not (match["variable"] and PATH_IN_VARIABLE.search(match["options"]))
                for match in COMMAND.finditer(text.replace("\\\n", " ")))
+
+
+def stopped_by_others(entries):
+    """Whether other hooks have stopped this turn, and this one has not. After it asks, its own
+    message is the newest entry of the user, so it cannot take the turn for a new one."""
+    messages = []
+    for entry in entries:
+        texts = [str(block.get("text", "")) for block in blocks_of(entry)
+                 if block.get("type") == "text"]
+        if entry.get("type") != "user" or entry.get("sourceToolUseID") or not texts:
+            continue
+        if entry.get("isMeta") and texts[0].startswith(FEEDBACK):
+            messages.append("\n".join(texts))
+        else:
+            messages = []           # a new turn, as in `last_turn`
+    return bool(messages) and not any(REMINDER in message for message in messages)
 
 
 def main():
     try:
         payload = json.load(sys.stdin)
-        if payload.get("stop_hook_active") or not payload.get("transcript_path"):
+        path, last = payload.get("transcript_path"), payload.get("last_assistant_message")
+        entries = load_entries(path) if path and os.path.isfile(path) else []
+        if payload.get("stop_hook_active") and not stopped_by_others(entries):
             return 0
-        turn = last_turn(load_entries(payload["transcript_path"]))
-        if not any(block.get("type") == "text" and lacks_path(str(block.get("text", "")))
-                   for block in turn):
+        texts = [str(block.get("text", "")) for block in last_turn(entries)
+                 if block.get("type") == "text"]
+        if not any(map(lacks_path, [*texts, last if isinstance(last, str) else ""])):
             return 0
     except Exception:  # A reminder must never keep the agent from stopping.
         return 0
