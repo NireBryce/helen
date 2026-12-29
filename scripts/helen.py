@@ -2600,7 +2600,9 @@ class PortalPlan:
             self.portals = Portals(managed, self.setup.texts, {**self.local, **self.adopted})
             self.rules = judged(self.portals, managed.lock.get("rules", {}), self.reasons,
                                 self.changed)
-        self.at_locked_commit = managed.lock and not args.update and not args.source_dir
+        # Another source than the one of the lock file is read at its newest commit.
+        self.at_locked_commit = managed.lock and not args.update and not args.source_dir \
+            and managed.lock.get("source") == managed.source
         # With an empty list, the file stays as it is and belongs to the repository.
         self.text = self.portals.compiled() if managed.names else self.old
         self.shared = {} if managed.source == HERE else {

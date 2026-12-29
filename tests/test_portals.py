@@ -444,6 +444,16 @@ class HereTest(PortalsBase):
         self.assertIn("REVIEW  style.dates", self.sync())
         self.assertIn(OWN_DATES, self.agents())
 
+    def test_a_change_to_helen_as_the_source(self):
+        self.sync()
+        self.table('agents = ["about", "style"]\n')
+        self.assertIn("from helen", self.sync())
+        lock = self.lock()
+        self.assertTrue(lock["commit"])
+        self.assertIn("updated", lock)
+        self.assertNotIn("shared", lock)
+        self.check()
+
     def test_what_does_not_fit(self):
         self.fails("--from is for a source that is a repository", "portals", "sync", "--from",
                    str(self.source))
