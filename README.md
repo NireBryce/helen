@@ -30,7 +30,9 @@ wiki](wiki/00-INDEX.md) has guides for larger tasks, and pages for changing hele
 
 ## Status
 
-helen is new and has no releases. Each skill, and helen as a whole, has a version. Repos copy its files from the newest commit on `main`.
+helen is new and has no releases. Each skill, and helen as a whole, has a version. Changes
+land on the branch `experimental` first. Repos copy helen's files from the newest commit on
+`main`, which takes only what was tried on `experimental`, and security fixes.
 The first move of skills from `NireBryce/nixos-configs` finished on 2026-12-25. A skill
 is added when more than one repo would use it.
 

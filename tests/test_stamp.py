@@ -28,7 +28,7 @@ class StampTest(unittest.TestCase):
         self.write("actions/pins.toml", "[pins]\n")
         self.git("init", "-q", "-b", "main")
         self.commit()
-        self.git("update-ref", "refs/remotes/origin/main", "HEAD")
+        self.git("update-ref", "refs/remotes/origin/experimental", "HEAD")
 
     def git(self, *args):
         subprocess.run(["git", "-C", str(self.repo), "-c", "user.name=t", "-c",
@@ -101,20 +101,28 @@ class StampTest(unittest.TestCase):
         tool.write_text(re.sub(r'^VERSION_DATE = ".*"', 'VERSION_DATE = "2021-01-01"',
                                tool.read_text(), flags=re.M))
         self.commit()
-        self.git("update-ref", "refs/remotes/origin/main", "HEAD")
+        self.git("update-ref", "refs/remotes/origin/experimental", "HEAD")
         self.set_version("0.2.0")
         self.assertIn("helen: VERSION_DATE 2", self.run_("update"))
         self.assertNotIn('VERSION_DATE = "2021-01-01"', tool.read_text())
         self.assertEqual(self.version(), "0.2.0")
         self.assertEqual(self.run_("update"), "")
 
+    def test_a_point_release(self):
+        self.write("actions/pins.toml", "[pins]\n[names]\n")
+        self.assertIn("helen: version 0.1.10", self.run_("point"))
+        self.assertEqual(self.version(), "0.1.10")
+        self.assertNotIn('VERSION_DATE = "2021', (self.repo / "scripts/helen.py").read_text())
+        self.commit()
+        self.run_("check")
+
     def test_a_version_that_went_back(self):
         self.set_version("0.1.8")
         self.assertIn("went back from 0.1.9", self.run_("check", 1))
 
     def test_without_the_other_branch(self):
-        self.git("update-ref", "-d", "refs/remotes/origin/main")
-        self.assertIn("there is no branch origin/main here", self.run_("check", 1))
+        self.git("update-ref", "-d", "refs/remotes/origin/experimental")
+        self.assertIn("there is no branch origin/experimental here", self.run_("check", 1))
 
 
 if __name__ == "__main__":

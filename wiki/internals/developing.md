@@ -18,6 +18,8 @@ merged. A number such as §10 names an entry in [lessons-learned.md](lessons-lea
 - [What the tests cover](#what-the-tests-cover)
 - [What CI runs](#what-ci-runs)
 - [Get a change merged](#get-a-change-merged)
+- [Bring `experimental` to `main`](#bring-experimental-to-main)
+- [Release a security fix](#release-a-security-fix)
 - [Test a change in another repository](#test-a-change-in-another-repository)
 
 ## What you need
@@ -71,10 +73,14 @@ change your real repository.
 
 ## What CI runs
 
-`.github/workflows/check.yml` runs for each pull request and each push to `main`. It
+`.github/workflows/check.yml` runs for each pull request and each push to `experimental`
+or `main`. It
 runs the tests with two versions of Python, and factcheck on the docs. For a pull request,
 it also runs `scripts/stamp.py check`, which fails when a shared file changed and its
 version did not.
+
+`.github/workflows/promotion.yml` fails for a pull request to `main` that does not come from
+`experimental` and is not a security fix.
 
 `.github/workflows/update-pins.yml` runs each day. It opens pull requests that change
 `actions/pins.toml`, using `scripts/update_pins.py`. The comment at the top of the
@@ -94,12 +100,38 @@ change one, [check it with `actionlint`](adding-a-shared-file.md#check-it).
    the pages.
 5. If you changed a file that helen shares, run `python3 scripts/stamp.py update`. It sets
    the versions and the dates.
-6. Open a pull request to `main`. The skill `ship` has the steps. A person approves the
-   merge.
+6. Open a pull request to `experimental`. The skill `ship` has the steps, and takes the branch
+   from `.helen/config.toml`. A person approves the merge.
 
 helen has no releases. Other repositories copy from whatever commit is the newest on
 `main` when they update, so every commit on `main` has to work. If a change requires
 other repositories to do something, say so in the commit message.
+
+## Bring `experimental` to `main`
+
+GitHub's default branch stays `main`, because `helen.py`, the plugins of Claude Code and the
+links in the docs take what is there. Changes reach it only by a pull request from
+`experimental`:
+
+1. Try `experimental` in a clone of a repository that uses helen: set `ref = "experimental"` in
+   its `config.toml`, run `helen.py sync --all --update`, and run that repository's checks.
+2. Run `python3 plugins/agent-workflow/skills/ship/scripts/ship.py open --promote --title
+   "<title>" <body-file>`. "Promoting one branch to another" in the skill `ship` has the rest.
+   The merge keeps both branches.
+
+## Release a security fix
+
+When a security advisory affects an action, the workflow `update-pins` opens a pull request to
+`main`. It changes only `actions/pins.toml` and the last number of helen's version, so that the
+fix does not wait for what is on `experimental`.
+
+1. Read the advisory and the release that fixes it. Then merge the pull request with the skill
+   `ship`, and pass `--base main`.
+2. Bring `main` to `experimental`: on a new branch from `experimental`, run `git merge
+   origin/main`. If VERSION in `scripts/helen.py` conflicts, take a number above both. Open a
+   pull request to `experimental`.
+
+Other repositories take the fix from `main` when they sync. Nothing opens a pull request there.
 
 ## Test a change in another repository
 
