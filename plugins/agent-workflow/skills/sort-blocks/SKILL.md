@@ -145,7 +145,9 @@ another one needs a change to helen.
 
    The first lines name each rule that helen's text would replace because its date is later.
    Compare the two texts there too, because the older one can have a part that helen's lacks.
-   To keep it, write it to `<folder>/blocks/local/<block>.<rule>.md`, and compare again.
+   To keep that part, write the complete rule, with the part in it, to
+   `<folder>/blocks/local/<block>.<rule>.md`, and compare again. The file replaces the whole
+   rule of helen's, so a file with only the part would drop the rest.
 
 6. **Show the user** the list of passages that go, with your reasons, and the findings. After
    their answer, run `blocks sync` with the key that `compare` printed. It writes the text
