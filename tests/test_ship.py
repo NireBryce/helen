@@ -395,7 +395,8 @@ class ShipTest(unittest.TestCase):
         gpg.write_text(
             '#!/bin/sh\ncase "$*" in\n'
             '*--verify*) echo "gpg: Good signature" >&2 ;;\n'
-            # It reads the commit first. Otherwise git fails when it writes to a closed pipe.
+            # It reads the commit first. git fails when nobody reads what it writes: always with a
+            # commit of 300 KB, and likely at random with this one (once in CI, 2026-12-29).
             '*) cat > /dev/null; printf -- "-----BEGIN PGP SIGNATURE-----\\n\\nx\\n'
             '-----END PGP SIGNATURE-----\\n"\n'
             '   printf "\\n[GNUPG:] SIG_CREATED \\n" >&2 ;;\nesac\n')
