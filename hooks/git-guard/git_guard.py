@@ -719,18 +719,30 @@ def is_data(command):
 
 
 SEPARATORS = re.compile(r"&&|\|\||[;|\n]")
-# Not the end of a name such as `.git`. The options that have a value come before the others,
-# so that the value is not taken for the subcommand.
-GIT_IN_TEXT = re.compile(r"(?:^|[^\w.-])git((?:\s+(?:-[Cc]|--git-dir|--work-tree|--namespace)"
-                         r"\s+\S+|\s+-\S+)*\s+[a-z][^;&|()<>]*)")
+
+
+def git_in_text(before, *with_value):
+    """A pattern for a git command in a text. `with_value` are the options that can have a
+    value after a space. A value that starts with a hyphen counts as an option: a pattern
+    that can read a text in two ways takes too long on a long one."""
+    after_one = "|".join(rf"(?<=\s{option})" for option in with_value)
+    return re.compile(rf"(?:^|{before})git((?:\s+-\S+|(?:{after_one})\s+[^-\s]\S*)*"
+                      r"\s+[a-z][^;&|()<>]*)")
+
+
+GIT_IN_TEXT = git_in_text(r"[^\w-]", "-C", "-c")
+# Only for `git remote set-url`: more options, and not the end of a name such as `.git`.
+URL_IN_TEXT = git_in_text(r"[^\w.-]", "-C", "-c", "--git-dir", "--work-tree", "--namespace",
+                          "--config-env")
+JOINED = re.compile(r"(?<!\\)((?:\\\\)*)\\\n")
 CD_IN_TEXT = re.compile(r"cd(?:\s+(.*))?$")
 LITERAL = re.compile(r"[\w./:@=+,^%~-]+")
 
 
 def read_text(text):
     """The `cd` and git commands in a text that can be code of any language. None of them
-    is certain. The shell joins a line that ends with a backslash with the next one."""
-    for part in SEPARATORS.split(text.replace("\\\n", " ")):
+    is certain."""
+    for part in SEPARATORS.split(text):
         part = part.strip()
         folder = CD_IN_TEXT.match(part)
         if folder:
@@ -738,6 +750,15 @@ def read_text(text):
             continue
         for match in GIT_IN_TEXT.finditer(part):
             yield "git", Git(text_words(match[1]), sure=False)
+
+
+def urls_in_text(text):
+    """The git commands in a text, to look for `remote set-url`. The shell joins a line that
+    ends with a backslash with the next one. This reads the text in both ways, because a
+    second git command would become an argument of the first in a joined line."""
+    for part in SEPARATORS.split(text + "\n" + JOINED.sub(r"\1 ", text)):
+        for match in URL_IN_TEXT.finditer(part):
+            yield Git(text_words(match[1]), sure=False)
 
 
 def text_words(text):
@@ -1169,7 +1190,8 @@ def decide(payload):
             r"worktree|reflog|filter-repo|update-ref|read-tree|\bgc\b", command):
         return None
     line = Line(resolved(command))
-    unnamed = [step for kind, step in line.steps if kind == "git" and unnamed_repository(step)]
+    sure = [step for kind, step in line.steps if kind == "git" and step.sure]
+    unnamed = [*filter(unnamed_repository, [*sure, *urls_in_text(line.loose)])]
     # What is only in a text, such as that of `bash -c`, is not certain to be a command.
     certain = any(git.sure for git in unnamed) or not asks_hold(payload)
     message = f"⚠️  git remote set-url WITHOUT A PATH: {UNNAMED}"

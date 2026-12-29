@@ -298,7 +298,11 @@ class GitGuardPreToolUse(GuardCase):
                     "bash -c 'git remote \\\n  set-url origin x:y'",
                     "GIT_DIR=../other/.git git remote set-url origin x:y",
                     "bash -c 'git --git-dir . remote set-url origin x:y'",
-                    "bash -c 'git --work-tree sub remote set-url origin x:y'"):
+                    "bash -c 'git --work-tree sub remote set-url origin x:y'",
+                    "bash -c 'git --config-env Http.x=Y remote set-url origin x:y'",
+                    # The second command is not an argument of the first one.
+                    "sudo git submodule foreach \\\n  git remote set-url origin x:y",
+                    "bash -c '# the git url \\\ngit remote set-url origin x:y'"):
             with self.subTest(cmd):
                 self.assertAsk(self.script, cmd, "git -C /full/path")
         for cmd in ("GIT_DIR=../other/.git git remote -v",
@@ -306,6 +310,23 @@ class GitGuardPreToolUse(GuardCase):
                     "sudo git -C /srv/repo remote \\\n  set-url origin x:y"):
             with self.subTest(cmd):
                 self.assertPass(self.script, cmd)
+
+    def test_a_command_after_a_joined_line_in_a_text_is_still_found(self):
+        dirty, clean = self.repo(), self.repo()
+        (dirty / "tracked.txt").write_text("changed\n")
+        for cmd, folder in (
+                ("bash -c 'git submodule foreach \\\n  git reset --hard'", dirty),
+                # Two backslashes are one character, and join nothing.
+                (f"bash -c 'echo a\\\\\ncd {dirty}\ngit reset --hard'", clean)):
+            with self.subTest(cmd):
+                self.assertDeny(self.script, cmd, "tracked.txt", cwd=folder)
+
+    def test_a_text_with_many_options_is_read_in_time(self):
+        for option in ("-c", "--git-dir", "--bare"):
+            with self.subTest(option):
+                start = time.monotonic()
+                self.assertPass(self.script, f"bash -c 'git {f'{option} ' * 3000}!'")
+                self.assertLess(time.monotonic() - start, 10)
 
     def test_push_mirror_trips(self):
         self.assertAsk(self.script, "git push --mirror origin")
