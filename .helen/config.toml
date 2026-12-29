@@ -1,0 +1,17 @@
+# Settings for the scripts of helen's own skills, when they work on this repository.
+# helen does not copy its files into itself, so there is no list of skills, and nobody runs
+# `sync` here. AGENTS.md has the rules for landing a change.
+
+[use-a-worktree]
+base = "origin/experimental"
+protected = ["experimental"]
+
+[ship]
+repo = "NireBryce/helen"
+base = "experimental"
+promote-to = "main"
+
+[handoff]
+repo = "NireBryce/helen"
+base = "experimental"
+protected = ["main"]

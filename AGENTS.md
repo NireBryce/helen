@@ -63,9 +63,18 @@ Read it before moving another.
   not a shared checkout, unless the user says otherwise. Run `git branch --show-current`
   instead of assuming the branch. If git's state does not match your last action, read
   `git reflog` before you decide that something is broken.
-- **Land changes through a branch and a PR into `main`.** The user confirms
-  the merge. The first files in this repo were pushed straight to `main`
-  while it was empty; that is not the pattern from here on.
+- **Land changes through a branch and a PR into `experimental`** (skill `ship`). The user
+  confirms the merge. `main` is GitHub's default branch, but takes only the PR from
+  `experimental`, because other repos copy from it. The check `only-experimental` fails for
+  any other PR to `main`.
+- **Promote `experimental` to `main` only when the user asks**, with `--promote` ("Promoting
+  one branch to another" in skill `ship`). First run `helen.py sync --all --update` in a clone
+  of a repo that uses helen, with `ref = "experimental"` in its `config.toml`, and run that
+  repo's checks.
+- **A security fix of an action goes to `main` by itself, as a point release** (the user,
+  2026-12-28). `update-pins.yml` opens it. "Release a security fix" in
+  `wiki/internals/developing.md` has the steps. Other repos take it when they sync: do not
+  open a pull request in one for it, unless the user asks.
 - **Commits carry `Co-Authored-By: <your agent name>`**, with no model name
   and no email (`Co-Authored-By: Claude`). An agent cannot verify which model
   is running, so the trailer records only what it knows.
@@ -184,8 +193,8 @@ back to that repo.
   in the template. Before you change a pin, check that the commit is a release or is on
   the action's main branch, and read what changed.
 - `update-pins.yml` opens the pull requests that change a pin: one for the same major
-  version, 10 days after its release, one for what a person has to read, and one for a
-  security fix, with no wait. Do not make the security one merge by itself: a release
+  version, 10 days after its release, one for what a person has to read, and one to `main` for
+  a security fix, with no wait. Do not make the security one merge by itself: a release
   that is described as a security fix skips the wait, so a person has to read it first.
   It cannot change helen's own workflows. When its lane `own` fails, run
   `python3 scripts/update_pins.py own --write` and open a pull request.
