@@ -115,6 +115,7 @@ This command runs helen's tests:
 python3 -m unittest discover -t . -s tests
 ```
 
+[`CONTRIBUTING.md`](CONTRIBUTING.md) says how to send a change from a fork.
 [`AGENTS.md`](AGENTS.md) has the rules for every change to helen. [Changing
 helen](wiki/internals/00-INDEX.md) has the steps for common changes, such as [adding a
 skill](wiki/internals/adding-a-skill.md).

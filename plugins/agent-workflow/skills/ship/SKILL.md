@@ -23,6 +23,7 @@ Other asks about git are not this:
 | "commit this" | commit, and do not push |
 | push to a branch that they name | push there, unless it is a protected one |
 | hand the work to a new session | use skill `handoff` |
+| review or merge a pull request that somebody else wrote | use skill `handling-contributions` |
 
 If you cannot tell whether an ask means the landing branch, ask the user.
 
@@ -190,5 +191,5 @@ differ:
 - **It was merged on the web page.** `land` refuses, and the branch is still here.
   Check that its commits are in `<base>` before you delete it.
 
-_Version: 2_
-_Last modified: 2026-12-28_
+_Version: 3_
+_Last modified: 2026-12-29_
