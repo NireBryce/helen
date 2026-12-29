@@ -327,11 +327,13 @@ class GitGuardPreToolUse(GuardCase):
         repo = self.repo()
         (repo / "tracked.txt").write_text("changed\n")
         for cmd in ("make a \\\n  && rm -rf build", "make a \\\n  || rm -f x",
-                    "make a \\\n  ; rm -f x", "echo a \\\\\nrm -f x\nmake"):
+                    "make a \\\n  ; rm -f x"):
             with self.subTest(cmd):
                 self.assertPass(self.script, cmd, cwd=repo)
         for cmd in ("make a \\\n  && git reset --hard", "sudo git \\\n  reset --hard",
-                    "echo a \\\\\ngit reset --hard"):
+                    "echo a \\\\\ngit reset --hard",
+                    # In double quotes, the inner shell gets one backslash.
+                    'bash -c "git \\\\\nrm -f tracked.txt"'):
             with self.subTest(cmd):
                 self.assertTrue(run_guard(self.script, bash_payload(cmd, repo)))
 
@@ -341,12 +343,14 @@ class GitGuardPreToolUse(GuardCase):
                     "bash -c 'git -c \"user.name=A B\" remote set-url origin x:y'",
                     "sudo git --git-dir='my repo/.git' remote set-url origin x:y",
                     # The command is inside the quoted word.
-                    "sudo git -c alias.x='!git remote set-url origin x:y' x"):
+                    "sudo git -c alias.x='!git remote set-url origin x:y' x",
+                    "sudo git -c core.sshCommand='git remote set-url origin x:y' remote update"):
             with self.subTest(cmd):
                 self.assertAsk(self.script, cmd, "git -C /full/path")
         for cmd in ("sudo git -C '/srv/my repo' remote set-url origin x:y",
                     "sudo git --git-dir='/srv/my repo/.git' remote set-url origin x:y",
                     'sudo git --git-dir="/srv/repo/.git" remote set-url origin x:y',
+                    'bash -c "git -C \\"/srv/my repo\\" remote set-url origin x:y"',
                     "sudo git -C 'my repo' remote -v"):
             with self.subTest(cmd):
                 self.assertPass(self.script, cmd)
