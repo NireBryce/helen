@@ -13,7 +13,8 @@
 # at the pinned versions, because PINS_TOKEN cannot change a workflow. A person then runs
 # `python3 scripts/update_pins.py own --write`, and opens a pull request.
 #
-# A repository that uses helen gets the new versions with its next sync.
+# Each pull request goes to `experimental`. A repository that uses helen gets the new versions
+# with its next sync after a promotion to `main`, so promote soon after a security fix.
 #
 # It needs the Actions secret PINS_TOKEN: a fine-grained token for this repository only,
 # with "Contents" and "Pull requests" read and write, and an expiry date. A pull request
@@ -70,7 +71,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: main
+          ref: experimental
           persist-credentials: false
       - name: Look for versions
         id: look
@@ -127,7 +128,7 @@ jobs:
             grep -v '^for a person' found.txt
             echo '```'
             echo
-            echo "A repository that uses helen gets this with its next \`helen.py actions sync --update\`."
+            echo "A repository that uses helen gets this with its next \`helen.py actions sync --update\`, after \`experimental\` was promoted to \`main\`."
           } > body.md
           push() {
             git -c core.hooksPath=/dev/null -c credential.helper= \
@@ -151,14 +152,14 @@ jobs:
           if [[ -n "${number}" ]]; then
             gh api -X PATCH "repos/${REPO}/pulls/${number}" -f title="${title}" -F body=@body.md --silent
           else
-            gh pr create --repo "${REPO}" --base main --head "${branch}" --title "${title}" --body-file body.md
+            gh pr create --repo "${REPO}" --base experimental --head "${branch}" --title "${title}" --body-file body.md
             number="$(gh pr list --repo "${REPO}" --head "${branch}" --state open --json number --jq '.[0].number')"
           fi
           if [[ "${LANE}" == routine ]]; then
             # With no required check, GitHub would merge it at once.
-            required="$(gh api "repos/${REPO}/branches/main" --jq '.protection.required_status_checks.contexts | length')"
+            required="$(gh api "repos/${REPO}/branches/experimental" --jq '.protection.required_status_checks.contexts | length')"
             if [[ "${required}" == 0 ]]; then
-              echo "::warning title=It does not merge by itself::The branch main requires no check, so a person has to merge pull request ${number}."
+              echo "::warning title=It does not merge by itself::The branch experimental requires no check, so a person has to merge pull request ${number}."
               exit 0
             fi
             gh pr merge "${number}" --repo "${REPO}" --auto --rebase --match-head-commit "$(git rev-parse HEAD)"

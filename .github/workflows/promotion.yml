@@ -1,0 +1,28 @@
+# Lets only `experimental` into `main`. Other repositories copy helen's files from `main`,
+# and an agent or `gh pr create` can take `main` as the base because it is the default branch.
+#
+# The protection of `main` requires the job `only-experimental`. It is a workflow of its own
+# because it also has to run when somebody changes the base of a pull request (`edited`): the
+# result of a check belongs to the commit, and would be that of the old base otherwise.
+name: promotion
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, edited]
+
+permissions: {}
+
+jobs:
+  only-experimental:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          BASE: ${{ github.base_ref }}
+          HEAD: ${{ github.head_ref }}
+          FROM: ${{ github.event.pull_request.head.repo.full_name }}
+        run: |
+          if [[ "${BASE}" != main || ( "${HEAD}" == experimental && "${FROM}" == "${GITHUB_REPOSITORY}" ) ]]; then
+            exit 0
+          fi
+          echo "::error title=main takes only experimental::Change the base of this pull request to experimental. Work reaches main with the next promotion (AGENTS.md, \"Hard rules\")."
+          exit 1

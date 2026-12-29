@@ -17,8 +17,8 @@ version alone that is higher already, and sets VERSION_DATE if it is still that 
 it for each pull request.
 `actions/pins.toml` does not count, because `update-pins.yml` changes it without a person.
 
-The base is `origin/main` without the option, and in CI the branch that the pull request
-goes to. The script stops when there is no base.
+The base is `origin/experimental` without the option, and in CI the branch that the pull
+request goes to. The script stops when there is no base.
 
 Exit status: 0 when nothing has to change, 1 when something does, 2 on wrong use.
 """
@@ -110,14 +110,14 @@ def main():
     parser = argparse.ArgumentParser(prog="stamp.py", description=__doc__.split("\n\n")[0])
     parser.add_argument("command", nargs="?", choices=("check", "update"), default="check")
     parser.add_argument("--base", metavar="REF", help="the branch to compare with "
-                        "(default: origin/main)")
+                        "(default: origin/experimental)")
     args = parser.parse_args()
     for name in list(os.environ):
         # A git hook exports these, and they would redirect every git call.
         if name in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR",
                     "GIT_PREFIX"):
             del os.environ[name]
-    update, wanted = args.command == "update", args.base or "origin/main"
+    update, wanted = args.command == "update", args.base or "origin/experimental"
     bad = stamps.run(ROOT, update, wanted, ("plugins", ".agents/skills"))
     base = stamps.find_base(ROOT, wanted)
     problem = stamp_helen(ROOT, base, update)

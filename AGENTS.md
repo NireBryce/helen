@@ -63,9 +63,14 @@ Read it before moving another.
   not a shared checkout, unless the user says otherwise. Run `git branch --show-current`
   instead of assuming the branch. If git's state does not match your last action, read
   `git reflog` before you decide that something is broken.
-- **Land changes through a branch and a PR into `main`.** The user confirms
-  the merge. The first files in this repo were pushed straight to `main`
-  while it was empty; that is not the pattern from here on.
+- **Land changes through a branch and a PR into `experimental`** (skill `ship`). The user
+  confirms the merge. `main` is GitHub's default branch, but takes only the PR from
+  `experimental`, because other repos copy from it. The check `only-experimental` fails for
+  any other PR to `main`.
+- **Promote `experimental` to `main` only when the user asks**, with `--promote` ("Promoting
+  one branch to another" in skill `ship`). First run `helen.py sync --all --update` in a clone
+  of a repo that uses helen, with `ref = "experimental"` in its `config.toml`, and run that
+  repo's checks.
 - **Commits carry `Co-Authored-By: <your agent name>`**, with no model name
   and no email (`Co-Authored-By: Claude`). An agent cannot verify which model
   is running, so the trailer records only what it knows.
@@ -183,7 +188,7 @@ back to that repo.
 - Pin each action by its entry in `actions/pins.toml`, and write `@helen` as its version
   in the template. Before you change a pin, check that the commit is a release or is on
   the action's main branch, and read what changed.
-- `update-pins.yml` opens the pull requests that change a pin: one for the same major
+- `update-pins.yml` opens the pull requests to `experimental` that change a pin: one for the same major
   version, 10 days after its release, one for what a person has to read, and one for a
   security fix, with no wait. Do not make the security one merge by itself: a release
   that is described as a security fix skips the wait, so a person has to read it first.
