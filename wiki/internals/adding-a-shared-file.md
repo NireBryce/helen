@@ -1,10 +1,12 @@
 # Adding a workflow, template, hook, rule or check
 
-_Last modified: 2026-12-27_
+_Last modified: 2026-12-28_
 
 <!-- block:llm-notice -- from .agents/blocks/llm-notice.md; edit it there -->
 
-_An LLM (Claude, through Claude Code) wrote this page. The maintainer checks it, but mistakes can slip through._
+> _An LLM (Claude, through Claude Code) wrote this page. The maintainer checks it, but mistakes can slip through._
+
+---
 
 <!-- /block:llm-notice -->
 
@@ -22,6 +24,8 @@ rules, in its sections about `actions/`, `hooks/`, `rules/`, `checks/` and `temp
 
 ## Where the file goes
 
+The type of a shared file decides its path in helen and in the other repository:
+
 | File | Path in helen | Path in the other repository |
 | --- | --- | --- |
 | workflow | `actions/workflows/<name>.yml` | `.github/workflows/<name>.yml` |
@@ -34,6 +38,8 @@ People write `<name>` in their `config.toml`. Use only lower-case letters, digit
 hyphens.
 
 ## Add the file
+
+To add a file that `helen.py` writes into other repositories:
 
 1. Compare the versions that other repositories have now, and combine their corrections.
    If only one repository needs a behavior, make it a setting. Look for other work on the
@@ -61,6 +67,8 @@ hyphens.
 
 ## Add a setting
 
+Follow these rules when you add a setting to a shared file:
+
 - Choose a default that keeps the current behavior. Otherwise the next update changes
   every repository that uses the file.
 - Use an ordinary setting if the value can reach a shell. helen then refuses characters
@@ -74,8 +82,8 @@ hyphens.
 
 ## Check it
 
-Write the file into a temporary repository, and read it there. For a workflow, also run
-`actionlint`, because helen's tests do not:
+Write the shared file into a temporary repository, and read it there. For a workflow, also
+run `actionlint`, because helen's tests do not:
 
 ```sh
 python3 scripts/helen.py actions sync --repo <temporary repository> --from .
@@ -93,7 +101,7 @@ ran on GitHub, or that Claude Code ran a hook.
 
 ## Replace the copies in other repositories
 
-Do this after the merge, in each repository that has its own version:
+After the merge, replace the file in each repository that has its own version of it:
 
 1. Add the file to `config.toml`, with a setting for each behavior that was special there.
    To find the values of a setting that lists commands, such as the recipes that a hook

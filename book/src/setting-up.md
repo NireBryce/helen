@@ -2,24 +2,32 @@
 
 <!-- block:llm-notice -- from .agents/blocks/llm-notice.md; edit it there -->
 
-_An LLM (Claude, through Claude Code) wrote this page. The maintainer checks it, but mistakes can slip through._
+> _An LLM (Claude, through Claude Code) wrote this page. The maintainer checks it, but mistakes can slip through._
+
+---
 
 <!-- /block:llm-notice -->
 
+This chapter lists the programs that helen needs, and compares the ways to use its skills.
+It also shows how to check the copied files in CI, how to update them, and how to remove
+helen from a repository.
+
 ## What it needs
 
-- **Python 3.11 or newer, and git**, for every script. The scripts use no Python
-  packages.
-- **`gh`**, the GitHub CLI, for the scripts of the skills `handoff`, `investigate-bug`,
-  `propose-issue`, `ship` and `use-a-worktree`. Sign it in to an account that can read
+- Every script of helen needs **Python 3.11 or newer, and git**. The scripts use no
+  Python packages.
+- The scripts of the skills `handoff`, `investigate-bug`, `propose-issue`, `ship` and
+  `use-a-worktree` need **`gh`**, the GitHub CLI. Sign it in to an account that can read
   the repository. `ship` also opens and merges pull requests, so it needs an account that
   can write to the repository.
-- **`jq`**, for the hooks `nix-untracked` and `untrusted-output`.
-- **`claude`**, for one optional part of the skill `wiki-concepts`, in which a small
-  model checks definitions. The skill asks before it uses the model, and never uses it
-  in CI.
+- The hooks `nix-untracked` and `untrusted-output` need **`jq`**.
+- One optional part of the skill `wiki-concepts`, in which a small model checks
+  definitions, needs **`claude`**. The skill asks before it uses the model, and never
+  uses it in CI.
 
 ## Three ways to use the skills
+
+Choose one of these ways to give your agents helen's skills:
 
 | Way | When to use it | What it adds to your repository |
 | --- | --- | --- |
@@ -65,6 +73,8 @@ The agent then has every shared skill. Each skill reads the extension in the rep
 that the agent changes.
 
 ### Install the Claude Code plugin
+
+Type these commands in Claude Code. They install one of helen's plugins:
 
 ```text
 /plugin marketplace add NireBryce/helen
@@ -121,6 +131,8 @@ python3 .helen/helen.py checks sync --update
 diff` before you commit, to see what changed.
 
 ## Stop using helen
+
+To remove helen from your repository:
 
 1. Empty the lists of files in `config.toml`: set `workflows`, `files`, `scripts`, `topics`
    and `names` to `[]`. Delete the tables with the settings of one file, such as

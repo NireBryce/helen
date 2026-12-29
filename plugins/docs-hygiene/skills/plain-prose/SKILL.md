@@ -63,6 +63,11 @@ A rewrite can also change what a sentence says, which is worse than leaving it a
    seen any other page, and does not know what happened in your session. For each sentence,
    ask whether this reader understands it and can act on it after reading it once.
 
+   Then read the start of each section again without its heading. It has to say what the
+   section is about. If it says "this" or "it" for something that only the heading names, or
+   begins with a table, a block of code or a list of steps, write a sentence that names the
+   subject. Repeating words from the heading is fine.
+
    Do not search for words instead of reading. Most of the problems below contain no typical
    word that you could search for.
 
@@ -99,6 +104,8 @@ A rewrite can also change what a sentence says, which is worse than leaving it a
 | A saying stands in place of an instruction | The name of a branch proves nothing. | Do not decide from its name whether a branch was merged. |
 | "It", "neither" or "the second" refers to something further up | The tool touches neither. | The tool does not change files in either folder. |
 | The sentence needs its heading | under "Before you start": a worktree | Do all work in a worktree. |
+| The section needs its heading | under "Exit status": a table, with no text before it | `helen.py` ends with one of these exit statuses: |
+| The sentence needs its bold label | **Copy the skills.** Every agent then has them. | **Copy the skills.** Every agent then has the copied skills. |
 | A term is used before it is explained | the ancestor tool | the script that this program replaced |
 | The subject or the verb is missing | Not a bare `git stash`: it leaves new files. | Do not use a bare `git stash`, because it leaves new files in the tree. |
 | The sentence does not say who acts | Checked lazily, when something reads the option. | Nix checks the option only when something reads it. |
@@ -171,5 +178,5 @@ yourself and compare the meaning, because an agent does not always report where 
 - **`comments.py` exits with 1.** It names the files that it could not read. Read the comments in those
   files yourself.
 
-_Version: 1_
-_Last modified: 2026-12-27_
+_Version: 2_
+_Last modified: 2026-12-28_

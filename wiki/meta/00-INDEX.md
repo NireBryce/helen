@@ -1,10 +1,12 @@
 # Maintaining the wiki and the book
 
-_Last modified: 2026-12-27_
+_Last modified: 2026-12-28_
 
 <!-- block:llm-notice -- from .agents/blocks/llm-notice.md; edit it there -->
 
-_An LLM (Claude, through Claude Code) wrote this page. The maintainer checks it, but mistakes can slip through._
+> _An LLM (Claude, through Claude Code) wrote this page. The maintainer checks it, but mistakes can slip through._
+
+---
 
 <!-- /block:llm-notice -->
 
@@ -30,10 +32,12 @@ for writing it are in the [style guide](styleguide.md).
 
 ## What checks the docs
 
+CI runs these checks on the docs:
+
 | Check | What it reports |
 | --- | --- |
 | `tests/test_book.py` | a command in the book whose output differs from the text |
-| `tests/test_docs.py` | a skill, setting, command or option that is missing from the book; a default in the book that differs from the code; a message in the book that is not in `helen.py`; a page or chapter that is missing from its index; a definition whose `Anchor` is no longer in the files under `Where`; a table whose rows were joined into lines of text |
+| `tests/test_docs.py` | a skill, setting, command or option that is missing from the book; a default in the book that differs from the code; a message in the book that is not in `helen.py`; a page or chapter that is missing from its index; a definition whose `Anchor` is no longer in the files under `Where`; a table whose rows were joined into lines of text; a section that begins with a table, a block of code or a numbered list |
 | [factcheck](https://github.com/NireBryce/factcheck), configured in `.agents/factcheck` | a link to a file or heading that does not exist; a wiki page without a date, or with a wrong table of contents; a wiki page of 1,000 words or more without `## Quick facts`; a lesson that names a file that does not exist; a citation of a lesson that does not exist |
 
 These checks cannot tell whether a sentence is true or easy to understand. To check the
@@ -41,6 +45,8 @@ facts, use the skill `wiki-fact-check` for some pages or `docs-audit-all` for al
 them. To check the wording, follow the skill `plain-prose`.
 
 ## Run the checks
+
+These commands run the checks on the docs:
 
 ```sh
 python3 -m unittest tests.test_book tests.test_docs

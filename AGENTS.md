@@ -264,7 +264,13 @@ steps for a read-through, and examples of sentences that break the rules below.
   skim without re-reading the heading, so the text has to make sense without
   its words: the heading is not the first half of a sentence. A bullet is fine.
   Under "Before you start", write "do all work in a worktree", not "a
-  worktree".
+  worktree". Begin a section with a sentence that names its subject, also when a
+  table, a block of code or a numbered list follows (§31).
+- Write complete sentences. Do not leave out the subject or the verb because a
+  heading, a bold label, the header of a column, the line before a list or the
+  previous sentence implies it. Repeating words from the heading is fine. Table
+  cells, lists of commands or paths, and the `description` of a skill can be
+  shorter.
 - Use imperatives for instructions and plain declaratives for facts. Define a
   term at first use and call the same thing by the same name throughout.
 - Show a command with its expected output instead of describing it with

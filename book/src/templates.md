@@ -2,7 +2,9 @@
 
 <!-- block:llm-notice -- from .agents/blocks/llm-notice.md; edit it there -->
 
-_An LLM (Claude, through Claude Code) wrote this page. The maintainer checks it, but mistakes can slip through._
+> _An LLM (Claude, through Claude Code) wrote this page. The maintainer checks it, but mistakes can slip through._
+
+---
 
 <!-- /block:llm-notice -->
 
@@ -44,7 +46,8 @@ them.
 
 ## `pull-request`
 
-This template is written to `.github/PULL_REQUEST_TEMPLATE.md`. It has the sections
+`templates sync` writes the template `pull-request` to
+`.github/PULL_REQUEST_TEMPLATE.md`. The template has the sections
 "What changed", "Why", "Verified" and "Deliberately left alone".
 
 | Setting | Default | Meaning |
@@ -64,7 +67,7 @@ change `disclosure`, also change `first-line` and `last-line` in the [settings o
 
 ## `bug-report`
 
-This form is written to `.github/ISSUE_TEMPLATE/bug_report.yml`.
+`templates sync` writes the form `bug-report` to `.github/ISSUE_TEMPLATE/bug_report.yml`.
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
@@ -81,8 +84,8 @@ This form is written to `.github/ISSUE_TEMPLATE/bug_report.yml`.
 
 ## `issue-config`
 
-This file is written to `.github/ISSUE_TEMPLATE/config.yml`. It controls the page on
-which a person chooses a form.
+`templates sync` writes the file `issue-config` to `.github/ISSUE_TEMPLATE/config.yml`. The
+file controls the page on which a person chooses a form.
 
 | Setting | Default | Meaning |
 | --- | --- | --- |

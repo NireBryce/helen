@@ -2,7 +2,9 @@
 
 <!-- block:llm-notice -- from .agents/blocks/llm-notice.md; edit it there -->
 
-_An LLM (Claude, through Claude Code) wrote this page. The maintainer checks it, but mistakes can slip through._
+> _An LLM (Claude, through Claude Code) wrote this page. The maintainer checks it, but mistakes can slip through._
+
+---
 
 <!-- /block:llm-notice -->
 
@@ -16,6 +18,8 @@ Read [A walk-through](walkthrough.md) first. This chapter shows commands, output
 in the same way. Run its commands in a new, empty directory.
 
 ## Create the example repository
+
+Clone helen, and create an empty repository next to it:
 
 <!-- walkthrough: run -->
 ```console

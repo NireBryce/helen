@@ -1,10 +1,12 @@
 # Style guide for the docs
 
-_Last modified: 2026-12-27_
+_Last modified: 2026-12-28_
 
 <!-- block:llm-notice -- from .agents/blocks/llm-notice.md; edit it there -->
 
-_An LLM (Claude, through Claude Code) wrote this page. The maintainer checks it, but mistakes can slip through._
+> _An LLM (Claude, through Claude Code) wrote this page. The maintainer checks it, but mistakes can slip through._
+
+---
 
 <!-- /block:llm-notice -->
 
@@ -25,6 +27,8 @@ under "Writing plainly".
 
 ## Where a page goes
 
+The purpose of a page decides where it goes:
+
 | The reader wants to | Where to write it |
 | --- | --- |
 | decide whether to use helen | `README.md` |
@@ -40,6 +44,8 @@ named `00-INDEX.md`, and a link `README.md` that points to the index, because Gi
 shows a `README.md` when somebody opens a folder. In links, use `00-INDEX.md`.
 
 ## Parts of a wiki page
+
+A wiki page has these parts, in this order:
 
 1. The title.
 2. `_Last modified: YYYY-MM-DD_`, with the date of the last change to the content. Do
@@ -72,6 +78,7 @@ Link from the first kind to the second, and do not copy tables between them.
 
 The README, each chapter and each wiki page say at the top that an LLM wrote them. The text
 is in `.agents/blocks/`: `llm-notice.md` for pages, and `llm-notice-full.md` for the README.
+It is a block quote with a horizontal line under it, to separate it from the introduction.
 To add it to a page, write these two lines, and run `factcheck fix-blocks <page>`:
 
 ```md
@@ -116,6 +123,8 @@ Before you repeat another fact, add a check for it.
 - The skill `fact-hygiene` has more rules for facts.
 
 ## What to leave out
+
+Leave these things out of every page:
 
 - **Real names.** helen is public, so use invented names in examples, such as `my-repo`,
   `acme/other` and `user@example.com`.
