@@ -187,7 +187,8 @@ command again with the path. You have the first reply on your screen by then, so
 corrected command that follows it.
 
 A path in a variable, such as `-C "$repo"`, is not enough, because git takes the folder of the
-terminal when the variable is empty. `-C "${repo:?}"` is enough: the shell then stops.
+terminal when the variable is empty. With `-C "${repo:?}"`, the shell stops then, so the hook
+accepts it. It does not check that the variable has a full path.
 
 The hook asks once in a turn. When another hook has stopped the turn, such as
 `choices-reminder`, it still checks what the agent writes after that.

@@ -37,15 +37,16 @@ COMMAND = re.compile(
 # `<` is for a placeholder, as in `-C <repo>`. Another variable than HOME can be empty, and git
 # then takes the folder of the terminal. The shell stops at `${repo:?}` when it is empty.
 FULL_PATH = re.compile(
-    r"""(?:^|\s)(?:-C[ \t]+|--git-dir[= \t]+)['"]?(?:/|~/|\$HOME/|\$\{HOME\}/|\$\{\w+:\?|<)""")
+    r"""(?:^|\s)(?:-C[ \t]+|--git-dir[= \t]+)['"]?"""
+    r"(?:/|~/|\$HOME/|\$\{HOME\}/|\$\{(?!(?:OLD)?PWD\b)\w+:\?|<)")
 # Claude Code writes the message of a hook that stops a turn as an entry of the user.
 FEEDBACK = "Stop hook feedback:"
 REMINDER = (
     "Your reply has a 'git remote set-url' that does not say which repository it changes. If "
     "the user pastes it into the wrong terminal, it changes another repository. Give the "
     "command again with the full path, and say that it replaces the first one: git -C "
-    "/full/path remote set-url <name> <url>. In a script, ${repo:?} is a path that cannot be "
-    "empty. If the text only quotes a command that somebody ran before, finish again "
+    "/full/path remote set-url <name> <url>. In a script, use ${repo:?}, "
+    "which cannot be empty, and set it to a full path. If the text only quotes a command that somebody ran before, finish again "
     "unchanged.")
 
 

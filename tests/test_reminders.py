@@ -369,6 +369,7 @@ class RemotePathTest(StopCase):
                         # when the text sets it somewhere.
                         'git -C "$repo" remote set-url origin "$URL"',
                         'git -C "${repo:-.}" remote set-url origin "$URL"',
+                        'git -C "${PWD:?}" remote set-url origin "$URL"',
                         'repo=/srv/r\ngit -C "$repo" remote set-url origin "$URL"',
                         'repo=/srv/r git -C "$repo" remote set-url origin "$URL"',
                         'for repo in /srv/a; do git -C "$repo" remote set-url origin $URL; done',
