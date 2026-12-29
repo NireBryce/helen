@@ -1,5 +1,6 @@
-"""The hooks `nix-untracked`, `untrusted-output` and `choices-reminder`, as `helen.py
-hooks sync` writes them. The first two need bash and jq, and are skipped without them."""
+"""The hooks `nix-untracked`, `untrusted-output`, `choices-reminder` and `remote-path`, as
+`helen.py hooks sync` writes them. The first two need bash and jq, and are skipped without
+them."""
 import json
 import os
 import shutil
@@ -224,10 +225,9 @@ class UntrustedOutputTest(HookCase):
         self.assertIn("jq not on PATH", answer["systemMessage"])
 
 
-class ChoicesReminderTest(HookCase):
-    name = "choices-reminder-stop.py"
-    config = ('[hooks]\nscripts = ["choices-reminder"]\n[hooks.choices-reminder]\n'
-              'changing-commands = ["just switch", "just boot"]\n')
+class StopCase(HookCase):
+    """A hook that runs at the end of a turn, and reads the transcript."""
+    name = ""
 
     @staticmethod
     def user(text):
@@ -258,6 +258,12 @@ class ChoicesReminderTest(HookCase):
     def after(self, *blocks, said="done"):
         return (self.user("do it"), self.assistant(*blocks), self.RESULT,
                 self.assistant(self.text(said)))
+
+
+class ChoicesReminderTest(StopCase):
+    name = "choices-reminder-stop.py"
+    config = ('[hooks]\nscripts = ["choices-reminder"]\n[hooks.choices-reminder]\n'
+              'changing-commands = ["just switch", "just boot"]\n')
 
     def test_a_change_with_no_section_is_stopped_once(self):
         turn = self.after(self.tool("Edit", file_path="/x"))
@@ -325,6 +331,58 @@ class ChoicesReminderTest(HookCase):
         self.assertIsNone(self.stop(*self.after(
             self.tool("Bash", command="just switch"))))
         self.assertIsNotNone(self.stop(*self.after(self.tool("Edit"))))
+
+    def test_input_that_it_cannot_read(self):
+        for payload in ("not json", "{}", '{"transcript_path": "/not/there"}'):
+            with self.subTest(payload=payload):
+                self.assertIsNone(self.run_hook(self.name, payload))
+
+
+class RemotePathTest(StopCase):
+    name = "remote-path-stop.py"
+    config = '[hooks]\nscripts = ["remote-path"]\n'
+    URL = "git@example.com:o/r.git"
+
+    def said(self, body, active=False):
+        return self.stop(self.user("fix it"), self.assistant(self.text(body)), active=active)
+
+    def test_a_command_without_a_path_is_stopped_once(self):
+        body = f"Run this:\n\n```sh\ngit remote set-url origin {self.URL}\n```"
+        answer = self.said(body)
+        self.assertEqual(answer["decision"], "block")
+        self.assertIn("git -C /full/path", answer["reason"])
+        self.assertIsNone(self.said(body, active=True))
+
+    def test_commands_without_a_path(self):
+        for command in (f"git remote set-url --push origin {self.URL}",
+                        f"git -C . remote set-url origin {self.URL}",
+                        f"git -c user.name=x remote set-url origin {self.URL}",
+                        "git remote set-url origin https://example.com/o/r.git",
+                        "git remote set-url origin 'https://example.com/o/r.git'",
+                        f"git remote set-url \\\n  origin {self.URL}",
+                        f"git -C /srv/a remote set-url origin {self.URL}\n"
+                        f"git remote set-url origin {self.URL}"):
+            with self.subTest(command=command):
+                self.assertIsNotNone(self.said(f"Run `{command}`."))
+
+    def test_text_that_it_leaves_alone(self):
+        for body in (f"Run `git -C /srv/repo remote set-url origin {self.URL}`.",
+                     f"Run `git -C '/srv/a repo' remote set-url origin {self.URL}`.",
+                     f"Run `git -C ~/repo remote set-url origin {self.URL}`.",
+                     f"Run `git -C <repo> remote set-url origin {self.URL}`.",
+                     f"Run `git --git-dir=/srv/r/.git remote set-url origin {self.URL}`.",
+                     "The guard stops a bare `git remote set-url origin` and/or asks.",
+                     "`git remote -v` shows git@example.com:o/r.git"):
+            with self.subTest(body=body):
+                self.assertIsNone(self.said(body))
+
+    def test_only_what_the_agent_says_in_this_turn(self):
+        bare = f"git remote set-url origin {self.URL}"
+        self.assertIsNone(self.stop(
+            self.user("x"), self.assistant(self.text(bare)), self.user(bare),
+            self.assistant(self.text("an answer"))))
+        self.assertIsNone(self.stop(self.user("x"), self.assistant(
+            self.tool("Bash", command=bare), self.text("done"))))
 
     def test_input_that_it_cannot_read(self):
         for payload in ("not json", "{}", '{"transcript_path": "/not/there"}'):

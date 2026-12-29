@@ -32,6 +32,9 @@
 #    it does not enforce an ask, 1 when it does. Without it the hook recognizes ZCode by
 #    its payload.
 #
+# 3. DENIED UNTIL IT NAMES THE REPOSITORY -- `git remote set-url` without `-C` or
+#    `--git-dir` and a full path. In the text of another program, such as `bash -c`, an ask.
+#
 # This file is for the shell because Claude Code runs a command when its hook fails. When
 # Python is missing, too old or stops with an error, it says that nothing was checked:
 # a silent allow looks the same as a clean check. The JSON is written by hand.

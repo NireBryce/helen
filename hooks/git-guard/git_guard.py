@@ -30,6 +30,9 @@ It reads the command as the shell does: quotes, escapes, comments, heredocs, sep
 
 3. ASK about what no status can settle (`ASKS`), such as a forced push.
 
+Before these steps it denies a `git remote set-url` that does not name its repository with
+a full path (`unnamed_repository`), whatever the state of the tree (§30 in helen's lessons).
+
 A deny wins over an ask. `stash push` is in neither list, because it moves work and does not
 drop it, and neither is `checkout <word>` when the word is a commit: git carries local
 changes over, or refuses.
@@ -661,6 +664,29 @@ ASKS = (
 )
 
 
+def unnamed_repository(git):
+    """Whether a command gives a remote a new URL without a full path to the repository. A
+    `cd` before it does not count: the command alone, pasted into another terminal, changes
+    the repository of that terminal."""
+    words = [arg for arg in git.args if not arg.startswith("-")]
+    if git.name != "remote" or words[:1] != ["set-url"]:
+        return False
+    given = [git.folder] if git.folder else []
+    # `options` has the value of an option before the option.
+    given += [value for value, option in zip(git.options, git.options[1:])
+              if option.text in ("-C", "--git-dir")]
+    given += [Word(option.text.split("=", 1)[1], option.sure) for option in git.options
+              if option.text.startswith("--git-dir=")]
+    return not any(word.sure and word.text.startswith(("/", "~/")) for word in given)
+
+
+UNNAMED = (
+    "'git remote set-url' changes the repository of the folder that it runs in, and git "
+    "prints nothing. In the wrong folder, the next push goes to another project. Write the "
+    "repository into the command, with its full path and no variable: git -C /full/path "
+    "remote set-url <name> <url>. Write it like this in a reply to the user too.")
+
+
 # ---- sorting the commands -------------------------------------------------
 
 # Programs that print or search, and run nothing that they are given.
@@ -1136,6 +1162,12 @@ def decide(payload):
             r"worktree|reflog|filter-repo|update-ref|read-tree|\bgc\b", command):
         return None
     line = Line(resolved(command))
+    unnamed = [step for kind, step in line.steps if kind == "git" and unnamed_repository(step)]
+    if unnamed:
+        # What is only in a text, such as that of `bash -c`, is not certain to be a command.
+        certain = any(git.sure for git in unnamed) or not asks_hold(payload)
+        return answer("deny" if certain else "ask",
+                      f"⚠️  git remote set-url WITHOUT A PATH: {UNNAMED}", UNNAMED)
     folder = payload.get("cwd") or os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()
     walk = Walk(folder)
     walk.go(line.steps)

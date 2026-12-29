@@ -59,6 +59,12 @@ stashes or branches.
 | `git reset --hard`, `git checkout .`, `git clean -f`, a forced `git checkout`, `git switch` or `git checkout-index`, `git checkout` with paths, `git restore` unless it only unstages, `git rm -f`, `git mv -f` | runs `git status`. If no changes would be lost, it allows the command. If some would be lost, it denies the command and lists them. If it cannot tell which repository the command is for, it asks you. It also asks you before a `git reset --hard` after which some commits would be in no branch, tag or remote branch |
 | a forced push, also with a `+` before the refspec, `push --mirror`, `push --prune`, deleting a remote branch, `branch -D`, `stash drop` and `clear`, `restore .` and `restore --worktree` when no change would be lost, `read-tree -u`, `worktree remove --force`, `filter-branch` and `filter-repo`, `reflog expire` and `delete`, `gc --prune=<when>`, `update-ref -d`, moving a branch that exists | asks you |
 
+The hook also denies `git remote set-url` when the command does not name the repository with a
+full path, as in `git -C /home/me/my-repo remote set-url origin <url>`. Without the path, git
+changes the remote of the folder that the command runs in, and prints nothing. A relative
+path, a path in a variable, or a `cd` before the command is not enough. The hook asks you
+instead when the command is in the text of another program, such as `bash -c`.
+
 One command can have several parts, such as `git stash pop && git reset --hard`. The hook
 counts what the earlier parts do: the files of a stash that comes back, a switch to another
 branch, and a `git reset` that moves the branch.
@@ -165,6 +171,20 @@ and the commands `open` and `land` of the skill `ship`.
 
 The hook reads the transcript of the session. If it cannot read the transcript, it does
 nothing.
+
+## `remote-path`
+
+An agent can tell you to run `git remote set-url`. If you paste it into the wrong terminal,
+it changes the remote of another repository, and your next push goes to the wrong place.
+`git-guard` does not see such a command, because the agent does not run it.
+
+`remote-path` runs when the agent ends its turn. If its reply has a `git remote set-url` with
+a URL and without a full path to the repository, the hook asks the agent once to give the
+command again with the path. You have the first reply on your screen by then, so use the
+corrected command that follows it.
+
+The hook has no settings. It reads the transcript of the session. If it cannot read the
+transcript, it does nothing.
 
 ## The rules
 
