@@ -57,7 +57,8 @@ another one needs a change to helen.
 2. **Read both texts, and find out why each one is as it is.** The commit is in the finding. In
    the repository, look for the commit that wrote the words, because the newest one can be a
    move: `git -C <repo> log -S'<words of the rule>' -- AGENTS.md`. For helen's text, use the
-   same command in `<helen>` with `-- portals AGENTS.md`.
+   same command in `<helen>` with `-- portals blocks AGENTS.md`, because the folder was
+   `blocks/` until 2026-12-29.
 
 3. **Choose one of these:**
 
