@@ -488,16 +488,17 @@ def local_source(path):
     return checkout, commit
 
 
-def check_links_free(target, replaced):
+def check_links_free(target, replaced, names=None):
     """Refuse before writing anything when a link's path is taken, unless it is
-    one of the paths that are about to be removed."""
+    one of the paths that are about to be removed. `names` are the skills to look at,
+    without it all of them."""
     directory = target.top / ".agents" / "skills"
     if not Path(os.path.realpath(directory)).is_relative_to(
             os.path.realpath(target.top)):
         sys.exit(f"{directory} points outside the repository")
     ours = Path(os.path.realpath(target.folder / "skills"))
-    taken = [str(link) for link in target.links()
-             if (link.is_symlink() or link.exists())
+    taken = [str(link) for link in target.links() if (names is None or link.name in names)
+             and (link.is_symlink() or link.exists())
              and Path(os.path.realpath(link.parent)) / link.name not in replaced
              and not Path(os.path.realpath(link)).is_relative_to(ours)]
     if taken:
@@ -506,6 +507,16 @@ def check_links_free(target, replaced):
                  + f"{target.local}, or delete a copy the shared skill "
                  "replaces, after moving what is specific to this repository "
                  f"to {target.folder}/skills/extensions/")
+
+
+def link_skill(target, link, skill):
+    if points_at(link, skill):
+        return
+    if link.is_symlink():
+        link.unlink()
+    link.parent.mkdir(parents=True, exist_ok=True)
+    link.symlink_to(os.path.relpath(os.path.realpath(skill), os.path.realpath(link.parent)))
+    print(f"linked {link.relative_to(target.top)}")
 
 
 def write_links(target):
@@ -520,13 +531,7 @@ def write_links(target):
             entry.unlink()
             print(f"unlinked {entry.relative_to(target.top)}")
     for link, skill in wanted.items():
-        if points_at(link, skill):
-            continue
-        if link.is_symlink():
-            link.unlink()
-        link.symlink_to(os.path.relpath(os.path.realpath(skill),
-                                        real_directory))
-        print(f"linked {link.relative_to(target.top)}")
+        link_skill(target, link, skill)
     claude = target.top / ".claude" / "skills"
     if not claude.exists() and not claude.is_symlink():
         claude.parent.mkdir(exist_ok=True)
@@ -2452,24 +2457,30 @@ def extension_of(target, name):
 def moved_text(text, old, new):
     """The lines of an extension for the end of a skill: without its title, each heading one
     level lower, and with the relative links of a file in another folder."""
-    lines, fenced = [], fence_lines(text)
+    lines, fenced, title = [], fence_lines(text), True
 
     def link(match):
         path = match[2]
-        if re.match(r"[a-z][a-z0-9+.-]*:|[#/<]", path):
+        if re.match(r"[a-z][a-z0-9+.-]*:|[#/]", path):
             return match[0]
-        return match[1] + os.path.relpath(old / path, new) + match[3]
+        path, mark, part = path.partition("#")
+        return match[1] + os.path.relpath(old / path, new) + mark + part + match[3]
 
     def with_links(part):
-        # `](path)`, also with a part of the page and a title, and `[label]: path`.
-        part = re.sub(r"(\]\()([^)#\s]+)((?:#[^)\s]*)?(?:\s+[\"'(][^)]*)?\))", link, part)
-        return re.sub(r"^( {0,3}\[[^\]]+\]:[ \t]+)([^#\s]+)(.*)$", link, part)
+        # `](path)`, also with a title, `](<my path>)`, and `[label]: path`, which is no
+        # footnote.
+        part = re.sub(r"(\]\()([^)<\s]+)((?:\s+[\"'(][^)]*)?\))", link, part)
+        part = re.sub(r"(\]\(<)([^>\n]+)(>)", link, part)
+        part = re.sub(r"^( {0,3}\[(?!\^)[^\]]+\]:[ \t]+)([^<\s]+)(.*)$", link, part)
+        return re.sub(r"^( {0,3}\[(?!\^)[^\]]+\]:[ \t]+<)([^>\n]+)(>.*)$", link, part)
     for number, line in enumerate(bare(text), 1):
         if number not in fenced:
-            if line.startswith("# ") and not any(lines):
+            if line.startswith("# ") and title:
+                title = False
                 continue
             line = re.sub(r"^(#{1,5}) ", r"#\1 ", line)
             line = with_code(line, with_links)
+        title = title and not line
         lines.append(line)
     return bare("\n".join(lines))
 
@@ -2499,12 +2510,16 @@ def fence_lines(text):
 
 
 def repository_name(target):
-    """`owner/name` of origin, or the name of the folder. The lock file keeps it, because a
-    clone or a fork can have another one."""
+    """`owner/name` of origin, or the name of the folder of the main worktree. The lock file
+    keeps it, because a fork can have another one. `portals sync --force` reads it again."""
     url = subprocess.run(["git", "remote", "get-url", "origin"], cwd=target.top,
                          capture_output=True, text=True).stdout.strip()
-    found = re.search(r"[/:]([\w.-]+/[\w.-]+?)(?:\.git)?/?$", url)
-    return found[1] if found else target.top.name
+    # Not a path on this computer, which says nothing to somebody else.
+    found = re.search(r"^(?:\w+://[^/]+/|[\w.-]+@[\w.-]+:)(?:.*/)?([\w.-]+/[\w.-]+?)(?:\.git)?/?$",
+                      url)
+    folder = Path(git("rev-parse", "--path-format=absolute", "--git-common-dir",
+                      cwd=target.top))
+    return found[1] if found else (folder.parent if folder.name == ".git" else folder).name
 
 
 def agents_file(top):
@@ -2833,11 +2848,25 @@ class PortalPlan:
                 if (top / shown).is_symlink() or not (top / shown).is_file()
                 or (top / shown).read_bytes() != content}
 
+    def given_up_skills(self):
+        """The names of the skills that sync compiled before, and does not any more."""
+        folder = self.managed.target.compiled.relative_to(self.managed.target.top)
+        return {Path(shown).relative_to(folder).parts[0] for shown in self.removed
+                if Path(shown).is_relative_to(folder)}
+
+    def links_above(self, shown):
+        """The folders of a compiled skill that are links. Its files would be written to
+        another folder through one, such as the copies in `skills/remote/`."""
+        target = self.managed.target
+        return [folder for folder in (target.top / shown).parents
+                if folder.is_relative_to(target.folder / "skills") and folder.is_symlink()]
+
     def in_the_way(self):
         """The files at the places of compiled skills that sync did not write."""
         top, owned = self.managed.target.top, self.managed.lock.get("files", {})
-        return [shown for shown in self.changed_skills() if shown not in owned
-                and ((top / shown).is_symlink() or (top / shown).exists())]
+        return [shown for shown in self.skills if self.links_above(shown)
+                or (shown in self.changed_skills() and shown not in owned
+                    and ((top / shown).is_symlink() or (top / shown).exists()))]
 
     def left_out(self):
         """The passages of the old file that the new one does not have."""
@@ -2938,6 +2967,8 @@ def write_portals_lock(managed, origin, portals, rules, files):
 def cmd_portals_sync(args):
     managed = managed_for(Target(args.repo), args.kind)
     managed.read()
+    if args.force:
+        managed.repository = repository_name(managed.target)
     top, edits = managed.target.top, managed.edited()
     if edits and not args.force:
         sys.exit("refusing to overwrite:\n  " + "\n  ".join(edits)
@@ -2955,8 +2986,10 @@ def cmd_portals_sync(args):
     if plan.in_the_way() and not args.force:
         sys.exit("already there and not made by sync:\n  " + "\n  ".join(plan.in_the_way())
                  + "\nMove what you need out of them. Then run portals sync with --force")
-    if managed.skills:
-        check_links_free(managed.target, ())
+    # `sync` links the other skills.
+    relinked = {*managed.skills, *plan.given_up_skills()} & set(managed.target.skills)
+    if relinked:
+        check_links_free(managed.target, (), relinked)
     # Nothing is refused from here on.
     for shown in plan.removed:
         (top / shown).unlink(missing_ok=True)
@@ -2968,6 +3001,9 @@ def cmd_portals_sync(args):
                 if any(path.name != CACHE for path in folder.iterdir()):
                     break
                 shutil.rmtree(folder)
+    for shown in plan.skills:
+        for folder in plan.links_above(shown):
+            folder.unlink()
     for shown, content in plan.changed_skills().items():
         path = top / shown
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -2993,8 +3029,9 @@ def cmd_portals_sync(args):
         **({"version": plan.setup.version} if plan.setup.version else {}),
         **compared(managed.lock, plan.at_locked_commit)}, plan.portals, plan.rules,
         [plan.place, *written])
-    if managed.skills or managed.target.compiled.parent.is_dir():
-        write_links(managed.target)
+    for link, skill in managed.target.links().items():
+        if link.name in relinked and skill.is_dir():
+            link_skill(managed.target, link, skill)
     if managed.skills:
         print(f"compiled {len(managed.skills)} skill(s)")
     print(f"synced {len(managed.names)} portal(s) from "

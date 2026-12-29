@@ -580,18 +580,62 @@ class CompiledSkillTest(PortalsBase):
 
     def test_the_links_of_an_extension(self):
         lines = {'[a](../../../docs/a.md "T")': "docs/a.md", "[r]: ../../../docs/b.md": "docs/b.md",
-                 "[c](c.md#x)": ".helen/skills/extensions/c.md"}
-        same = ["`[x](y.md)` and ``[x](`y`.md)``", "[h](#part)", "[m](mailto:x@example.invalid)"]
+                 "[c](c.md#x)": ".helen/skills/extensions/c.md",
+                 "[a](<../../../my docs/d.md>)": "my docs/d.md"}
+        same = ["[^1]: See the page.", "`[x](y.md)` and ``[x](`y`.md)``", "[h](#part)", "[m](mailto:x@example.invalid)"]
         write(self.extension, "\n\n".join([*lines, *same]) + "\n")
         self.ok("sync", "--all")
         text = self.skill()
         for line in same:
             self.assertIn(f"\n{line}\n", text)
-        found = re.findall(r"(?:^\[r\]: |^\[[ac]\]\()([^)#\s]+)", text, re.M)
+        found = re.findall(r"(?:^\[r\]: |^\[[ac]\]\(<?)([^)>#\n\"]*[^)>#\n\"\s])", text,
+                           re.M)
         self.assertEqual([os.path.normpath(self.folder / "skills/compiled/one" / path)
                           for path in found],
                          [str(self.repo / path) for path in lines.values()])
         self.assertIn('docs/a.md "T")', text)
+
+    def test_only_the_title_of_an_extension_goes(self):
+        write(self.extension, "# one here\n\n# Push\n\nText.\n")
+        self.ok("sync", "--all")
+        self.assertIn("\n## Push\n\nText.\n", self.skill())
+        self.assertNotIn("one here", self.skill())
+
+    def test_it_changes_no_link_of_another_skill(self):
+        said = self.sync("--force") if (self.folder / "skills/remote/one").exists() else ""
+        self.assertEqual(said, "")
+        self.configure_skills("")
+        self.sync()
+        self.assertFalse((self.repo / ".agents/skills").exists())
+        self.ok("sync")
+        link = self.repo / ".agents/skills/two"
+        link.unlink()
+        write(link / "SKILL.md", "Mine.\n")
+        self.configure_skills('skills = ["one"]')
+        self.sync()
+        self.assertEqual(self.skill("two"), "Mine.\n")
+        self.assertIn("Do it twice.", self.skill())
+
+    def test_a_folder_that_is_a_link(self):
+        self.ok("sync")
+        place = self.folder / "skills/compiled/one"
+        place.parent.mkdir()
+        place.symlink_to("../remote/one")
+        self.fails("already there and not made by sync", "portals", "sync")
+        self.sync("--force")
+        self.assertEqual((self.folder / "skills/remote/one/SKILL.md").read_text(), SKILL)
+        self.assertIn("Do it twice.", self.skill())
+        self.ok("check")
+
+    def test_the_name_of_a_repository_without_a_remote(self):
+        git(self.repo, "remote", "remove", "origin")
+        self.commit_on("2026-01-12", self.repo)
+        tree = self.tmp / "wt-fix"
+        git(self.repo, "worktree", "add", "-q", str(tree))
+        done = subprocess.run(["python3", str(HELEN), "sync", "--all"], cwd=tree, env=ENV,
+                              capture_output=True, text=True)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertIn("It is `repo`", (tree / ".agents/skills/one/SKILL.md").read_text())
 
     def test_what_is_in_the_way(self):
         self.ok("sync")
@@ -607,13 +651,13 @@ class CompiledSkillTest(PortalsBase):
         self.assertEqual((self.tmp / "outside.md").read_text(), "Outside.\n")
         self.assertFalse(place.is_symlink())
         self.ok("check")
-        # A folder where the link of a skill has to be.
-        link = self.repo / ".agents/skills/two"
+        # A folder where the link of a compiled skill has to be.
+        link = self.repo / ".agents/skills/one"
         link.unlink()
         write(link / "SKILL.md", "x\n")
         write(self.extension, EXTENSION + "More.\n")
         self.fails("already there and not made by sync", "portals", "sync")
-        self.assertNotIn("More.", self.skill())
+        self.assertNotIn("More.", place.read_text())
 
     def test_folders_that_are_gone_or_have_only_a_cache(self):
         self.ok("sync", "--all")
@@ -638,6 +682,8 @@ class CompiledSkillTest(PortalsBase):
         git(self.repo, "remote", "set-url", "origin", "https://example.com/you/fork")
         self.ok("check")
         self.assertNotIn("wrote", self.sync())
+        self.sync("--force")
+        self.assertIn("It is `you/fork`", self.skill())
 
     def test_what_cannot_be_compiled(self):
         self.ok("sync")

@@ -146,7 +146,9 @@ skills = ["boyscouting"]
 `portals sync` afterwards: `check` fails until you do.
 
 An agent can also use the compiled skill for work on another repository. The skill names your
-repository, and tells the agent to read the extension of the other one there.
+repository, and tells the agent to read the extension of the other one there. The name comes from
+the remote `origin`, and the lock file keeps it. After you rename the repository, run
+`portals sync --force`.
 
 The key `skills` is optional, and so is `agents`. The skill has to be in the list `skills` at the
 top of the file, and it needs an extension. helen refuses a skill that does not mark the
