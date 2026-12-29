@@ -1,0 +1,58 @@
+# Comparing two versions of `git-guard`
+
+_Last modified: 2026-12-29_
+
+<!-- block:llm-notice -- from .agents/blocks/llm-notice.md; edit it there -->
+
+> _An LLM (Claude, through Claude Code) wrote this page. The maintainer checks it, but mistakes can slip through._
+
+---
+
+<!-- /block:llm-notice -->
+
+This page explains how to find out whether a change to `git-guard` lets commands pass that it
+stopped before. The tests of the guard have only the commands that somebody thought of.
+
+## Contents
+
+- [Run the script](#run-the-script)
+- [When an answer is weaker on purpose](#when-an-answer-is-weaker-on-purpose)
+- [Extend it](#extend-it)
+
+## Run the script
+
+When you change `hooks/git-guard/`, run this script before you open the pull request:
+
+```sh
+python3 scripts/compare_guards.py
+```
+
+It writes 20,000 commands, asks the guard of your checkout and the one of `experimental` about
+each, and runs none of them. It fails when an answer allows more than before, or when the guard
+asks and leaves out a reason that it gave before. CI runs it for each pull request to
+`experimental`.
+
+Read the stricter answers too. The script does not fail for them, and a question that nobody
+needs costs attention.
+
+## When an answer is weaker on purpose
+
+Some corrections make the guard ask less, for example when it asked about a command without git.
+Read the commands that the script prints. If each weaker answer is right, say why in a commit
+message, in a line that starts with `Guard-weaker: `:
+
+```text
+Guard-weaker: a plain rm after a continued line is no git command
+```
+
+The script then prints the commands and succeeds. The line counts only for that branch.
+
+## Extend it
+
+The script finds only mistakes in commands that it can write. When a review finds a mistake that
+it missed, add the part that was missing, such as an option, to the lists at the top of
+`scripts/compare_guards.py`. `tests/test_compare_guards.py` plants mistakes in the guard, and
+checks that the script finds them.
+
+See also: [developing helen](developing.md) · [lessons learned](lessons-learned.md) ·
+[changing helen](00-INDEX.md)
