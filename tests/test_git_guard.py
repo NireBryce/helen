@@ -316,7 +316,9 @@ class GitGuardPreToolUse(GuardCase):
         # A word before `rm` that is not a program launcher may be git
         # through a variable or alias, so it is still checked.
         repo = self.repo()
-        for cmd in ('"$g" rm -f tracked.txt', "$GIT rm -rf ."):
+        # A backslash at the end of a line joins it with the next one.
+        for cmd in ('"$g" rm -f tracked.txt', "$GIT rm -rf .",
+                    '"$g" \\\nrm -f tracked.txt', "g \\\n  rm -f tracked.txt"):
             self.assertAsk(self.script, cmd, cwd=repo)
 
     def test_clean_tree_allows_silently(self):
