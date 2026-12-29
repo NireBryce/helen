@@ -324,7 +324,7 @@ class ReadmeTest(unittest.TestCase):
 class NoticeTest(unittest.TestCase):
     """The README, CONTRIBUTING.md, each chapter and each wiki page say near the top that an
     LLM wrote them.
-    factcheck's check `blocks` compares the text with `.agents/blocks/`."""
+    factcheck's check `portals` compares the text with `.agents/blocks/`."""
 
     def pages(self):
         yield "llm-notice-full", ROOT / "README.md"
@@ -344,7 +344,7 @@ class NoticeTest(unittest.TestCase):
 
     def test_the_check_of_the_text_is_on(self):
         config = tomllib.loads((ROOT / ".agents/factcheck").read_text())
-        self.assertEqual(config["blocks"]["dir"], ".agents/blocks")
+        self.assertEqual(config["portals"]["dir"], ".agents/blocks")
         for name in {name for name, _ in self.pages()}:
             self.assertTrue((ROOT / f".agents/blocks/{name}.md").is_file())
 
