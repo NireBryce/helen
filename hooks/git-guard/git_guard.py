@@ -210,7 +210,9 @@ class Reader:
     def finish(self, operator):
         """End the command that is being read, at an operator."""
         command = self.command
-        command.raw = self.text[self.start:self.position].strip()
+        # A backslash that only joins the operator to this line is no part of the command.
+        command.raw = re.sub(r"(?<!\\)((?:\\\\)*)\\$", r"\1",
+                             self.text[self.start:self.position].strip()).rstrip()
         if operator in ("(", ")", ";;", ";&", ";;&"):
             self.grouped = True
         joined = operator in ("|", "|&", "||", "&")

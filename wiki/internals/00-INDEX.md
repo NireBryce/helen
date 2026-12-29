@@ -32,6 +32,8 @@ These pages are for people and agents who change helen. Read
   `scripts/helen.py` do what.
 - [compiling-portals.md](compiling-portals.md) explains how `helen.py` compiles `AGENTS.md`,
   and why.
+- [comparing-guards.md](comparing-guards.md) explains how to find out whether a change to
+  `git-guard` lets more commands pass.
 - [design-notes.md](design-notes.md) gives the reasons for design decisions.
 - [lessons-learned.md](lessons-learned.md) lists past mistakes and the rules that
   prevent them.
