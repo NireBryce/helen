@@ -22,6 +22,7 @@ you are about to do.
 - [Before you change a workflow](#before-you-change-a-workflow)
 - [Before you write a test](#before-you-write-a-test)
 - [Before you write docs or a skill](#before-you-write-docs-or-a-skill)
+- [Before you give the user a command](#before-you-give-the-user-a-command)
 - [Add a lesson](#add-a-lesson)
 
 ## Before you write or change a skill's script
@@ -70,6 +71,10 @@ you are about to do.
 - **§13** No check judges the wording — Follow the skill `plain-prose` before you commit text that you wrote. Seen: 2026-12-26, the first version of the book and the wiki was committed without a read-through for "Writing plainly", and had to be rewritten (f0a6a22). Home: `AGENTS.md`; `plugins/docs-hygiene/skills/plain-prose/SKILL.md`. Enforced: none.
 - **§16** Another session can write the same skill — Search the open pull requests and the branches before you start, and again before the merge. Seen: 2026-12-26, two sessions wrote `record-a-lesson` at the same time, and one version had to be taken out again (315d816). Home: `.agents/skills/move-skill-to-helen/SKILL.md`. Enforced: none.
 - **§27** No repository is right by default — Find out when and why each repository changed a rule before you correct one of them, and do not assume that helen's wording is the right one. Seen: 2026-12-27, a review took helen's rule for descriptions of skills as the right one, and had not looked at the dates in `factcheck` and `nixos-configs` (2b9c3f7). Home: `AGENTS.md`. Enforced: none.
+
+## Before you give the user a command
+
+- **§30** A pasted command runs in the folder of that terminal — Name the repository in a command that changes one, with its full path, as in `git -C /full/path remote set-url origin <url>`. Seen: 2026-12-28, a reply showed `git remote set-url origin <url>` without a path. The user pasted it into the wrong terminal, and it changed `origin` of another repository. git printed nothing (faaded4). Home: `hooks/git-guard/git_guard.py`; `hooks/remote-path/remote-path-stop.py`. Enforced: the hooks `git-guard` and `remote-path`, for `git remote set-url`.
 
 ## Add a lesson
 
