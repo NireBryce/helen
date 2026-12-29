@@ -1,12 +1,14 @@
-# Notes for building the block compiler
+# Notes for compiling AGENTS.md from portals
 
 _Last modified: 2026-12-29_
 
 An LLM agent wrote this note for the agent that builds
 [#84](https://github.com/NireBryce/helen/issues/84), which has `helen.py` compile
-`AGENTS.md` and skills from shared and local blocks. The issue has the design. This note has
-what the issue leaves out: the reasons, and what was found in other repositories. The compiler
-for `AGENTS.md` exists since 2026-12-29 (`helen.py blocks`). The pilots have not started.
+`AGENTS.md` and skills from shared and local portals. The issue has the design, and calls them
+blocks. This note has what the issue leaves out: the reasons, and what was found in other
+repositories. The compiler for `AGENTS.md` exists since 2026-12-29 (`helen.py portals`). The
+pilot in `nixos-configs` is
+[pull request 881](https://github.com/NireBryce/nixos-configs/pull/881) there.
 
 Delete this file in the pull request that finishes the first pilot of #84. Where it disagrees
 with an issue or the code, follow the issue or the code.
@@ -15,21 +17,20 @@ with an issue or the code, follow the issue or the code.
 
 - [#84](https://github.com/NireBryce/helen/issues/84): the design.
 - [The text portal specification](https://github.com/NireBryce/text-portal/blob/main/SPEC.md),
-  version 1. It answers the two questions that the comment on #84 asks: a rule is a nested block
-  named `<block>.<rule>`, and a marker names the file to edit as `source="<path>"`.
-- [The chapter about blocks](../book/src/blocks.md), and
-  [compiling-blocks.md](../wiki/internals/compiling-blocks.md) about the code.
+  version 1. It answers the two questions that the comment on #84 asks: a rule is a nested portal
+  named `<portal>.<rule>`, and a marker names the file to edit as `source="<path>"`.
+- [The chapter about portals](../book/src/portals.md), and
+  [compiling-portals.md](../wiki/internals/compiling-portals.md) about the code.
 - [#75](https://github.com/NireBryce/helen/issues/75) and its comment: the package, and
   including factcheck in it. This can come last.
 
 ## Next step
 
-Do the pilot with "Writing plainly" in helen and in one other repository, with the skill
-[`sort-blocks`](../plugins/agent-workflow/skills/sort-blocks/SKILL.md). Two things are open:
+Finish the pilot in `nixos-configs`. Then two things are open:
 
 - **helen cannot compile its own `AGENTS.md` yet.** The lock file names the commit that the
-  blocks came from, and in helen that is the commit that is being written. Until then,
-  `tests/test_blocks.py` compares the rules of `AGENTS.md` with `blocks/write-plainly.md`.
+  portals came from, and in helen that is the commit that is being written. Until then,
+  `tests/test_portals.py` compares the rules of `AGENTS.md` with `portals/write-plainly.md`.
 - **Skills are not compiled.** Step 3 of #84 needs it: `sync` has to write a compiled skill to
   another folder than `skills/remote/`, and to change the link in `.agents/skills/`.
 
@@ -43,9 +44,9 @@ Do the pilot with "Writing plainly" in helen and in one other repository, with t
 - **A finding in place of a rule about which repository wins.** When the dates do not settle a
   difference, or the text of the repository is newer, helen prints a finding that a person and
   an agent can both use. The user left open whether this needs a skill or an entry in
-  `AGENTS.md`. The issue proposes the skill `sort-blocks`, which each finding names.
-- **"Block" can stay the name.** The user considered another name because it is easier to say,
-  and sees no practical difference while the format is the same.
+  `AGENTS.md`. The skill `sort-portals` is named by each finding.
+- **helen calls them portals, and the markers keep the keyword `block`** (2026-12-29). On
+  2026-12-28 the user had left the name open.
 
 ## Ideas that were dropped
 

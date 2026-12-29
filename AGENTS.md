@@ -29,11 +29,11 @@ below are for changes to helen.
 | --- | --- |
 | `plugins/<plugin>/skills/<name>/` | one shared skill: `SKILL.md`, and `scripts/` when it needs them |
 | `.agents/skills/<name>/` | a link to each shared skill, and as real directories the skills for work on helen itself, which are not synced or published |
-| `scripts/helen.py` | `list`, `add`, `sync`, `check`, `actions`, `templates`, `hooks`, `rules`, `checks` and `blocks`; its docstring defines a repo's config folder |
+| `scripts/helen.py` | `list`, `add`, `sync`, `check`, `actions`, `templates`, `hooks`, `rules`, `checks` and `portals`; its docstring defines a repo's config folder |
 | `hooks/<name>/` | the scripts of one Claude Code hook, which `helen.py hooks sync` writes |
 | `rules/` | the rules that `helen.py rules sync` writes |
 | `checks/` | the check scripts that `helen.py checks sync` writes |
-| `blocks/` | the shared passages of an `AGENTS.md`, which `helen.py blocks sync` compiles with those of a repository |
+| `portals/` | the shared passages of an `AGENTS.md`, which `helen.py portals sync` compiles with those of a repository |
 | `templates/` | the templates for pull requests and issues that `helen.py templates sync` writes |
 | `actions/` | the GitHub Actions workflows that `helen.py actions sync` writes, as templates, and `pins.toml`, the version of each action |
 | `scripts/stamp.py` | sets the version and the date of each skill that changed, and the version of helen |
@@ -245,16 +245,16 @@ back to that repo.
 - Give the file a name that Python can import, with `#: path: `, because a repository's own
   scripts can use its functions.
 
-## Files in `blocks/`
+## Files in `portals/`
 
-- Each file is one block. Put each rule in a nested block, `<!-- block:<file>.<rule> -->`, so
+- Each file is one portal. Put each rule in a nested portal, `<!-- block:<file>.<rule> -->`, so
   that a repository can replace or drop it. The heading and the introduction are a rule too,
-  because a repository can have the block under another heading. Keep a rule's name when its text changes, because
-  the files and settings of other repositories use it.
-- The markers follow the [text portal
-  specification](https://github.com/NireBryce/text-portal/blob/main/SPEC.md).
+  because a repository can have the portal under another heading. Keep a rule's name when its
+  text changes, because the files and settings of other repositories use it.
+- The markers have the keyword `block`, as the [text portal
+  specification](https://github.com/NireBryce/text-portal/blob/main/SPEC.md) says.
 - helen's own `AGENTS.md` is not compiled (as of 2026-12-29). Change a rule of "Writing
-  plainly" here and in `blocks/write-plainly.md` together. `tests/test_blocks.py` compares them.
+  plainly" here and in `portals/write-plainly.md` together. `tests/test_portals.py` compares them.
 
 ## Files in `templates/`
 

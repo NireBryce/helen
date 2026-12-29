@@ -32,7 +32,7 @@ for a hook, because they would make each `git` command act on the wrong reposito
 
 `list`, `add`, `sync` and `check` handle the skills. `check` also checks the other files,
 and `sync --all` also updates them. `actions`, `templates`, `hooks`, `rules` and `checks`
-share one set of functions, and `blocks` has [its own](compiling-blocks.md). The table `KINDS`
+share one set of functions, and `portals` has [its own](compiling-portals.md). The table `KINDS`
 has a `Kind` object for each, with its table name, its folder in helen, the path of its copies,
 and a function that finds such files in another repository. For a new type of file, add a
 `Kind`, and describe it in the book, or `tests/test_docs.py` fails.
