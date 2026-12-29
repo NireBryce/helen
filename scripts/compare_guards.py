@@ -19,9 +19,11 @@ The script fails when an answer is weaker. When that is on purpose, such as for 
 nobody needs, write a line in the message of a commit on the branch, after you have read the
 commands that the script prints:
 
-  Guard-weaker: <why it is right>
+  Guard-weaker: <key> <why it is right>
 
-The script then prints the commands and succeeds. The line counts only for that branch.
+The script prints the key. It stands for exactly these weaker answers, so another change of the
+guard that makes more of them weaker needs a new line. The line counts only for that branch, and
+only without --count and --seed, because these give other commands.
 
 Answers that are stricter do not fail, because a new rule needs them. The script prints how many
 there are, and examples. Read them, because a question that nobody needs costs attention.
@@ -35,6 +37,7 @@ goes to. The same seed gives the same commands.
 Exit status: 0 when no answer is weaker or the branch says why, 1 when one is, 2 on wrong use.
 """
 import argparse
+import hashlib
 import importlib.util
 import json
 import os
@@ -54,7 +57,9 @@ SIMPLE = "simple-"
 RANK = {"": 0, "ask": 1, "deny": 2}
 # Long enough to tell the reasons of the guard apart, and without the names in them.
 REASON_START = 30
-DELIBERATE = re.compile(r"^Guard-weaker: *(\S.*)$", re.M)
+DELIBERATE = re.compile(r"^Guard-weaker: *([0-9a-f]{10}) +(\S.*)$", re.M)
+# The folders have no name that the guard could take for a word of git, such as `clean`.
+FOLDERS = {"dirty": "one", "clean": "two"}
 
 
 def load(path, name=None):
@@ -76,15 +81,19 @@ def load(path, name=None):
 SUBCOMMANDS = (
     "reset --hard", "reset --hard HEAD~1", "reset --hard x", "reset --merge", "checkout .",
     "checkout -f main", "checkout -f x", "checkout -- f", "checkout HEAD f", "checkout x -- f",
-    "checkout x -- new",    "checkout -B x", "checkout-index -f -a", "switch -C x", "switch -f main",
-    "switch --discard-changes main", "clean -f", "clean -fd", "clean -fdx",
-    "clean -fx ignored", "clean -fX", "restore f",
-    "restore .", "restore --worktree f", "restore --staged f", "rm -f f", "mv -f f g",
+    "checkout x -- new", "checkout --theirs f",
+    "checkout --pathspec-from-file=list",    "checkout -B x", "checkout-index -f -a", "switch -C x", "switch -f main",
+    "switch --discard-changes main", "switch --force-create x", "clean -f", "clean -fd", "clean -fdx",
+    "clean -fx ignored", "clean -fX", "clean -fd -e a", "restore f",
+    "restore .", "restore --worktree f", "restore --staged f",
+    "restore -SW f", "restore --source x f", "restore --pathspec-from-file=list", "rm -f f", "mv -f f g",
     "read-tree -u HEAD~1", "read-tree --reset -u x", "push --force", "push -f",
     "push origin +main", "push --force-with-lease", "push origin --delete x", "push origin :x",
+    "push origin --delete main", "push --del origin x",
     "push --mirror", "push --prune", "branch -D x", "branch -d -f x", "branch -f x",
     "branch -M x", "branch -C main x", "stash drop", "stash clear", "stash pop",
-    "stash pop && git checkout .", "update-ref -d refs/heads/x",
+    "stash pop && git checkout .", "stash branch y && git reset --hard",
+    "reset --soft x && git reset --hard", "update-ref -d refs/heads/x",
     "update-ref refs/heads/x main", "reflog expire --all", "reflog delete HEAD@{1}",
     "gc --prune=now", "filter-branch x", "filter-repo --force", "worktree remove --force x",
     "remote set-url origin x:y", "remote update", "remote -v", "submodule foreach", "status",
@@ -242,7 +251,7 @@ def batches(count, seed=0):
 def all_answers(hooks, seeds):
     """The answers of the filled-in hooks in a folder to each batch."""
     with tempfile.TemporaryDirectory(prefix="compare-guards-") as scratch:
-        places = {name: f"{scratch}/{name}" for name in ("dirty", "clean")}
+        places = {state: f"{scratch}/{folder}" for state, folder in FOLDERS.items()}
         for name, place in places.items():
             make_repository(Path(place), name == "dirty")
         with ProcessPoolExecutor() as pool:
@@ -299,8 +308,15 @@ def scripts_here(repo):
     return {path.name: path.read_text() for path in sorted((repo / HOOK).glob("*.py"))}
 
 
+def key_of(rows):
+    """Names these weaker answers, without the parts of a reason that can differ."""
+    parts = sorted([command, where, before[0], after[0], before[1][:REASON_START],
+                    after[1][:REASON_START]] for command, where, before, after in rows)
+    return hashlib.sha256(json.dumps(parts).encode()).hexdigest()[:10]
+
+
 def deliberate(repo, base):
-    """What the commits of the branch say about weaker answers."""
+    """[(key, reason)] of what the commits of the branch say about weaker answers."""
     return DELIBERATE.findall(git(repo, "log", "--no-show-signature", "--format=%B",
                                   f"{base}..HEAD"))
 
@@ -339,14 +355,14 @@ def main():
     show("weaker", found["weaker"], args.show)
     if not found["weaker"]:
         return 0
-    reasons = deliberate(ROOT, base)
-    for reason in reasons:
+    key = key_of(found["weaker"])
+    reason = dict(deliberate(ROOT, base)).get(key)
+    if reason:
         print(f"on purpose: {reason}")
-    if not reasons:
-        print("Correct the guard. If each weaker answer is right, say why in a commit message, "
-              "in a line\nthat starts with `Guard-weaker: `. The text at the top of this script "
-              "has the rules")
-    return 0 if reasons else 1
+        return 0
+    print("Correct the guard. If each weaker answer is right (--show prints more of them), "
+          f"write this line\nin a commit message:\n  Guard-weaker: {key} <why it is right>")
+    return 1
 
 
 if __name__ == "__main__":

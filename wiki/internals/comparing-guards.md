@@ -41,13 +41,14 @@ needs costs attention.
 A new rule can take the place of another reason, because the guard gives only one, apart from
 the one about a URL. Some corrections make the guard ask less, for example when it asked about a command without git.
 Read the commands that the script prints. If each weaker answer is right, say why in a commit
-message, in a line that starts with `Guard-weaker: `:
+message, with the key that the script prints:
 
 ```text
-Guard-weaker: a plain rm after a continued line is no git command
+Guard-weaker: 3f0c9a41be a plain rm after a continued line is no git command
 ```
 
-The script then prints the commands and succeeds. The line counts only for that branch.
+The script then succeeds. The key stands for exactly the weaker answers that you read. When a
+later commit makes other answers weaker, the script fails again and prints another key.
 
 ## Extend it
 

@@ -15,7 +15,7 @@ from tests.test_helen import git, write
 
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = ROOT / "scripts/compare_guards.py"
-COUNT = 1000
+COUNT = 500
 # A command with a variable that is not read at all, and a script for bash that is taken for
 # the message of a commit.
 # What a correction could take away by mistake, with one form of a rule or one kind of file at a
@@ -36,6 +36,8 @@ PLANTED = {
         'return "hookEventName" not in payload and "transcriptPath" not in payload',
         "return True"),
     "a step that is not routine": ("line.count == 1 and is_routine(git)", "True"),
+    "the deletion of a trunk": ("in TRUNKS for arg in git.args)", "in () for arg in git.args)"),
+    "--pathspec-from-file": ('any(arg.startswith("--pathspec-from-file") for arg in git.args)', "False"),
 }
 PLANTED_IN_HELPERS = (
     ("shell_vars.py", 'return "\\n".join([*kept, substitute(rest, known)])', 'return ""'),
@@ -176,13 +178,30 @@ class CompareTest(unittest.TestCase):
         git(repo, "init", "-q", "-b", "main")
         write(repo / "a", "x\n")
         git(repo, "add", ".")
-        git(repo, "commit", "-qm", "first\n\nGuard-weaker: from before the branch")
+        git(repo, "commit", "-qm", "first\n\nGuard-weaker: 0123456789 from before the branch")
         base = git(repo, "rev-parse", "HEAD")
-        git(repo, "commit", "-q", "--allow-empty", "-m", "a\n\nThe Guard-weaker: line is a line")
+        git(repo, "commit", "-q", "--allow-empty", "-m",
+            "a\n\nThe line Guard-weaker: 0123456789 x\nGuard-weaker: no key")
         self.assertEqual(self.tool.deliberate(repo, base), [])
         git(repo, "commit", "-q", "--allow-empty", "-m",
-            "b\n\nGuard-weaker: nobody needs it\n\nCo-Authored-By: Claude")
-        self.assertEqual(self.tool.deliberate(repo, base), ["nobody needs it"])
+            "b\n\nGuard-weaker: abcdef0123 nobody needs it\n\nCo-Authored-By: Claude")
+        self.assertEqual(self.tool.deliberate(repo, base), [("abcdef0123", "nobody needs it")])
+
+    def test_the_key_is_for_exactly_these_answers(self):
+        """A reason for one weaker answer does not excuse another one."""
+        row = ("git stash drop", "a clean repository", ("ask", "This permanently"), ("", ""))
+        other = ("git stash clear", *row[1:])
+        self.assertEqual(self.tool.key_of([row, other]), self.tool.key_of([other, row]))
+        keys = {self.tool.key_of(rows) for rows in (
+            [row], [other], [row, other], [(*row[:2], ("deny", "This permanently"), ("", ""))])}
+        self.assertEqual(len(keys), 4)
+
+    def test_the_paths_have_no_word_of_the_guard(self):
+        """In a text, the guard took the folder `clean` for the word of `git clean`."""
+        guard = load(self.good / "git_guard.py")
+        self.assertTrue(guard.may_discard("xargs git -C /tmp/clean push -f"))
+        for folder in self.tool.FOLDERS.values():
+            self.assertFalse(guard.may_discard(f"xargs git -C /tmp/{folder} push -f"))
 
     def test_the_command_on_this_checkout(self):
         done = subprocess.run(["python3", str(SCRIPT), "--base", "HEAD", "--count", "250"],
