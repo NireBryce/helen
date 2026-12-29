@@ -1,6 +1,6 @@
 """The test cases of the text portal specification, against the reader in helen.py.
 
-The specification is https://github.com/NireBryce/text-portal. tests/text_portals/ holds a
+The specification is https://github.com/NireBryce/text-portal. tests/text_portal/ holds a
 copy of two of its files of cases, and source.json there names the commit and the hash of
 each. To update the copy, take the files from a newer commit, and write both to source.json.
 
@@ -14,7 +14,7 @@ from pathlib import Path
 
 from tests.test_docs import HELEN, load
 
-CASES = Path(__file__).resolve().parent / "text_portals"
+CASES = Path(__file__).resolve().parent / "text_portal"
 
 
 def cases(name):

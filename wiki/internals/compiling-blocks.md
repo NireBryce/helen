@@ -25,7 +25,7 @@ commands do.
 
 - `portals_in` reads the markers in a Markdown file, by the [text portal
   specification](https://github.com/NireBryce/text-portal/blob/main/SPEC.md). `PORTALS` is the
-  version that it follows. `tests/test_text_portals.py` runs the cases of the specification.
+  version that it follows. `tests/test_text_portal.py` runs the cases of the specification.
 - A `Blocks` object has the shared and the local texts. `check_names` refuses a name that leads
   to nothing, and `compiled` returns the text of `AGENTS.md`.
 - `BlockPlan` is the counterpart of `Plan`. Its method `adopt` takes the marked text out of an
