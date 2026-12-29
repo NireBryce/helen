@@ -74,7 +74,7 @@ you are about to do.
 
 ## Before you give the user a command
 
-- **§30** A pasted command runs in the folder of that terminal — Name the repository in a command that changes one, with its full path, as in `git -C /full/path remote set-url origin <url>`. Seen: 2026-12-28, a reply showed `git remote set-url origin <url>` without a path. The user pasted it into the wrong terminal, and it changed `origin` of another repository. git printed nothing (faaded4). Home: `hooks/git-guard/git_guard.py`; `hooks/remote-path/remote-path-stop.py`. Enforced: the hooks `git-guard` and `remote-path`, for `git remote set-url`.
+- **§30** [A pasted command runs in the folder of that terminal](lessons-learned/30-a-pasted-command-runs-in-the-folder-of-that-terminal.md) — Name the repository in a command that changes one, with its full path, as in `git -C /full/path remote set-url origin <url>`. Seen: 2026-12-28, an agent gave the user `git remote set-url origin git@github.com:NireBryce/helen.git` to correct a typo in helen's `origin`. The user pasted it into a terminal that was open in `nixos-configs`. The `origin` of `nixos-configs` then pointed to helen, helen kept the typo, and git printed nothing (faaded4). Home: `hooks/git-guard/git_guard.py`; `hooks/remote-path/remote-path-stop.py`. Enforced: the hooks `git-guard` and `remote-path`, for `git remote set-url`.
 
 ## Add a lesson
 
