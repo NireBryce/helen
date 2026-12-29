@@ -33,14 +33,14 @@ COMMAND = re.compile(
     r"\bgit(?P<options>(?:[ \t]+-" + WORD
     + r"(?:[ \t]+(?!-|remote[ \t]+set-url\b)" + WORD + r")?)*)"
     r"[ \t]+remote[ \t]+set-url(?:[ \t]+--?[a-z]+)*[ \t]+['\"]?\w[\w./-]*['\"]?[ \t]+"
-    r"(?=" + WORD + r")['\"]?(?:(?P<variable>\$)|[^\s`'\"]*[:/])")
+    r"(?=" + WORD + r")['\"]?(?:\$|[^\s`'\"]*[:/])")
 # `<` is for a placeholder, as in `-C <repo>`.
 FULL_PATH = re.compile(
     r"""(?:^|\s)(?:-C[ \t]+|--git-dir[= \t]+)['"]?(?:/|~/|\$HOME/|\$\{HOME\}/|<)""")
-# In a script, both the path and the URL can be variables. Nobody pastes such a line alone.
-# `$PWD` and `$(pwd)` are the folder of the terminal, and name no repository.
+# A path that starts with a variable, as in a script. When the variable is empty, git takes the
+# folder of the terminal.
 PATH_IN_VARIABLE = re.compile(
-    r"""(?:^|\s)(?:-C[ \t]+|--git-dir[= \t]+)['"]?\$\{?(?!(?:OLD)?PWD\b)[A-Za-z_]""")
+    r"""(?:^|\s)(?:-C[ \t]+|--git-dir[= \t]+)['"]?\$(?:\{(\w+)\}|(\w+))""")
 # Claude Code writes the message of a hook that stops a turn as an entry of the user.
 FEEDBACK = "Stop hook feedback:"
 REMINDER = (
@@ -83,11 +83,24 @@ def last_turn(entries):
             for block in blocks_of(entry)]
 
 
+def is_set_before(options, before):
+    """Whether the path of a command is a variable that the text before it sets to a full path,
+    or to several ones in a loop."""
+    found = PATH_IN_VARIABLE.search(options)
+    if not found:
+        return False
+    name, full = re.escape(found[1] or found[2]), r"""['"]?(?:/|~/|\$HOME/|\$\{HOME\}/)"""
+    values = re.findall(rf"(?:^|[\s;`(])(?:{name}=|for[ \t]+{name}[ \t]+in[ \t]+)(\S*)", before)
+    # The last value counts.
+    return bool(values and re.match(full, values[-1]))
+
+
 def lacks_path(text):
     # A backslash at the end of a line joins it to the next one.
+    text = text.replace("\\\n", " ")
     return any(not FULL_PATH.search(match["options"])
-               and not (match["variable"] and PATH_IN_VARIABLE.search(match["options"]))
-               for match in COMMAND.finditer(text.replace("\\\n", " ")))
+               and not is_set_before(match["options"], text[:match.start()])
+               for match in COMMAND.finditer(text))
 
 
 def stopped_by_others(entries):

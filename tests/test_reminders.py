@@ -365,6 +365,17 @@ class RemotePathTest(StopCase):
                         'git remote set-url origin "$URL"',
                         "git remote set-url origin $URL",
                         f'git -C "$repo" remote set-url origin {self.URL}',
+                        # Nothing says what the variable is. An empty one is the folder of the
+                        # terminal.
+                        'git -C "$repo" remote set-url origin "$URL"',
+                        'git -C "$repo" remote set-url origin "$BASE/x.git"',
+                        'git -C "${repo:-.}" remote set-url origin "$URL"',
+                        'repo=.\ngit -C "$repo" remote set-url origin "$URL"',
+                        'repo=$(pwd)\ngit -C "$repo" remote set-url origin "$URL"',
+                        'repo=/srv/r\nrepo=x\ngit -C "$repo" remote set-url origin "$URL"',
+                        'other_repo=/srv/r\ngit -C "$repo" remote set-url origin "$URL"',
+                        'git -C "$repo" remote set-url origin "$URL"\nrepo=/srv/r',
+                        'for repo in *; do git -C "$repo" remote set-url origin "$url"; done',
                         'git -C "$(pwd)" remote set-url origin "$URL"',
                         'git -C $PWD remote set-url origin "$URL"',
                         'git -C "${PWD}/x" remote set-url origin "$URL"',
@@ -388,7 +399,11 @@ class RemotePathTest(StopCase):
                      "Its form is `git remote set-url <name> https://example.com/o/r.git`.",
                      "A bare git remote set-url didn't print it, so the repo's src/x is wrong.",
                      "It denies git remote set-url (see docs/x.md).",
-                     'for repo in *; do git -C "$repo" remote set-url origin "$url"; done',
+                     f'repo=/srv/r\ngit -C "$repo" remote set-url origin {self.URL}',
+                     'repo="$HOME/r"; git -C "${repo}" remote set-url origin "$BASE/x.git"',
+                     'repo=~/r\ncd /tmp\ngit --git-dir="$repo/.git" remote set-url origin $URL',
+                     'for repo in /srv/a /srv/b; do\n  git -C "$repo" remote set-url origin '
+                     '"$url"\ndone',
                      f'Run `git -C "${{HOME}}/r" remote set-url origin {self.URL}`.',
                      "The guard stops a bare `git remote set-url origin` and/or asks.",
                      "`git remote -v` shows git@example.com:o/r.git"):
