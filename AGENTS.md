@@ -37,6 +37,7 @@ below are for changes to helen.
 | `templates/` | the templates for pull requests and issues that `helen.py templates sync` writes |
 | `actions/` | the GitHub Actions workflows that `helen.py actions sync` writes, as templates, and `pins.toml`, the version of each action |
 | `scripts/stamp.py` | sets the version and the date of each skill that changed, and the version of helen |
+| `scripts/compare_guards.py` | compares the answers of `git-guard` with those of the base branch, on generated commands |
 | `scripts/update_pins.py` | finds newer versions of the actions in `pins.toml`, and checks them against security advisories; `.github/workflows/update-pins.yml` runs it each day |
 | `.agents/blocks/`, `.agents/factcheck` | the texts of the notice that an LLM wrote a page, and the settings of factcheck |
 | `tests/` | the tests, and the checks on each skill's shape and on the docs |
@@ -230,7 +231,8 @@ back to that repo.
 - `#: on: PreToolUse Bash 30` says when a script runs: the event, the tools, and the limit
   in seconds. A script beside it that has no such line is a helper.
 - A guard that fails has to say so. `tests/test_git_guard.py` runs the script as sync
-  writes it. When you change what the guard decides, add the case there first.
+  writes it. When you change what the guard decides, add the case there first. Then run
+  `python3 scripts/compare_guards.py`, which finds answers that got weaker.
 - Say in a comment what the guard enforces, not what got past it.
 - A rule holds in any repository, starts with `paths:`, and is short, because Claude Code
   reads all of it for each matching file.

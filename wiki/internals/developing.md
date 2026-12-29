@@ -1,6 +1,6 @@
 # Developing helen
 
-_Last modified: 2026-12-28_
+_Last modified: 2026-12-29_
 
 <!-- block:llm-notice -- from .agents/blocks/llm-notice.md; edit it there -->
 
@@ -76,10 +76,9 @@ change your real repository.
 ## What CI runs
 
 `.github/workflows/check.yml` runs for each pull request and each push to `experimental`
-or `main`. It
-runs the tests with two versions of Python, and factcheck on the docs. For a pull request,
+or `main`. It runs the tests with two versions of Python, and factcheck. For a pull request,
 it also runs `scripts/stamp.py check`, which fails when a shared file changed and its
-version did not.
+version did not. `guard.yml` runs [`scripts/compare_guards.py`](comparing-guards.md).
 
 `.github/workflows/promotion.yml` fails for a pull request to `main` that does not come from
 `experimental` and is not a security fix.
