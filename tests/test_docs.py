@@ -26,7 +26,7 @@ SCRIPTS = sorted([*ROOT.glob("plugins/*/skills/*/scripts/*.py"),
 # The chapter about each kind of file, and the commands of helen.py that are not kinds.
 CHAPTERS = {"actions": "workflows.md", "templates": "templates.md",
             "hooks": "hooks-and-rules.md", "rules": "hooks-and-rules.md",
-            "checks": "checks.md"}
+            "checks": "checks.md", "blocks": "blocks.md"}
 ROW = re.compile(r"^\| (.+?) \|", re.M)
 CODE = re.compile(r"`` (.+?) ``|`((?:\\`|[^`])+)`")
 
@@ -157,8 +157,9 @@ class BookTest(unittest.TestCase):
         sources = section(text, "## Sources")
         for kind in self.helen.KINDS.values():
             self.assertRegex(text, rf"\| `\[{kind.name}\]` \| `{kind.listing}` \|")
+            # A kind without `find` comes only from helen, and has no key for a source.
             self.assertEqual(set(kind.defaults) - {kind.listing, "pins"},
-                             first_cells(sources) & set(kind.defaults))
+                             first_cells(sources) & set(kind.defaults) if kind.find else set())
             self.assertEqual(wrong_defaults(sources, kind.defaults), [])
         self.assertLessEqual({"skills", "source", "ref"},
                              first_cells(section(text, "## `config.toml`")))
@@ -167,7 +168,7 @@ class BookTest(unittest.TestCase):
         source, text = HELEN.read_text(), self.chapters["commands.md"]
         self.assertEqual(
             set(re.findall(r'(?:commands|parts)\.add_parser\(\s*"([a-z]+)"', source))
-            | {"compare"}, {"list", "add", "sync", "check", "compare"})
+            | {"compare"}, {"list", "add", "sync", "check", "compare", "decide"})
         options = set(re.findall(r'add_argument\("(--[a-z]+)"', source))
         self.assertIn("--seen", options)
         self.assertEqual(options, {cell.split(" ")[0] for cell in first_cells(

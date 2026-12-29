@@ -36,7 +36,7 @@ Choose one of these ways to give your agents helen's skills:
 | [Install the plugin](#install-the-claude-code-plugin) | you use Claude Code, and want the skills in every repository on your computer | nothing |
 
 You can write extensions and settings with all three. To get workflows, templates, hooks,
-rules and checks, you have to use the first way.
+rules, checks and blocks, you have to use the first way.
 
 ### Copy the skills into a repository
 
@@ -124,6 +124,7 @@ python3 .helen/helen.py templates sync --update
 python3 .helen/helen.py hooks sync --update
 python3 .helen/helen.py rules sync --update
 python3 .helen/helen.py checks sync --update
+python3 .helen/helen.py blocks sync --update
 ```
 
 `--update` takes the newest commit of helen's branch `main`. helen has no releases.
@@ -140,11 +141,13 @@ To remove helen from your repository:
    is not listed.
 2. Run `sync` for workflows, templates, hooks, rules and checks. It deletes the files, and
    removes the entries of the hooks from the settings of Claude Code.
-3. Set `skills = []`, and run `helen.py sync`. It deletes the copies of the skills and
+3. If you use blocks, set `agents = []`, and run `blocks sync`. Your `AGENTS.md` stays as it
+   is, and you can delete the comments that mark the blocks.
+4. Set `skills = []`, and run `helen.py sync`. It deletes the copies of the skills and
    the links to them.
-4. Move the skills in `.helen/skills/local/` to `.agents/skills/`, and replace the links
+5. Move the skills in `.helen/skills/local/` to `.agents/skills/`, and replace the links
    there.
-5. Delete `.helen/`. Delete the link `.claude/skills` if you have no other skills.
+6. Delete `.helen/`. Delete the link `.claude/skills` if you have no other skills.
 
 helen does not undo the versions of actions that `actions sync` set in your own
 workflows.

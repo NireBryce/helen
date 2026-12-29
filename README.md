@@ -23,7 +23,8 @@ skills are developed for use across several repos. Each repo keeps only what is 
 to it: an extension to a shared skill, or a skill no other repo needs.
 
 helen also has GitHub Actions workflows, templates for pull requests and issues, hooks and
-rules for Claude Code, and scripts that check a repo.
+rules for Claude Code, scripts that check a repo, and passages for an `AGENTS.md` that
+several repos share.
 
 This README is an overview. [The book](book/src/introduction.md) is the manual, with a
 walk-through and a reference for every command, setting and message. [The
@@ -49,7 +50,8 @@ helen groups its skills into plugins, one for each kind of work:
 
 [The skills](book/src/skills.md) lists every skill with its scripts and settings. The book also
 lists the [workflows](book/src/workflows.md), the [templates](book/src/templates.md),
-the [hooks and rules](book/src/hooks-and-rules.md), and the [checks](book/src/checks.md).
+the [hooks and rules](book/src/hooks-and-rules.md), the [checks](book/src/checks.md), and the
+[blocks of `AGENTS.md`](book/src/blocks.md).
 
 ## Start
 

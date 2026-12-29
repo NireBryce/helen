@@ -1,6 +1,6 @@
 # Design notes
 
-_Last modified: 2026-12-28_
+_Last modified: 2026-12-29_
 
 <!-- block:llm-notice -- from .agents/blocks/llm-notice.md; edit it there -->
 
@@ -76,7 +76,7 @@ differences. A user could lose a schedule, a permission or a message without not
 
 ## Each table has its own lock file
 
-Workflows, templates, hooks, rules and checks each have a lock file, so a repository can
+Workflows, templates, hooks, rules, checks and blocks each have a lock file, so a repository can
 update one of them and leave the others at their commit (c2746bc, e6bc9e3).
 
 ## Rules go into a separate folder

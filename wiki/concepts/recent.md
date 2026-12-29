@@ -1,6 +1,6 @@
 # Recent concepts
 
-_Last modified: 2026-12-27_
+_Last modified: 2026-12-29_
 
 <!-- block:llm-notice -- from .agents/blocks/llm-notice.md; edit it there -->
 
@@ -18,11 +18,30 @@ _Last swept for new concepts: 2026-12-26_
 
 ## Entries
 
+### Block
+_Introduced: 2026-12-29 · Checked: 2026-12-29_
+
+A block is a passage of an `AGENTS.md` that has a file of its own. A shared block comes from
+helen and consists of named rules. A local block belongs to one repository, and can replace a
+rule. `blocks sync` compiles the file from both.
+
+Where: `scripts/helen.py`, `book/src/blocks.md`
+Anchor: `class Blocks`
+
+### Finding
+_Introduced: 2026-12-29 · Checked: 2026-12-29_
+
+A finding says that the text of a repository and helen's text for the same rule differ, and that
+helen cannot tell which one should stay. `blocks decide` settles it.
+
+Where: `scripts/helen.py`, `book/src/blocks.md`
+Anchor: `def finding`
+
 ### Kind
-_Introduced: 2026-12-26 · Checked: 2026-12-27_
+_Introduced: 2026-12-26 · Checked: 2026-12-29_
 
 Kind is the name in `helen.py` for a type of file that it can write, other than skills.
-The kinds are workflows, templates, hooks, rules and checks. Each kind has a table in
+The kinds are workflows, templates, hooks, rules, checks and blocks. Each kind has a table in
 `config.toml`, a lock file, and the commands `list`, `compare`, `sync` and `check`.
 
 Where: `scripts/helen.py`, `book/src/config.md`
@@ -114,7 +133,7 @@ _Introduced: 2026-12-24 · Checked: 2026-12-27_
 
 A lock file records the commit that helen copied files from, and a hash of each copied
 file. `check` compares the files with the hashes. The skills have the lock file
-`lock.json`, and workflows, templates, hooks, rules and checks each have their own.
+`lock.json`, and workflows, templates, hooks, rules, checks and blocks each have their own.
 
 Where: `scripts/helen.py`, `book/src/config.md`
 Anchor: `lock.json`
