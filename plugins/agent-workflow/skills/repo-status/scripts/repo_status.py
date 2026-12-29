@@ -235,7 +235,8 @@ class Status:
 
     def lines(self):
         """(path, number, line) of the Markdown files that git tracks, without code."""
-        copies = tuple(f"{folder}/skills/remote/" for folder in CONFIG_FOLDERS)
+        copies = tuple(f"{folder}/skills/{kind}/" for folder in CONFIG_FOLDERS
+                       for kind in ("remote", "compiled"))
         for name in self.git("ls-files", "-z", "--", "*.md").split("\0"):
             path = self.top / name
             if not name or name.startswith((*copies, *self.settings["exclude"])) \

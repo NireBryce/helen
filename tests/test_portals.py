@@ -3,6 +3,7 @@ portals in portals/."""
 import json
 import os
 import re
+import shutil
 import subprocess
 import unittest
 from pathlib import Path
@@ -566,15 +567,71 @@ class CompiledSkillTest(PortalsBase):
         self.ok("check")
 
     def test_only_skills_and_an_agents_md_of_ones_own(self):
-        write(self.repo / "AGENTS.md", "Mine.\n")
+        mine = "Mine.\n<!-- block:x -->\n"
+        write(self.repo / "AGENTS.md", mine)
         write(self.repo / "CLAUDE.md", "Another file.\n")
         text = (self.folder / "config.toml").read_text()
         write(self.folder / "config.toml", text.replace('agents = ["about", "style"]\n', ""))
         said = self.ok("sync", "--all")
         self.assertNotIn("AGENTS.md", said)
-        self.assertEqual((self.repo / "AGENTS.md").read_text(), "Mine.\n")
+        self.assertEqual((self.repo / "AGENTS.md").read_text(), mine)
         self.assertIn("Do it twice.", self.skill())
         self.ok("check")
+
+    def test_the_links_of_an_extension(self):
+        lines = {'[a](../../../docs/a.md "T")': "docs/a.md", "[r]: ../../../docs/b.md": "docs/b.md",
+                 "[c](c.md#x)": ".helen/skills/extensions/c.md"}
+        same = ["`[x](y.md)` and ``[x](`y`.md)``", "[h](#part)", "[m](mailto:x@example.invalid)"]
+        write(self.extension, "\n\n".join([*lines, *same]) + "\n")
+        self.ok("sync", "--all")
+        text = self.skill()
+        for line in same:
+            self.assertIn(f"\n{line}\n", text)
+        found = re.findall(r"(?:^\[r\]: |^\[[ac]\]\()([^)#\s]+)", text, re.M)
+        self.assertEqual([os.path.normpath(self.folder / "skills/compiled/one" / path)
+                          for path in found],
+                         [str(self.repo / path) for path in lines.values()])
+        self.assertIn('docs/a.md "T")', text)
+
+    def test_what_is_in_the_way(self):
+        self.ok("sync")
+        place = self.folder / "skills/compiled/one/SKILL.md"
+        write(place, "Mine.\n")
+        self.fails("already there and not made by sync", "portals", "sync")
+        self.assertEqual(place.read_text(), "Mine.\n")
+        place.unlink()
+        write(self.tmp / "outside.md", "Outside.\n")
+        place.symlink_to(self.tmp / "outside.md")
+        self.fails("already there and not made by sync", "portals", "sync")
+        self.sync("--force")
+        self.assertEqual((self.tmp / "outside.md").read_text(), "Outside.\n")
+        self.assertFalse(place.is_symlink())
+        self.ok("check")
+        # A folder where the link of a skill has to be.
+        link = self.repo / ".agents/skills/two"
+        link.unlink()
+        write(link / "SKILL.md", "x\n")
+        write(self.extension, EXTENSION + "More.\n")
+        self.fails("already there and not made by sync", "portals", "sync")
+        self.assertNotIn("More.", self.skill())
+
+    def test_folders_that_are_gone_or_have_only_a_cache(self):
+        self.ok("sync", "--all")
+        shutil.rmtree(self.folder / "skills/compiled")
+        self.configure_skills("")
+        self.sync("--force")
+        self.assertEqual(self.skill(), SKILL)
+        self.configure_skills('skills = ["one"]')
+        self.sync()
+        write(self.folder / "skills/compiled/one/scripts/__pycache__/run.pyc", "x")
+        self.configure_skills("")
+        self.sync()
+        self.assertFalse((self.folder / "skills/compiled").exists())
+        # A folder without the skill in it is no place for the link.
+        write(self.folder / "skills/compiled/one/scripts/__pycache__/run.pyc", "x")
+        self.configure_skills('skills = ["one"]')
+        self.ok("sync")
+        self.assertEqual(self.skill(), SKILL)
 
     def test_the_name_stays_in_a_fork(self):
         self.ok("sync", "--all")

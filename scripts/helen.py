@@ -220,7 +220,7 @@ from pathlib import Path
 
 # The version of everything that helen shares, and its day. `scripts/stamp.py update`
 # changes both, and CI fails when a shared file changed and they did not.
-VERSION = "0.2.12"
+VERSION = "0.2.13"
 VERSION_DATE = "2026-12-29"
 
 CONFIG_DIRS = (".helen", ".agents/.helen")
@@ -395,7 +395,8 @@ class Target:
         directory = self.top / ".agents" / "skills"
         # Before the first `portals sync`, a skill to compile is only in `remote`.
         wanted = {name: self.compiled / name
-                  if name in self.compiled_skills and (self.compiled / name).is_dir()
+                  if name in self.compiled_skills
+                  and (self.compiled / name / "SKILL.md").is_file()
                   else self.remote / name for name in self.skills}
         wanted.update((name, self.local / name)
                       for name in self.local_skills())
@@ -2255,8 +2256,8 @@ the repository that you are changing. It can differ from the one that this file 
 
 - **It is `{repository}`:** follow the last section of this file, where it differs from the rest:
   "{title}".
-- **It is another repository:** ignore the last section of this file. Read whichever of these exists, and follow
-  it where it differs from this file:
+- **It is another repository:** ignore the last section of this file. Read whichever of these
+  exists, and follow it where it differs from this file:
   - `<top>/.helen/skills/extensions/{name}.md`
   - `<top>/.agents/.helen/skills/extensions/{name}.md`"""
 CHANGES = {"drop": list, "after": dict}
@@ -2458,14 +2459,28 @@ def moved_text(text, old, new):
         if re.match(r"[a-z][a-z0-9+.-]*:|[#/<]", path):
             return match[0]
         return match[1] + os.path.relpath(old / path, new) + match[3]
+
+    def with_links(part):
+        # `](path)`, also with a part of the page and a title, and `[label]: path`.
+        part = re.sub(r"(\]\()([^)#\s]+)((?:#[^)\s]*)?(?:\s+[\"'(][^)]*)?\))", link, part)
+        return re.sub(r"^( {0,3}\[[^\]]+\]:[ \t]+)([^#\s]+)(.*)$", link, part)
     for number, line in enumerate(bare(text), 1):
         if number not in fenced:
             if line.startswith("# ") and not any(lines):
                 continue
-            line = re.sub(r"(\]\()([^)#\s]+)((?:#[^)\s]*)?\))", link, re.sub(
-                r"^(#{1,5}) ", r"#\1 ", line))
+            line = re.sub(r"^(#{1,5}) ", r"#\1 ", line)
+            line = with_code(line, with_links)
         lines.append(line)
     return bare("\n".join(lines))
+
+
+def with_code(line, change):
+    """A line with `change` applied to what is outside of its inline code."""
+    out, position = "", 0
+    for code in re.finditer(r"(`+)(?!`).*?(?<!`)\1(?!`)", line):
+        out += change(line[position:code.start()]) + code[0]
+        position = code.end()
+    return out + change(line[position:])
 
 
 def fence_lines(text):
@@ -2721,7 +2736,8 @@ class PortalPlan:
         self.path = top / self.place
         self.old = self.path.read_text(errors="replace") if self.path.is_file() else ""
         owned = managed.lock.get("files", {})
-        self.replaces = self.path.is_file() and self.place not in owned
+        self.replaces = bool(managed.names) and self.path.is_file() \
+            and self.place not in owned
         # Text that sync found in a file that helen did not write: {name: text}, and why
         # helen's own text does not replace it.
         self.adopted, self.reasons, self.taken = {}, {}, []
@@ -2814,7 +2830,14 @@ class PortalPlan:
     def changed_skills(self):
         top = self.managed.target.top
         return {shown: content for shown, content in self.skills.items()
-                if not (top / shown).is_file() or (top / shown).read_bytes() != content}
+                if (top / shown).is_symlink() or not (top / shown).is_file()
+                or (top / shown).read_bytes() != content}
+
+    def in_the_way(self):
+        """The files at the places of compiled skills that sync did not write."""
+        top, owned = self.managed.target.top, self.managed.lock.get("files", {})
+        return [shown for shown in self.changed_skills() if shown not in owned
+                and ((top / shown).is_symlink() or (top / shown).exists())]
 
     def left_out(self):
         """The passages of the old file that the new one does not have."""
@@ -2929,17 +2952,28 @@ def cmd_portals_sync(args):
     if plan.key() and not_in_git(plan.path):
         sys.exit(f"refusing to replace {plan.place}: the last commit does not hold it as "
                  "it is")
+    if plan.in_the_way() and not args.force:
+        sys.exit("already there and not made by sync:\n  " + "\n  ".join(plan.in_the_way())
+                 + "\nMove what you need out of them. Then run portals sync with --force")
+    if managed.skills:
+        check_links_free(managed.target, ())
     # Nothing is refused from here on.
     for shown in plan.removed:
         (top / shown).unlink(missing_ok=True)
         print(f"removed {shown}, which is not listed any more")
         for folder in (top / shown).parents:
-            if folder == managed.target.folder or any(folder.iterdir()):
+            if folder == managed.target.folder:
                 break
-            folder.rmdir()
+            if folder.is_dir():
+                if any(path.name != CACHE for path in folder.iterdir()):
+                    break
+                shutil.rmtree(folder)
     for shown, content in plan.changed_skills().items():
         path = top / shown
         path.parent.mkdir(parents=True, exist_ok=True)
+        if path.is_symlink():
+            # Writing through it would change the file that it leads to (§21).
+            path.unlink()
         path.write_bytes(content)
         if content.startswith(b"#!"):
             path.chmod(path.stat().st_mode | 0o111)
