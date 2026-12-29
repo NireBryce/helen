@@ -768,16 +768,17 @@ def text_words(text):
 
 class Line:
     """A whole command line, sorted: `steps` are the `cd` and git commands in their order,
-    `odd` is why it is not certain what the line does, or "", and `loose` is the text of
-    everything that is no certain git command."""
+    `odd` is why it is not certain what the line does, or "", `loose` is the text of
+    everything that is no certain git command, and `texts` is what was read as the text of
+    another program."""
 
     def __init__(self, text):
-        self.steps, self.odd, self.loose = [], "", ""
+        self.steps, self.odd, self.loose, self.texts = [], "", "", []
         try:
             commands = read_commands(text)
         except Unsure as why:
             self.odd, self.loose = f"{why}", text
-            self.steps = list(read_text(text))
+            self.read(text)
             self.count = 2
             return
         self.count = len(commands)
@@ -788,18 +789,22 @@ class Line:
             if kind == "other" or (kind == "data" and runs_data):
                 text = "\n".join([command.raw, *command.data])
                 loose.append(text)
-                self.steps += read_text(text)
+                self.read(text)
             elif kind == "cd":
                 self.steps.append(("cd", command.words[1:]))
             elif kind == "git":
                 self.add_git(command, loose)
             for code in command.code if kind != "other" else ():
                 loose.append(code)
-                self.steps += read_text(code)
+                self.read(code)
             if not self.odd and not self.is_certain(command, kind):
                 self.odd = (f"'{command.raw}' is outside the plain 'cd <path>' / 'git [-C "
                             "<path>] <subcommand> <args>' shapes the guard can follow")
         self.loose = "\n".join(loose)
+
+    def read(self, text):
+        self.texts.append(text)
+        self.steps += read_text(text)
 
     @staticmethod
     def kind_of(command):
@@ -818,12 +823,12 @@ class Line:
         # heredoc_data.py has taken out what is certain to be a message.
         for text in command.data:
             loose.append(text)
-            self.steps += read_text(text)
+            self.read(text)
         if git.options or git.name not in GIT_DATA:
             for word in command.words:
                 if re.search(r"\s", word.text):
                     loose.append(word.text)
-                    self.steps += read_text(word.text)
+                    self.read(word.text)
 
     @staticmethod
     def is_certain(command, kind):
@@ -1191,7 +1196,7 @@ def decide(payload):
         return None
     line = Line(resolved(command))
     sure = [step for kind, step in line.steps if kind == "git" and step.sure]
-    unnamed = [*filter(unnamed_repository, [*sure, *urls_in_text(line.loose)])]
+    unnamed = [*filter(unnamed_repository, [*sure, *urls_in_text("\n".join(line.texts))])]
     # What is only in a text, such as that of `bash -c`, is not certain to be a command.
     certain = any(git.sure for git in unnamed) or not asks_hold(payload)
     message = f"⚠️  git remote set-url WITHOUT A PATH: {UNNAMED}"

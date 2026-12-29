@@ -300,6 +300,10 @@ class GitGuardPreToolUse(GuardCase):
                     "bash -c 'git --git-dir . remote set-url origin x:y'",
                     "bash -c 'git --work-tree sub remote set-url origin x:y'",
                     "bash -c 'git --config-env Http.x=Y remote set-url origin x:y'",
+                    # Git runs these words.
+                    "git submodule foreach 'git remote set-url origin x:y'",
+                    "git rebase --exec 'git remote set-url origin x:y' main",
+                    "git -c alias.x='!git remote set-url origin x:y' x",
                     # The second command is not an argument of the first one.
                     "sudo git submodule foreach \\\n  git remote set-url origin x:y",
                     "bash -c '# the git url \\\ngit remote set-url origin x:y'"):
@@ -308,6 +312,14 @@ class GitGuardPreToolUse(GuardCase):
         for cmd in ("GIT_DIR=../other/.git git remote -v",
                     "bash -c 'git --git-dir /srv/repo/.git remote set-url origin x:y'",
                     "sudo git -C /srv/repo remote \\\n  set-url origin x:y"):
+            with self.subTest(cmd):
+                self.assertPass(self.script, cmd)
+
+    def test_a_certain_git_command_is_not_read_again_as_a_text(self):
+        for cmd in ('git commit -m "docs: the guard (git remote set-url origin x:y) $name"',
+                    'git commit -m "docs: guard; git remote set-url needs a path" -- *.md',
+                    'git log --grep "(git remote set-url)" -- *.md',
+                    'git --git-dir="/srv/repo/.git" remote set-url origin "$url"'):
             with self.subTest(cmd):
                 self.assertPass(self.script, cmd)
 
