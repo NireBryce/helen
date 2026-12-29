@@ -71,6 +71,10 @@ Read it before moving another.
   one branch to another" in skill `ship`). First run `helen.py sync --all --update` in a clone
   of a repo that uses helen, with `ref = "experimental"` in its `config.toml`, and run that
   repo's checks.
+- **A security fix of an action goes to `main` by itself, as a point release** (the user,
+  2026-12-28). `update-pins.yml` opens it. "Release a security fix" in
+  `wiki/internals/developing.md` has the steps. Other repos take it when they sync: do not
+  open a pull request in one for it, unless the user asks.
 - **Commits carry `Co-Authored-By: <your agent name>`**, with no model name
   and no email (`Co-Authored-By: Claude`). An agent cannot verify which model
   is running, so the trailer records only what it knows.
@@ -188,9 +192,9 @@ back to that repo.
 - Pin each action by its entry in `actions/pins.toml`, and write `@helen` as its version
   in the template. Before you change a pin, check that the commit is a release or is on
   the action's main branch, and read what changed.
-- `update-pins.yml` opens the pull requests to `experimental` that change a pin: one for the same major
-  version, 10 days after its release, one for what a person has to read, and one for a
-  security fix, with no wait. Do not make the security one merge by itself: a release
+- `update-pins.yml` opens the pull requests that change a pin: one for the same major
+  version, 10 days after its release, one for what a person has to read, and one to `main` for
+  a security fix, with no wait. Do not make the security one merge by itself: a release
   that is described as a security fix skips the wait, so a person has to read it first.
   It cannot change helen's own workflows. When its lane `own` fails, run
   `python3 scripts/update_pins.py own --write` and open a pull request.

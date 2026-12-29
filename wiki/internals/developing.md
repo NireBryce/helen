@@ -19,6 +19,7 @@ merged. A number such as §10 names an entry in [lessons-learned.md](lessons-lea
 - [What CI runs](#what-ci-runs)
 - [Get a change merged](#get-a-change-merged)
 - [Bring `experimental` to `main`](#bring-experimental-to-main)
+- [Release a security fix](#release-a-security-fix)
 - [Test a change in another repository](#test-a-change-in-another-repository)
 
 ## What you need
@@ -79,7 +80,7 @@ it also runs `scripts/stamp.py check`, which fails when a shared file changed an
 version did not.
 
 `.github/workflows/promotion.yml` fails for a pull request to `main` that does not come from
-`experimental`.
+`experimental` and is not a security fix.
 
 `.github/workflows/update-pins.yml` runs each day. It opens pull requests that change
 `actions/pins.toml`, using `scripts/update_pins.py`. The comment at the top of the
@@ -117,6 +118,20 @@ links in the docs take what is there. Changes reach it only by a pull request fr
 2. Run `python3 plugins/agent-workflow/skills/ship/scripts/ship.py open --promote --title
    "<title>" <body-file>`. "Promoting one branch to another" in the skill `ship` has the rest.
    The merge keeps both branches.
+
+## Release a security fix
+
+When a security advisory affects an action, the workflow `update-pins` opens a pull request to
+`main`. It changes only `actions/pins.toml` and the last number of helen's version, so that the
+fix does not wait for what is on `experimental`.
+
+1. Read the advisory and the release that fixes it. Then merge the pull request with the skill
+   `ship`, and pass `--base main`.
+2. Bring `main` to `experimental`: on a new branch from `experimental`, run `git merge
+   origin/main`. If VERSION in `scripts/helen.py` conflicts, take a number above both. Open a
+   pull request to `experimental`.
+
+Other repositories take the fix from `main` when they sync. Nothing opens a pull request there.
 
 ## Test a change in another repository
 

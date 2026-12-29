@@ -1,4 +1,5 @@
-# Lets only `experimental` into `main`. Other repositories copy helen's files from `main`,
+# Lets only `experimental` into `main`, and the point release of a security fix that
+# `update-pins.yml` opens, when it changes nothing but the pins and the version. Other repositories copy helen's files from `main`,
 # and an agent or `gh pr create` can take `main` as the base because it is the default branch.
 #
 # The protection of `main` requires the job `only-experimental`. It is a workflow of its own
@@ -10,7 +11,8 @@ on:
   pull_request:
     types: [opened, reopened, synchronize, edited]
 
-permissions: {}
+permissions:
+  pull-requests: read
 
 jobs:
   only-experimental:
@@ -20,9 +22,21 @@ jobs:
           BASE: ${{ github.base_ref }}
           HEAD: ${{ github.head_ref }}
           FROM: ${{ github.event.pull_request.head.repo.full_name }}
+          NUMBER: ${{ github.event.pull_request.number }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           if [[ "${BASE}" != main || ( "${HEAD}" == experimental && "${FROM}" == "${GITHUB_REPOSITORY}" ) ]]; then
             exit 0
+          fi
+          if [[ "${HEAD}" == update-pins-security && "${FROM}" == "${GITHUB_REPOSITORY}" ]]; then
+            other="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/pulls/${NUMBER}/files" --jq '
+              .[] | select(.filename != "actions/pins.toml")
+              | if .filename == "scripts/helen.py" and .patch
+                then .patch | split("\n")[] | select(test("^[+-]") and (test("^[+-]VERSION(_DATE)? = \"[0-9.-]+\"$") | not))
+                else .filename end')"
+            if [[ -z "${other}" ]]; then exit 0; fi
+            echo "::error title=A point release changes only the pins and the version::It also has: ${other//$'\n'/, }"
+            exit 1
           fi
           echo "::error title=main takes only experimental::Change the base of this pull request to experimental. Work reaches main with the next promotion (AGENTS.md, \"Hard rules\")."
           exit 1

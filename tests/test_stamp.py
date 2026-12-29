@@ -108,6 +108,14 @@ class StampTest(unittest.TestCase):
         self.assertEqual(self.version(), "0.2.0")
         self.assertEqual(self.run_("update"), "")
 
+    def test_a_point_release(self):
+        self.write("actions/pins.toml", "[pins]\n[names]\n")
+        self.assertIn("helen: version 0.1.10", self.run_("point"))
+        self.assertEqual(self.version(), "0.1.10")
+        self.assertNotIn('VERSION_DATE = "2021', (self.repo / "scripts/helen.py").read_text())
+        self.commit()
+        self.run_("check")
+
     def test_a_version_that_went_back(self):
         self.set_version("0.1.8")
         self.assertIn("went back from 0.1.9", self.run_("check", 1))

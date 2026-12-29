@@ -7,14 +7,16 @@
 #   review    another major version, or an action that is pinned to a day of its main
 #             branch. It is 10 days old too, and a person merges it
 #   security  the first release that fixes an advisory. It does not wait, and a person
-#             merges it
+#             merges it. It goes to `main` as a point release of helen: only the pins and
+#             the last number of the version change
 #
 # The lane `own` opens none. It fails when helen's own workflows, such as this one, are not
 # at the pinned versions, because PINS_TOKEN cannot change a workflow. A person then runs
 # `python3 scripts/update_pins.py own --write`, and opens a pull request.
 #
-# Each pull request goes to `experimental`. A repository that uses helen gets the new versions
-# with its next sync after a promotion to `main`, so promote soon after a security fix.
+# The other lanes go to `experimental`, and reach `main` with the next promotion. A repository
+# that uses helen gets the new versions from `main` when somebody syncs it. This workflow opens
+# nothing there.
 #
 # It needs the Actions secret PINS_TOKEN: a fine-grained token for this repository only,
 # with "Contents" and "Pull requests" read and write, and an expiry date. A pull request
@@ -71,7 +73,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: experimental
+          ref: ${{ matrix.lane == 'security' && 'main' || 'experimental' }}
           persist-credentials: false
       - name: Look for versions
         id: look
@@ -104,6 +106,7 @@ jobs:
           GH_TOKEN: ${{ secrets.PINS_TOKEN }}
           REPO: ${{ github.repository }}
           LANE: ${{ matrix.lane }}
+          BASE: ${{ matrix.lane == 'security' && 'main' || 'experimental' }}
         run: |
           set -euo pipefail
           if [[ -z "${GH_TOKEN}" ]]; then
@@ -117,8 +120,13 @@ jobs:
             review)   title="chore: update actions to another major version"
                       note="Read what changed before you merge this. No check here runs these actions. Each version is at least 10 days old." ;;
             security) title="fix: update actions that a security advisory names"
-                      note="Read the advisory and the release before you merge this. The release is new, and did not wait." ;;
+                      note="Read the advisory and the release before you merge this. The release is new, and did not wait. This is a point release of helen: merge it into \`main\` by itself, and then bring \`main\` to \`experimental\` (wiki/internals/developing.md)." ;;
           esac
+          files=(actions/pins.toml)
+          if [[ "${LANE}" == security ]]; then
+            python3 -B scripts/stamp.py point
+            files+=(scripts/helen.py)
+          fi
           {
             echo "🤖 Opened by the workflow \`update-pins\`."
             echo
@@ -128,7 +136,7 @@ jobs:
             grep -v '^for a person' found.txt
             echo '```'
             echo
-            echo "A repository that uses helen gets this with its next \`helen.py actions sync --update\`, after \`experimental\` was promoted to \`main\`."
+            echo "A repository that uses helen gets this when somebody runs \`helen.py actions sync --update\` there, once it is in \`main\`."
           } > body.md
           push() {
             git -c core.hooksPath=/dev/null -c credential.helper= \
@@ -138,7 +146,7 @@ jobs:
           number="$(gh pr list --repo "${REPO}" --head "${branch}" --state open --json number --jq '.[0].number // empty')"
           # The same versions as yesterday: leave the pull request and its checks alone.
           if [[ -n "${number}" ]] && push fetch -q "${remote}" "${branch}" \
-              && git diff --quiet FETCH_HEAD -- actions/pins.toml; then
+              && [[ -z "$(git diff -I '^VERSION_DATE = ' FETCH_HEAD -- "${files[@]}")" ]]; then
             echo "Pull request ${number} has these versions already."
             exit 0
           fi
@@ -146,13 +154,13 @@ jobs:
           export GIT_AUTHOR_EMAIL="41898282+github-actions[bot]@users.noreply.github.com"
           export GIT_COMMITTER_EMAIL="${GIT_AUTHOR_EMAIL}"
           git switch -q -c "${branch}"
-          git add actions/pins.toml
+          git add "${files[@]}"
           git -c core.hooksPath=/dev/null commit -q -m "${title}"
           push push -q --force "${remote}" "HEAD:refs/heads/${branch}"
           if [[ -n "${number}" ]]; then
             gh api -X PATCH "repos/${REPO}/pulls/${number}" -f title="${title}" -F body=@body.md --silent
           else
-            gh pr create --repo "${REPO}" --base experimental --head "${branch}" --title "${title}" --body-file body.md
+            gh pr create --repo "${REPO}" --base "${BASE}" --head "${branch}" --title "${title}" --body-file body.md
             number="$(gh pr list --repo "${REPO}" --head "${branch}" --state open --json number --jq '.[0].number')"
           fi
           if [[ "${LANE}" == routine ]]; then
