@@ -32,10 +32,13 @@ WORD = r"""(?:'[^']*'|"[^"]*"|[^\s`|;&'"])+"""
 COMMAND = re.compile(
     r"\bgit(?P<options>(?:[ \t]+-" + WORD
     + r"(?:[ \t]+(?!-|remote[ \t]+set-url\b)" + WORD + r")?)*)"
-    r"[ \t]+remote[ \t]+set-url(?:[ \t]+--?[a-z]+)*[ \t]+" + WORD + r"[ \t]+"
-    r"(?=" + WORD + r")['\"]?(?:\$|[^\s`'\"]*[:/])")
+    r"[ \t]+remote[ \t]+set-url(?:[ \t]+--?[a-z]+)*[ \t]+['\"]?\w[\w./-]*['\"]?[ \t]+"
+    r"(?=" + WORD + r")['\"]?(?:(?P<variable>\$)|[^\s`'\"]*[:/])")
 # `<` is for a placeholder, as in `-C <repo>`.
-FULL_PATH = re.compile(r"""(?:^|\s)(?:-C[ \t]+|--git-dir[= \t]+)['"]?(?:/|~/|\$HOME/|<)""")
+FULL_PATH = re.compile(
+    r"""(?:^|\s)(?:-C[ \t]+|--git-dir[= \t]+)['"]?(?:/|~/|\$HOME/|\$\{HOME\}/|<)""")
+# In a script, both the path and the URL can be variables. Nobody pastes such a line alone.
+PATH_IN_VARIABLE = re.compile(r"""(?:^|\s)(?:-C[ \t]+|--git-dir[= \t]+)['"]?\$""")
 # Claude Code writes the message of a hook that stops a turn as an entry of the user.
 FEEDBACK = "Stop hook feedback:"
 REMINDER = (
@@ -81,11 +84,13 @@ def last_turn(entries):
 def lacks_path(text):
     # A backslash at the end of a line joins it to the next one.
     return any(not FULL_PATH.search(match["options"])
+               and not (match["variable"] and PATH_IN_VARIABLE.search(match["options"]))
                for match in COMMAND.finditer(text.replace("\\\n", " ")))
 
 
 def stopped_by_others(entries):
-    """Whether other hooks have stopped this turn, and this one has not."""
+    """Whether other hooks have stopped this turn, and this one has not. After it asks, its own
+    message is the newest entry of the user, so it cannot take the turn for a new one."""
     messages = []
     for entry in entries:
         texts = [str(block.get("text", "")) for block in blocks_of(entry)
@@ -94,8 +99,8 @@ def stopped_by_others(entries):
             continue
         if entry.get("isMeta") and texts[0].startswith(FEEDBACK):
             messages.append("\n".join(texts))
-        elif not entry.get("isMeta"):
-            messages = []           # the user wrote something, so a new turn began
+        else:
+            messages = []           # a new turn, as in `last_turn`
     return bool(messages) and not any(REMINDER in message for message in messages)
 
 

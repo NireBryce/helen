@@ -364,6 +364,7 @@ class RemotePathTest(StopCase):
                         f"git remote set-url team/fork {self.URL}",
                         'git remote set-url origin "$URL"',
                         "git remote set-url origin $URL",
+                        f'git -C "$repo" remote set-url origin {self.URL}',
                         f"git -C remote-x remote set-url origin {self.URL}",
                         f"git -C remote remote set-url origin {self.URL}",
                         f"git -C /srv/a remote set-url origin {self.URL}\n"
@@ -380,6 +381,11 @@ class RemotePathTest(StopCase):
                      f"Run `git -C /srv/remote-x remote set-url origin {self.URL}`.",
                      'Run `git -C /srv/repo remote set-url "origin" "$URL"`.',
                      "Its form is `git remote set-url <name> <url>`.",
+                     "Its form is `git remote set-url <name> https://example.com/o/r.git`.",
+                     "A bare git remote set-url didn't print it, so the repo's src/x is wrong.",
+                     "It denies git remote set-url (see docs/x.md).",
+                     'for repo in *; do git -C "$repo" remote set-url origin "$url"; done',
+                     f'Run `git -C "${{HOME}}/r" remote set-url origin {self.URL}`.',
                      "The guard stops a bare `git remote set-url origin` and/or asks.",
                      "`git remote -v` shows git@example.com:o/r.git"):
             with self.subTest(body=body):
@@ -427,9 +433,13 @@ class RemotePathTest(StopCase):
         for messages in ((own,), (other, own), (own, other)):
             with self.subTest(messages=messages):
                 self.assertIsNone(self.payload((*start, *messages), bare, active=True))
-        # It asked in an earlier turn.
-        self.assertIsNotNone(self.payload(
-            (*start, own, self.assistant(self.text("ok")), *start, other), bare, active=True))
+        # It asked in an earlier turn. A message of another session starts a turn too.
+        from_a_session = {**self.user("a message"), "isMeta": True}
+        for message in (self.user("x"), from_a_session):
+            with self.subTest(message=message):
+                self.assertIsNotNone(self.payload(
+                    (*start, own, self.assistant(self.text("ok")), message,
+                     self.assistant(self.text("Done.")), other), bare, active=True))
 
     def test_it_cannot_loop_when_it_does_not_see_who_stopped_the_turn(self):
         bare = f"Run `git remote set-url origin {self.URL}`."
