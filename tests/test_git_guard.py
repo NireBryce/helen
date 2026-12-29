@@ -323,6 +323,34 @@ class GitGuardPreToolUse(GuardCase):
             with self.subTest(cmd):
                 self.assertPass(self.script, cmd)
 
+    def test_the_shells_own_rm_after_a_joined_line_is_no_git_command(self):
+        repo = self.repo()
+        (repo / "tracked.txt").write_text("changed\n")
+        for cmd in ("make a \\\n  && rm -rf build", "make a \\\n  || rm -f x",
+                    "make a \\\n  ; rm -f x", "echo a \\\\\nrm -f x\nmake"):
+            with self.subTest(cmd):
+                self.assertPass(self.script, cmd, cwd=repo)
+        for cmd in ("make a \\\n  && git reset --hard", "sudo git \\\n  reset --hard",
+                    "echo a \\\\\ngit reset --hard"):
+            with self.subTest(cmd):
+                self.assertTrue(run_guard(self.script, bash_payload(cmd, repo)))
+
+    def test_a_quoted_path_with_a_space_in_a_text(self):
+        for cmd in ("sudo git -C 'my repo' remote set-url origin x:y",
+                    "bash -c 'git -C \"my repo\" remote set-url origin x:y'",
+                    "bash -c 'git -c \"user.name=A B\" remote set-url origin x:y'",
+                    "sudo git --git-dir='my repo/.git' remote set-url origin x:y",
+                    # The command is inside the quoted word.
+                    "sudo git -c alias.x='!git remote set-url origin x:y' x"):
+            with self.subTest(cmd):
+                self.assertAsk(self.script, cmd, "git -C /full/path")
+        for cmd in ("sudo git -C '/srv/my repo' remote set-url origin x:y",
+                    "sudo git --git-dir='/srv/my repo/.git' remote set-url origin x:y",
+                    'sudo git --git-dir="/srv/repo/.git" remote set-url origin x:y',
+                    "sudo git -C 'my repo' remote -v"):
+            with self.subTest(cmd):
+                self.assertPass(self.script, cmd)
+
     def test_a_command_after_a_joined_line_in_a_text_is_still_found(self):
         dirty, clean = self.repo(), self.repo()
         (dirty / "tracked.txt").write_text("changed\n")

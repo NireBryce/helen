@@ -210,7 +210,9 @@ class Reader:
     def finish(self, operator):
         """End the command that is being read, at an operator."""
         command = self.command
-        command.raw = self.text[self.start:self.position].strip()
+        # A backslash that only joins the operator to this line is no part of the command.
+        command.raw = re.sub(r"(?<!\\)((?:\\\\)*)\\$", r"\1",
+                             self.text[self.start:self.position].strip()).rstrip()
         if operator in ("(", ")", ";;", ";&", ";;&"):
             self.grouped = True
         joined = operator in ("|", "|&", "||", "&")
@@ -721,19 +723,24 @@ def is_data(command):
 SEPARATORS = re.compile(r"&&|\|\||[;|\n]")
 
 
-def git_in_text(before, *with_value):
+# A word that can have quoted parts with spaces.
+QUOTED = r"(?:[^\s\"']|\"[^\"]*\"|'[^']*')+"
+
+
+def git_in_text(before, *with_value, word=r"\S+"):
     """A pattern for a git command in a text. `with_value` are the options that can have a
     value after a space. A value that starts with a hyphen counts as an option: a pattern
     that can read a text in two ways takes too long on a long one."""
     after_one = "|".join(rf"(?<=\s{option})" for option in with_value)
-    return re.compile(rf"(?:^|{before})git((?:\s+-\S+|(?:{after_one})\s+[^-\s]\S*)*"
+    return re.compile(rf"(?:^|{before})git((?:\s+-{word}|(?:{after_one})\s+(?!-){word})*"
                       r"\s+[a-z][^;&|()<>]*)")
 
 
 GIT_IN_TEXT = git_in_text(r"[^\w-]", "-C", "-c")
 # Only for `git remote set-url`: more options, and not the end of a name such as `.git`.
-URL_IN_TEXT = git_in_text(r"[^\w.-]", "-C", "-c", "--git-dir", "--work-tree", "--namespace",
-                          "--config-env")
+URL_OPTIONS = ("-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env")
+URL_IN_TEXT = git_in_text(r"[^\w.-]", *URL_OPTIONS)
+QUOTED_URL_IN_TEXT = git_in_text(r"[^\w.-]", *URL_OPTIONS, word=QUOTED)
 JOINED = re.compile(r"(?<!\\)((?:\\\\)*)\\\n")
 CD_IN_TEXT = re.compile(r"cd(?:\s+(.*))?$")
 LITERAL = re.compile(r"[\w./:@=+,^%~-]+")
@@ -757,8 +764,22 @@ def urls_in_text(text):
     ends with a backslash with the next one. This reads the text in both ways, because a
     second git command would become an argument of the first in a joined line."""
     for part in SEPARATORS.split(text + "\n" + JOINED.sub(r"\1 ", text)):
-        for match in URL_IN_TEXT.finditer(part):
-            yield Git(text_words(match[1]), sure=False)
+        found = {match.start(1): Git(text_words(match[1]), sure=False)
+                 for match in URL_IN_TEXT.finditer(part)}
+        # This pattern knows better where a word ends. It replaces what the other one found
+        # only when it sees `git remote` too, because a quoted word can hold a git command.
+        for match in QUOTED_URL_IN_TEXT.finditer(part):
+            git = Git(quoted_words(match[1]), sure=False)
+            if git.name == "remote":
+                found[match.start(1)] = git
+        yield from found.values()
+
+
+def quoted_words(text):
+    """The words of a text, where quotes can hold a space. A word is sure when the shell
+    changes nothing in it."""
+    words = [re.sub("[\"']", "", word) for word in re.findall(QUOTED, text)]
+    return [Word(word, not re.search(r"[$`*?\[\\]", word)) for word in words if word]
 
 
 def text_words(text):
@@ -854,7 +875,7 @@ def may_discard(text):
     variable or an alias. The shell's own `rm` is not one: it is where the name of a program
     goes, or after a program that starts another one. The shell joins a line that ends with
     a backslash with the next one, so an `rm` there is not at the start of a command."""
-    text = text.replace("\\\n", " ")
+    text = JOINED.sub(r"\1 ", text)
     if re.search(r"\breset\b", text) and re.search(r"--ha(?:rd?)?\b", text):
         return True
     if re.search(r"\bcheckout\s+(?:--\s+)?\.(?=\s|$)", text):
