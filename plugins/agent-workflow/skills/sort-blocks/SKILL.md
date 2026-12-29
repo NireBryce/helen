@@ -143,6 +143,10 @@ another one needs a change to helen.
    have. For each of them, say why it can go, or put it into a block and compare again. A
    heading that is gone breaks the links to it.
 
+   The first lines name each rule that helen's text would replace because its date is later.
+   Compare the two texts there too, because the older one can have a part that helen's lacks.
+   To keep it, write it to `<folder>/blocks/local/<block>.<rule>.md`, and compare again.
+
 6. **Show the user** the list of passages that go, with your reasons, and the findings. After
    their answer, run `blocks sync` with the key that `compare` printed. It writes the text
    between your markers to `<folder>/blocks/local/`.
@@ -159,5 +163,5 @@ another one needs a change to helen.
 - **A finding comes back after a decision:** one of the two texts changed since then. Decide
   again, with the new diff.
 
-_Version: 1_
+_Version: 2_
 _Last modified: 2026-12-29_

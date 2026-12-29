@@ -17,8 +17,10 @@ to guess what it refers to, what a term means, or why a rule exists.
   skim without re-reading the heading, so the text has to make sense without
   its words: the heading is not the first half of a sentence. A bullet is fine.
   Under "Before you start", write "do all work in a worktree", not "a
-  worktree". Begin a section with a sentence that names its subject, also when a
-  table, a block of code or a numbered list follows.
+  worktree". Under "Applies to", state the case itself ("a sweep of the docs that is
+  the whole task"), not "use this when asked to sweep". Begin a section with a
+  sentence that names its subject, also when a table, a block of code or a
+  numbered list follows.
 <!-- /block:write-plainly.headings -->
 <!-- block:write-plainly.sentences -->
 - Write complete sentences. Do not leave out the subject or the verb because a
@@ -41,9 +43,9 @@ to guess what it refers to, what a term means, or why a rule exists.
   out"). If a point matters, say what breaks when it is ignored.
 <!-- /block:write-plainly.filler -->
 <!-- block:write-plainly.literal -->
-- Say literally what you mean: no metaphors, no rhetorical questions, no "not
-  X, but Y" framing where a direct statement works, and no triplets chosen for
-  rhythm.
+- Say literally what you mean: no metaphors ("bitten", "footgun", "paper
+  over"), no rhetorical questions, no "not X, but Y" framing where a direct
+  statement works, and no triplets chosen for rhythm.
 <!-- /block:write-plainly.literal -->
 <!-- block:write-plainly.instruction -->
 - Write the instruction itself, not a saying or a description of the mistake that it
