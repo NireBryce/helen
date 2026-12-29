@@ -4,9 +4,10 @@
   compare_guards.py [--base REF] [--count N] [--seed N] [--show N]
 
 A review finds a mistake in one command, and the tests have the commands that somebody thought
-of. This script writes many commands from parts: options, wrappers such as `bash -c`, lines that
-go on after a backslash, and texts that only mention git. Both versions of the guard answer each
-one, in a repository with a changed file and in one without. The script never runs a command.
+of. This script writes many commands. It starts with each subcommand in each wrapper, such as
+`bash -c`. Then it puts commands together by chance, from options, wrappers, lines that go on
+after a backslash, and texts that only mention git. Both versions of the guard answer each one,
+in a repository with a changed file and in one without. The script never runs a command.
 
 An answer is weaker in two cases:
 
@@ -23,6 +24,9 @@ The script then prints the commands and succeeds. The line counts only for that 
 
 Answers that are stricter do not fail, because a new rule needs them. The script prints how many
 there are, and examples. Read them, because a question that nobody needs costs attention.
+
+The guard gives one reason for an ask, apart from the one about a URL. A new rule that comes
+before another one can therefore take its place, and the script reports that as weaker.
 
 The base is `origin/experimental` without the option, and in CI the branch that the pull request
 goes to. The same seed gives the same commands.
@@ -45,6 +49,7 @@ ROOT = Path(__file__).resolve().parent.parent
 HOOK = "hooks/git-guard"
 SETTINGS = {"trunks": "main experimental", "message-commands": ["just agent commit"]}
 BATCH = 250
+SIMPLE = "simple"
 RANK = {"": 0, "ask": 1, "deny": 2}
 # Long enough to tell the reasons of the guard apart, and without the names in them.
 REASON_START = 30
@@ -65,14 +70,19 @@ def load(path, name=None):
 
 # ---- the commands --------------------------------------------------------
 
+# Each rule of the guard needs one. tests/test_compare_guards.py finds a reason that no command
+# causes.
 SUBCOMMANDS = (
-    "reset --hard", "checkout .", "checkout -f main", "checkout -- f", "clean -f", "restore f",
-    "rm -f f", "mv -f f g", "push --force", "push --force-with-lease", "push origin --delete x",
-    "branch -D x", "stash drop", "update-ref -d refs/heads/x", "worktree remove --force x",
+    "reset --hard", "reset --hard HEAD~1", "checkout .", "checkout -f main", "checkout -- f",
+    "checkout -B x", "switch -C x", "switch -f main", "clean -f", "restore f", "restore .",
+    "rm -f f", "mv -f f g", "read-tree -u HEAD~1", "push --force", "push origin +main",
+    "push --force-with-lease", "push origin --delete x", "push --mirror", "push --prune",
+    "branch -D x", "branch -f x", "stash drop", "update-ref -d refs/heads/x",
+    "reflog expire --all", "gc --prune=now", "filter-branch x", "worktree remove --force x",
     "remote set-url origin x:y", "remote update", "remote -v", "submodule foreach", "status",
     "log --oneline")
 # `{dirty}` and `{clean}` are the paths of the two repositories.
-OPTIONS = ("-C . ", "-C {dirty} ", "-C {clean} ", "-C 'my repo' ", "-C '/srv/my repo' ",
+OPTIONS = ("-C . ", "-C {dirty} ", "-C {clean} ", "-C $t ", '-C "$t" ', "-C 'my repo' ", "-C '/srv/my repo' ",
            "-c a.b=c ", '-c "a.b=c d" ', "--git-dir . ", "--git-dir={dirty}/.git ",
            "--work-tree {clean} ", "--namespace n ", "--bare ")
 MENTIONS = ('git commit -m "docs: x; git remote set-url y $name"',
@@ -87,7 +97,10 @@ OTHERS = ("cd {dirty}", "cd {clean}", "echo a", "make a", "rm -rf build", "rm -f
 JOINTS = ("\n", " && ", " || ", "; ", " | ", " \\\n  && ", " \\\n  || ", " \\\n ; ", " \\\n",
           "\\\\\n")
 WRAPPERS = ("%s", "%s", "bash -c '%s'", 'bash -c "%s"', "bash <<EOF\n%s\nEOF",
-            "python3 -c '%s'", "sudo %s", "xargs %s")
+            "python3 -c '%s'", "sudo %s", "xargs %s", "echo $(%s)",
+            # For shell_vars.py and heredoc_data.py.
+            "t={dirty}\n%s", "t={clean}; %s", "bash <<'EOF'\n%s\nEOF",
+            "git commit -F - <<'EOF'\n%s\nEOF", "just agent commit -- f <<'EOF'\n%s\nEOF")
 
 
 def git_command(choose):
@@ -117,8 +130,18 @@ def write_command(choose):
     return choose.choice(WRAPPERS).replace("%s", line)
 
 
+def simple_commands():
+    """Each subcommand by itself and in each wrapper. Chance alone would leave some of them
+    out, and some rules apply only to a plain command."""
+    return [(wrapper.replace("%s", f"git {subcommand}"), state)
+            for wrapper in dict.fromkeys(WRAPPERS) for subcommand in SUBCOMMANDS
+            for state in ("dirty", "clean")]
+
+
 def commands(seed):
     """[(a command, "dirty" or "clean")] of one batch."""
+    if seed == SIMPLE:
+        return simple_commands()
     choose = random.Random(seed)
     return [(write_command(choose), choose.choice(["dirty", "clean"])) for _ in range(BATCH)]
 
@@ -139,8 +162,12 @@ def answers(job):
     for command, state in commands(seed):
         for name, place in places.items():
             command = command.replace("{%s}" % name, place)
-        answer = guard.decide({"tool_name": "Bash", "tool_input": {"command": command},
-                               "cwd": places[state]}) or {}
+        try:
+            answer = guard.decide({"tool_name": "Bash", "tool_input": {"command": command},
+                                   "cwd": places[state]}) or {}
+        except Exception as error:  # The hook asks then too, in its `main`.
+            answer = guard.answer("ask", "", "git-guard stopped with an error "
+                                  f"({type(error).__name__}: {error})")
         given = answer.get("hookSpecificOutput", {})
         found.append((given.get("permissionDecision", ""),
                       given.get("permissionDecisionReason", "")))
@@ -154,14 +181,25 @@ def is_weaker(old, new):
                                    for part in old[1].split("\n\nAlso: "))
 
 
+def without_git_variables(environment):
+    """A git hook sets variables such as GIT_DIR, and git would act on the repository of the
+    hook, both here and in the guard."""
+    return {name: value for name, value in environment.items() if not name.startswith("GIT_")}
+
+
 def make_repository(folder, changed):
+    """Two branches, `main` and `x`, each with a commit that no other one has. The messages
+    differ, because git gives the same commit to the same content in the same second."""
     folder.mkdir()
     for name in ("f", "g"):
         (folder / name).write_text("a\n")
-    environment = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
-    for words in (["init", "-q", "-b", "main"], ["add", "."],
-                  ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qm",
-                   "x"]):
+    environment = {**without_git_variables(os.environ), "GIT_CONFIG_GLOBAL": os.devnull,
+                   "GIT_CONFIG_NOSYSTEM": "1"}
+    commit = ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q",
+              "--allow-empty", "-m"]
+    for words in (["init", "-q", "-b", "main"], ["add", "."], [*commit, "first"],
+                  ["checkout", "-q", "-b", "x"], [*commit, "of x"],
+                  ["checkout", "-q", "main"], [*commit, "of main"]):
         subprocess.run(["git", *words], cwd=folder, env=environment, check=True,
                        capture_output=True)
     if changed:
@@ -172,7 +210,7 @@ def compare(old, new, count, seed=0):
     """{"weaker" or "stricter": [(command, state, old answer, new answer)]} for the filled-in
     hooks in two folders."""
     found = {"weaker": [], "stricter": []}
-    seeds = [f"{seed}-{number}" for number in range(-(-count // BATCH))]
+    seeds = [SIMPLE, *(f"{seed}-{number}" for number in range(-(-count // BATCH)))]
     workers = max(1, (os.cpu_count() or 2) // 2)
     with tempfile.TemporaryDirectory(prefix="compare-guards-") as scratch:
         places = {"dirty": f"{scratch}/dirty", "clean": f"{scratch}/clean"}
@@ -241,10 +279,12 @@ def main():
                                      description=__doc__.split("\n\n")[0])
     parser.add_argument("--base", metavar="REF", default="origin/experimental",
                         help="the branch to compare with (default: origin/experimental)")
-    parser.add_argument("--count", type=int, default=20000, help="how many commands")
+    parser.add_argument("--count", type=int, default=20000, help="how many commands to put together by chance")
     parser.add_argument("--seed", type=int, default=0, help="for other commands")
     parser.add_argument("--show", type=int, default=5, help="how many examples to print")
     args = parser.parse_args()
+    for name in set(os.environ) - set(without_git_variables(os.environ)):
+        del os.environ[name]
     base = load(ROOT / "checks/skill-stamps.py").find_base(ROOT, args.base)
     old, new = scripts_at(ROOT, base), scripts_here(ROOT)
     if old == new:

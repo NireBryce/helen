@@ -27,8 +27,9 @@ When you change `hooks/git-guard/`, run this script before you open the pull req
 python3 scripts/compare_guards.py
 ```
 
-It writes 20,000 commands, asks the guard of your checkout and the one of `experimental` about
-each, and runs none of them. It fails when an answer allows more than before, or when the guard
+It writes about 20,000 commands, asks the guard of your checkout and the one of `experimental`
+about each, and runs none of them. The first ones are each git subcommand in each wrapper, such
+as `bash -c`. Chance puts the others together. It fails when an answer allows more than before, or when the guard
 asks and leaves out a reason that it gave before. CI runs it for each pull request to
 `experimental`.
 
@@ -37,7 +38,8 @@ needs costs attention.
 
 ## When an answer is weaker on purpose
 
-Some corrections make the guard ask less, for example when it asked about a command without git.
+A new rule can take the place of another reason, because the guard gives only one, apart from
+the one about a URL. Some corrections make the guard ask less, for example when it asked about a command without git.
 Read the commands that the script prints. If each weaker answer is right, say why in a commit
 message, in a line that starts with `Guard-weaker: `:
 
@@ -51,7 +53,7 @@ The script then prints the commands and succeeds. The line counts only for that 
 
 The script finds only mistakes in commands that it can write. When a review finds a mistake that
 it missed, add the part that was missing, such as an option, to the lists at the top of
-`scripts/compare_guards.py`. `tests/test_compare_guards.py` plants mistakes in the guard, and
+`scripts/compare_guards.py`. A new rule of the guard needs a command in `SUBCOMMANDS`. `tests/test_compare_guards.py` plants mistakes in the guard, and
 checks that the script finds them.
 
 See also: [developing helen](developing.md) · [lessons learned](lessons-learned.md) ·
