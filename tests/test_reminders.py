@@ -360,6 +360,12 @@ class RemotePathTest(StopCase):
                         "git remote set-url origin https://example.com/o/r.git",
                         "git remote set-url origin 'https://example.com/o/r.git'",
                         f"git remote set-url \\\n  origin {self.URL}",
+                        f'git remote set-url "origin" {self.URL}',
+                        f"git remote set-url team/fork {self.URL}",
+                        'git remote set-url origin "$URL"',
+                        "git remote set-url origin $URL",
+                        f"git -C remote-x remote set-url origin {self.URL}",
+                        f"git -C remote remote set-url origin {self.URL}",
                         f"git -C /srv/a remote set-url origin {self.URL}\n"
                         f"git remote set-url origin {self.URL}"):
             with self.subTest(command=command):
@@ -371,6 +377,9 @@ class RemotePathTest(StopCase):
                      f"Run `git -C ~/repo remote set-url origin {self.URL}`.",
                      f"Run `git -C <repo> remote set-url origin {self.URL}`.",
                      f"Run `git --git-dir=/srv/r/.git remote set-url origin {self.URL}`.",
+                     f"Run `git -C /srv/remote-x remote set-url origin {self.URL}`.",
+                     'Run `git -C /srv/repo remote set-url "origin" "$URL"`.',
+                     "Its form is `git remote set-url <name> <url>`.",
                      "The guard stops a bare `git remote set-url origin` and/or asks.",
                      "`git remote -v` shows git@example.com:o/r.git"):
             with self.subTest(body=body):
@@ -383,6 +392,51 @@ class RemotePathTest(StopCase):
             self.assistant(self.text("an answer"))))
         self.assertIsNone(self.stop(self.user("x"), self.assistant(
             self.tool("Bash", command=bare), self.text("done"))))
+
+    def payload(self, entries, last, active=False):
+        transcript = self.tmp / "transcript.jsonl"
+        transcript.write_text("\n".join(map(json.dumps, entries)) + "\n")
+        return self.run_hook(self.name, {
+            "transcript_path": str(transcript), "stop_hook_active": active,
+            "last_assistant_message": last})
+
+    @staticmethod
+    def feedback(reason):
+        """What Claude Code 2.1.332 writes when a hook stops a turn."""
+        return {"type": "user", "isMeta": True, "message": {
+            "role": "user", "content": f"Stop hook feedback:\n{reason}"}}
+
+    def test_the_last_reply_that_is_not_in_the_transcript_yet(self):
+        bare = f"Run `git remote set-url origin {self.URL}`."
+        before = (self.user("x"), self.assistant(self.text("I look at it.")))
+        self.assertIsNotNone(self.payload(before, bare))
+        self.assertIsNone(self.payload(before, "Done."))
+        self.assertIsNone(self.payload(before, None))
+        self.assertIsNotNone(self.run_hook(self.name, {
+            "stop_hook_active": False, "last_assistant_message": bare}))
+
+    def test_a_reply_after_another_hook_stopped_the_turn(self):
+        bare = f"Run `git remote set-url origin {self.URL}`."
+        start = (self.user("x"), self.assistant(self.text("Done.")))
+        other = self.feedback("List your choices.")
+        answer = self.payload((*start, other), bare, active=True)
+        self.assertEqual(answer["decision"], "block")
+        self.assertIsNone(self.payload((*start, other), "Fine.", active=True))
+        # This hook has asked in this turn already, before or after the other one.
+        own = self.feedback(answer["reason"])
+        for messages in ((own,), (other, own), (own, other)):
+            with self.subTest(messages=messages):
+                self.assertIsNone(self.payload((*start, *messages), bare, active=True))
+        # It asked in an earlier turn.
+        self.assertIsNotNone(self.payload(
+            (*start, own, self.assistant(self.text("ok")), *start, other), bare, active=True))
+
+    def test_it_cannot_loop_when_it_does_not_see_who_stopped_the_turn(self):
+        bare = f"Run `git remote set-url origin {self.URL}`."
+        self.assertIsNone(self.payload((self.user("x"),), bare, active=True))
+        self.assertIsNone(self.run_hook(self.name, {
+            "transcript_path": "/not/there", "stop_hook_active": True,
+            "last_assistant_message": bare}))
 
     def test_input_that_it_cannot_read(self):
         for payload in ("not json", "{}", '{"transcript_path": "/not/there"}'):

@@ -186,8 +186,11 @@ a URL and without a full path to the repository, the hook asks the agent once to
 command again with the path. You have the first reply on your screen by then, so use the
 corrected command that follows it.
 
-The hook has no settings. It reads the transcript of the session. If it cannot read the
-transcript, it does nothing.
+The hook asks once in a turn. When another hook has stopped the turn, such as
+`choices-reminder`, it still checks what the agent writes after that.
+
+The hook has no settings. It reads the last reply and the transcript of the session. If it
+cannot read them, it does nothing.
 
 ## The rules
 
