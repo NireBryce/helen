@@ -32,7 +32,8 @@ It reads the command as the shell does: quotes, escapes, comments, heredocs, sep
 
 Before these steps it denies a `git remote set-url` that does not name its repository with
 a full path (`unnamed_repository`), whatever the state of the tree (§30 in helen's lessons).
-When it is only in the text of another program, it asks after step 2.
+When it is only in the text of another program, it asks after step 2, together with what
+step 3 finds.
 
 A deny wins over an ask. `stash push` is in neither list, because it moves work and does not
 drop it, and neither is `checkout <word>` when the word is a commit: git carries local
@@ -718,15 +719,18 @@ def is_data(command):
 
 
 SEPARATORS = re.compile(r"&&|\|\||[;|\n]")
-GIT_IN_TEXT = re.compile(r"(?:^|[^\w-])git((?:\s+-[Cc]\s+\S+|\s+-\S+)*\s+[a-z][^;&|()<>]*)")
+# Not the end of a name such as `.git`. The options that have a value come before the others,
+# so that the value is not taken for the subcommand.
+GIT_IN_TEXT = re.compile(r"(?:^|[^\w.-])git((?:\s+(?:-[Cc]|--git-dir|--work-tree|--namespace)"
+                         r"\s+\S+|\s+-\S+)*\s+[a-z][^;&|()<>]*)")
 CD_IN_TEXT = re.compile(r"cd(?:\s+(.*))?$")
 LITERAL = re.compile(r"[\w./:@=+,^%~-]+")
 
 
 def read_text(text):
     """The `cd` and git commands in a text that can be code of any language. None of them
-    is certain."""
-    for part in SEPARATORS.split(text):
+    is certain. The shell joins a line that ends with a backslash with the next one."""
+    for part in SEPARATORS.split(text.replace("\\\n", " ")):
         part = part.strip()
         folder = CD_IN_TEXT.match(part)
         if folder:
@@ -1176,8 +1180,6 @@ def decide(payload):
     walk.go(line.steps)
     if walk.lost:
         return deny_dirty(walk.lost)
-    if unnamed:
-        return answer("ask", message, UNNAMED)
     discards = any(kind == "git" and discard_of(step, None) for kind, step in line.steps) \
         or may_discard(line.loose)
     if discards:
@@ -1189,6 +1191,10 @@ def decide(payload):
     if moved and not walk.branch and (line.odd or inherited()):
         walk.branch = f"the guard can't tell whether branch '{moved.text}' already exists"
     reason, routine = reason_to_ask(line, walk)
+    if unnamed:
+        # Both reasons, because the person sees only what the guard says.
+        both = f"{reason}\n\nAlso: {UNNAMED}" if reason else UNNAMED
+        return answer("ask", f"⚠️  DESTRUCTIVE GIT COMMAND: {both}" if reason else message, both)
     if not reason:
         return None
     decision = "ask"

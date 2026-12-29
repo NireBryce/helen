@@ -283,6 +283,30 @@ class GitGuardPreToolUse(GuardCase):
         self.assertDeny(self.script, "git reset --hard; bash -c 'git remote set-url origin x:y'",
                         "tracked.txt", cwd=repo)
 
+    def test_a_url_in_a_text_does_not_hide_another_reason_to_ask(self):
+        """The person who answers sees only what the guard says."""
+        url = "sudo git remote set-url origin x:y"
+        for second, reason in (("git push --force", "force push"),
+                               ('git -C "$place" reset --hard', "couldn't tell which repo")):
+            for cmd in (f"{url}\n{second}", f"{second}\n{url}"):
+                with self.subTest(cmd):
+                    self.assertAsk(self.script, cmd, reason)
+                    self.assertAsk(self.script, cmd, "git -C /full/path")
+
+    def test_a_git_command_in_a_text_is_read_as_the_shell_reads_it(self):
+        for cmd in ("sudo git remote \\\n  set-url origin x:y",
+                    "bash -c 'git remote \\\n  set-url origin x:y'",
+                    "GIT_DIR=../other/.git git remote set-url origin x:y",
+                    "bash -c 'git --git-dir . remote set-url origin x:y'",
+                    "bash -c 'git --work-tree sub remote set-url origin x:y'"):
+            with self.subTest(cmd):
+                self.assertAsk(self.script, cmd, "git -C /full/path")
+        for cmd in ("GIT_DIR=../other/.git git remote -v",
+                    "bash -c 'git --git-dir /srv/repo/.git remote set-url origin x:y'",
+                    "sudo git -C /srv/repo remote \\\n  set-url origin x:y"):
+            with self.subTest(cmd):
+                self.assertPass(self.script, cmd)
+
     def test_push_mirror_trips(self):
         self.assertAsk(self.script, "git push --mirror origin")
 
