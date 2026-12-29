@@ -1,6 +1,6 @@
 # helen wiki
 
-_Last modified: 2026-12-28_
+_Last modified: 2026-12-29_
 
 <!-- block:llm-notice -- from .agents/blocks/llm-notice.md; edit it there -->
 
@@ -37,6 +37,7 @@ Find your task in this table, and read the page next to it:
 | Write down what is true only for your repository | [guides/writing-an-extension.md](guides/writing-an-extension.md) |
 | Correct a mistake in a file that helen wrote | [guides/changing-a-shared-file.md](guides/changing-a-shared-file.md) |
 | Keep a page of mistakes and the rules that prevent them | [guides/keeping-a-lessons-page.md](guides/keeping-a-lessons-page.md) |
+| Merge somebody else's pull request, with credit for them | [guides/merging-a-contribution.md](guides/merging-a-contribution.md) |
 | Look up a command, a setting or a message | the book's chapters on [commands](../book/src/commands.md), [the config folder](../book/src/config.md) and [messages](../book/src/troubleshooting.md) |
 | Add a skill to helen, or move one from another repository | [internals/adding-a-skill.md](internals/adding-a-skill.md) |
 | Add a workflow, a template, a hook, a rule or a check to helen | [internals/adding-a-shared-file.md](internals/adding-a-shared-file.md) |

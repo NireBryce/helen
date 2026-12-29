@@ -27,6 +27,7 @@ The plugin `agent-workflow` has skills for working in a repository as an agent:
 | [`git-archaeology`](../../plugins/agent-workflow/skills/git-archaeology/SKILL.md) | finding the commit that changed something, through renames | `find_change.py` |
 | [`guards-without-hooks`](../../plugins/agent-workflow/skills/guards-without-hooks/SKILL.md) | asking the guard hooks about a command, in a program that does not run them | `guard_check.py` |
 | [`handoff`](../../plugins/agent-workflow/skills/handoff/SKILL.md) | handing work to a fresh session through a pull request, and picking one up | `check_handoff.py`, `read_handoff.py` |
+| [`handling-contributions`](../../plugins/agent-workflow/skills/handling-contributions/SKILL.md) | reviewing somebody else's pull request, adding fixes to it, and merging it with credit for them | |
 | [`investigate-bug`](../../plugins/agent-workflow/skills/investigate-bug/SKILL.md) | taking a reported bug from a search for an existing record to a failing test and a fix | `find_records.py` |
 | [`maintenance-schedule`](../../plugins/agent-workflow/skills/maintenance-schedule/SKILL.md) | keeping the dates on which tokens, keys and certificates expire | |
 | [`planted-defects`](../../plugins/agent-workflow/skills/planted-defects/SKILL.md) | showing that a checker still catches what it should | |

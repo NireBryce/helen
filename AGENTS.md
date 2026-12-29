@@ -68,6 +68,11 @@ Read it before moving another.
   confirms the merge. `main` is GitHub's default branch, but takes only the PR from
   `experimental`, because other repos copy from it. The check `only-experimental` fails for
   any other PR to `main`.
+- **Ask the user before you request a change from a contributor.** When you can make the change
+  yourself, do not request it in a review or a comment: list the changes, and ask the user
+  whether you or the contributor should make each one. A request makes the contributor do work
+  that may not be needed from them, and a commit on top of theirs keeps their credit (skill
+  `handling-contributions`).
 - **Promote `experimental` to `main` only when the user asks**, with `--promote` ("Promoting
   one branch to another" in skill `ship`). First run `helen.py sync --all --update` in a clone
   of a repo that uses helen, with `ref = "experimental"` in its `config.toml`, and run that

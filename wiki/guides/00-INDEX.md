@@ -1,6 +1,6 @@
 # Guides
 
-_Last modified: 2026-12-26_
+_Last modified: 2026-12-29_
 
 <!-- block:llm-notice -- from .agents/blocks/llm-notice.md; edit it there -->
 
@@ -29,5 +29,7 @@ config folder](../../book/src/config.md).
   of mistakes and the rules that prevent them, and the form of each entry.
 - [changing-a-shared-file.md](changing-a-shared-file.md) explains how to correct a
   mistake in a file that helen wrote.
+- [merging-a-contribution.md](merging-a-contribution.md) explains how to add your fixes to
+  somebody else's pull request and merge it, so that they stay the author of their work.
 
 See also: [the wiki's index](../00-INDEX.md)
