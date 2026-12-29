@@ -323,6 +323,21 @@ class GitGuardPreToolUse(GuardCase):
             with self.subTest(cmd):
                 self.assertPass(self.script, cmd)
 
+    def test_the_shells_own_rm_after_a_joined_line_is_no_git_command(self):
+        repo = self.repo()
+        (repo / "tracked.txt").write_text("changed\n")
+        for cmd in ("make a \\\n  && rm -rf build", "make a \\\n  || rm -f x",
+                    "make a \\\n  ; rm -f x"):
+            with self.subTest(cmd):
+                self.assertPass(self.script, cmd, cwd=repo)
+        for cmd in ("make a \\\n  && git reset --hard", "sudo git \\\n  reset --hard",
+                    "make a \\\n  && sudo git rm -f tracked.txt",
+                    "echo a \\\\\ngit reset --hard",
+                    # In double quotes, the inner shell gets one backslash.
+                    'bash -c "git \\\\\nrm -f tracked.txt"'):
+            with self.subTest(cmd):
+                self.assertTrue(run_guard(self.script, bash_payload(cmd, repo)))
+
     def test_a_command_after_a_joined_line_in_a_text_is_still_found(self):
         dirty, clean = self.repo(), self.repo()
         (dirty / "tracked.txt").write_text("changed\n")
