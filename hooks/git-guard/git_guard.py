@@ -32,6 +32,7 @@ It reads the command as the shell does: quotes, escapes, comments, heredocs, sep
 
 Before these steps it denies a `git remote set-url` that does not name its repository with
 a full path (`unnamed_repository`), whatever the state of the tree (§30 in helen's lessons).
+When it is only in the text of another program, it asks after step 2.
 
 A deny wins over an ask. `stash push` is in neither list, because it moves work and does not
 drop it, and neither is `checkout <word>` when the word is a commit: git carries local
@@ -1163,16 +1164,18 @@ def decide(payload):
         return None
     line = Line(resolved(command))
     unnamed = [step for kind, step in line.steps if kind == "git" and unnamed_repository(step)]
-    if unnamed:
-        # What is only in a text, such as that of `bash -c`, is not certain to be a command.
-        certain = any(git.sure for git in unnamed) or not asks_hold(payload)
-        return answer("deny" if certain else "ask",
-                      f"⚠️  git remote set-url WITHOUT A PATH: {UNNAMED}", UNNAMED)
+    # What is only in a text, such as that of `bash -c`, is not certain to be a command.
+    certain = any(git.sure for git in unnamed) or not asks_hold(payload)
+    message = f"⚠️  git remote set-url WITHOUT A PATH: {UNNAMED}"
+    if unnamed and certain:
+        return answer("deny", message, UNNAMED)
     folder = payload.get("cwd") or os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()
     walk = Walk(folder)
     walk.go(line.steps)
     if walk.lost:
         return deny_dirty(walk.lost)
+    if unnamed:
+        return answer("ask", message, UNNAMED)
     discards = any(kind == "git" and discard_of(step, None) for kind, step in line.steps) \
         or may_discard(line.loose)
     if discards:

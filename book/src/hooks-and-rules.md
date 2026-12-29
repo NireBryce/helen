@@ -62,8 +62,9 @@ stashes or branches.
 The hook also denies `git remote set-url` when the command does not name the repository with a
 full path, as in `git -C /home/me/my-repo remote set-url origin <url>`. Without the path, git
 changes the remote of the folder that the command runs in, and prints nothing. A relative
-path, a path in a variable, or a `cd` before the command is not enough. The hook asks you
-instead when the command is in the text of another program, such as `bash -c`.
+path or a `cd` before the command is not enough, and neither is a variable, unless the same
+command line starts by setting it to a full path. The hook asks you instead when the command
+is in the text of another program, such as `bash -c`.
 
 One command can have several parts, such as `git stash pop && git reset --hard`. The hook
 counts what the earlier parts do: the files of a stash that comes back, a switch to another

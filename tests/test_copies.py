@@ -1,8 +1,9 @@
 """Functions that several scripts hold a copy of are the same in each.
 
 A skill is copied into a repository by itself, so its scripts cannot import from
-another skill's. The same holds for a hook. Each function in SHARED is therefore written out in every script
-that needs it, together with the module-level names that it uses.
+another skill's. The same holds for a hook. Each function in SHARED is therefore
+written out in every script that needs it, together with the module-level names that
+it uses.
 """
 import ast
 import re

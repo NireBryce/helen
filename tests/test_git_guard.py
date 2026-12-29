@@ -277,6 +277,12 @@ class GitGuardPreToolUse(GuardCase):
             with self.subTest(cmd):
                 self.assertPass(self.script, cmd)
 
+    def test_a_url_in_a_text_does_not_hide_that_work_would_be_lost(self):
+        repo = self.repo()
+        (repo / "tracked.txt").write_text("changed\n")
+        self.assertDeny(self.script, "git reset --hard; bash -c 'git remote set-url origin x:y'",
+                        "tracked.txt", cwd=repo)
+
     def test_push_mirror_trips(self):
         self.assertAsk(self.script, "git push --mirror origin")
 
