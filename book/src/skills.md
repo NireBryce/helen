@@ -31,6 +31,7 @@ Working in a repository as an agent.
 | [`propose-issue`](../../plugins/agent-workflow/skills/propose-issue/SKILL.md) | drafting an issue for a bug found along the way, and asking before filing it | `check_draft.py`, `find_issues.py` |
 | [`record-a-lesson`](../../plugins/agent-workflow/skills/record-a-lesson/SKILL.md) | writing down a mistake or a surprise, with a rule that prevents it, for the next session | |
 | [`repo-status`](../../plugins/agent-workflow/skills/repo-status/SKILL.md) | listing what is due: newer files in helen, old dates, open pull requests and docs whose code changed | `repo_status.py` |
+| [`security-release`](../../plugins/agent-workflow/skills/security-release/SKILL.md) | suggesting a release after a security fix, and making it when the user agrees | |
 | [`ship`](../../plugins/agent-workflow/skills/ship/SKILL.md) | landing work through a pull request, one question to the user, the merge and the cleanup | `ship.py` |
 | [`suggest-features`](../../plugins/agent-workflow/skills/suggest-features/SKILL.md) | suggesting a feature for a tool when a missing one cost the agent extra steps, and filing it when asked | |
 | [`task-report`](../../plugins/agent-workflow/skills/task-report/SKILL.md) | keeping long evidence in a file while its task is open | |

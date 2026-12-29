@@ -133,6 +133,10 @@ fix does not wait for what is on `experimental`.
 
 Other repositories take the fix from `main` when they sync. Nothing opens a pull request there.
 
+A security fix in helen's own files, such as a hook, lands on `experimental` like any other
+change. `scripts/stamp.py update` raises the last number of the version there. Then suggest a
+promotion to the user, with what else it would bring (skill `security-release`).
+
 ## Test a change in another repository
 
 Run `helen.py sync --from <your helen checkout>` in the other repository. It copies your

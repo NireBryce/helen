@@ -71,6 +71,9 @@ Read it before moving another.
   one branch to another" in skill `ship`). First run `helen.py sync --all --update` in a clone
   of a repo that uses helen, with `ref = "experimental"` in its `config.toml`, and run that
   repo's checks.
+- **After you fix a security issue in helen, suggest a release** (skill `security-release`).
+  The fix lands on `experimental` like any other change, and reaches other repos only after a
+  promotion to `main`.
 - **A security fix of an action goes to `main` by itself, as a point release** (the user,
   2026-12-28). `update-pins.yml` opens it. "Release a security fix" in
   `wiki/internals/developing.md` has the steps. Other repos take it when they sync: do not
