@@ -25,6 +25,7 @@ Do not use it for:
 
 ## Before you start
 
+<!-- block:boyscouting.extension -->
 Find the target repository's top directory with `git rev-parse
 --show-toplevel`, run in the repository you are changing, which can differ from
 the one the session started in. Then read whichever of these exists, and follow
@@ -34,6 +35,7 @@ it where it differs from this file:
 - `<top>/.agents/.helen/skills/extensions/boyscouting.md`
 
 If neither exists, use the defaults below.
+<!-- /block:boyscouting.extension -->
 
 ## The rule
 
@@ -80,5 +82,5 @@ the commit message names does not hide it.
    in a short clause in the commit body. Keep it out of the subject line.
 4. If it grows past a few lines, take it out and propose it separately.
 
-_Version: 1_
-_Last modified: 2026-12-27_
+_Version: 2_
+_Last modified: 2026-12-29_

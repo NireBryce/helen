@@ -127,6 +127,31 @@ REVIEW  write-plainly.dates: the text here is newer than helen's
 
 A decision holds until one of the two texts changes.
 
+## Compile a skill with its extension
+
+An agent can skip the step of a skill that tells it to read your
+[extension](how-it-works.md#shared-files-and-your-own-files). helen can put the extension into
+the skill instead:
+
+```toml
+skills = ["boyscouting", "ship"]
+
+[portals]
+skills = ["boyscouting"]
+```
+
+`portals sync` writes the skill to `.helen/skills/compiled/boyscouting/`, with the text of
+`.helen/skills/extensions/boyscouting.md` as its last section, and links that one into
+`.agents/skills/`. `ship` stays an unchanged copy. Edit the extension as before, and run
+`portals sync` afterwards: `check` fails until you do.
+
+An agent can also use the compiled skill for work on another repository. The skill names your
+repository, and tells the agent to read the extension of the other one there.
+
+The key `skills` is optional, and so is `agents`. The skill has to be in the list `skills` at the
+top of the file, and it needs an extension. helen refuses a skill that does not mark the
+step that reads it. So far, only `boyscouting` does.
+
 ## Share portals from your own repository
 
 helen compiles its own `AGENTS.md` too, and a fork of helen can do the same:

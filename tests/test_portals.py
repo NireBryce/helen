@@ -461,6 +461,141 @@ class HereTest(PortalsBase):
         self.fails('source is "helen" or "here"', "portals", "sync")
 
 
+SKILL = """\
+---
+name: one
+description: Does one.
+---
+
+# One
+
+<!-- block:one.extension -->
+Read `<top>/.helen/skills/extensions/one.md`.
+<!-- /block:one.extension -->
+
+Then do it.
+
+_Version: 3_
+_Last modified: 2026-01-01_
+"""
+EXTENSION = """\
+# one in this repository
+
+- Do it twice. See [the page](../../../docs/a.md#part) and [the site](https://example.com/x).
+
+## A part
+
+```sh
+# no heading
+```
+"""
+
+
+class CompiledSkillTest(PortalsBase):
+    def setUp(self):
+        super().setUp()
+        write(self.source / "plugins/plug/skills/one/SKILL.md", SKILL)
+        self.commit_on("2026-01-11", self.source)
+        git(self.repo, "remote", "add", "origin", "git@example.com:me/mine.git")
+        self.extension = self.folder / "skills/extensions/one.md"
+        write(self.extension, EXTENSION)
+        self.configure_skills('skills = ["one"]')
+
+    def configure_skills(self, line, listed=("one", "two")):
+        write(self.folder / "config.toml",
+              f'skills = {json.dumps(listed)}\nsource = "{self.source}"\n[portals]\n'
+              f'agents = ["about", "style"]\n{line}\n')
+
+    def skill(self, name="one"):
+        return (self.repo / f".agents/skills/{name}/SKILL.md").read_text()
+
+    def test_the_extension_is_in_the_skill(self):
+        self.ok("sync", "--all")
+        text = self.skill()
+        self.assertTrue(text.startswith("---\nname: one\ndescription: Does one.\n---\n"))
+        self.assertTrue(text.endswith("_Version: 3_\n_Last modified: 2026-01-01_\n"))
+        for part in ("- **It is `me/mine`:**", "## Additions of `me/mine`\n\n- Do it twice.",
+                     "\n### A part\n", "\n# no heading\n", "(https://example.com/x)",
+                     '<!-- block:one.here source=".helen/skills/extensions/one.md" -->',
+                     "- **It is another repository:** ignore", "Then do it."):
+            self.assertIn(part, text)
+        for absent in ("one in this repository", "block:one.extension",
+                       "Read `<top>/.helen/skills/extensions/one.md`."):
+            self.assertNotIn(absent, text)
+        # A link leads to the same file from the folder of the skill.
+        link = re.search(r"\[the page\]\(([^)#]+)#part\)", text)[1]
+        self.assertEqual(os.path.normpath(self.folder / "skills/compiled/one" / link),
+                         str(self.repo / "docs/a.md"))
+        self.assertTrue((self.repo / ".agents/skills/one/scripts/run.py").is_file())
+        # The copies are as they are in helen, and so is a skill that is not compiled.
+        self.assertEqual((self.folder / "skills/remote/one/SKILL.md").read_text(), SKILL)
+        self.assertTrue((self.repo / ".agents/skills/two").resolve().is_relative_to(
+            self.folder / "skills/remote"))
+        self.ok("check")
+        self.assertNotIn("wrote", self.ok("sync", "--all"))
+
+    def test_what_changed_without_a_sync(self):
+        self.ok("sync", "--all")
+        write(self.extension, EXTENSION + "\nMore.\n")
+        self.fails("changed since the last sync: skill one or its extension", "check")
+        self.sync()
+        self.assertIn("More.", self.skill())
+        self.ok("check")
+        write(self.source / "plugins/plug/skills/one/SKILL.md",
+              SKILL.replace("Then do it.", "Then do it well."))
+        self.commit_on("2026-02-01", self.source)
+        self.ok("sync", "--update")
+        self.fails("changed since the last sync: skill one", "check")
+        self.sync()
+        self.assertIn("do it well", self.skill())
+
+    def test_an_edit_names_the_extension(self):
+        self.ok("sync", "--all")
+        write(self.folder / "skills/compiled/one/SKILL.md", self.skill() + "x\n")
+        self.fails("edit .helen/skills/extensions/one.md", "check")
+        self.fails("refusing to overwrite", "portals", "sync")
+        self.sync("--force")
+        self.ok("check")
+
+    def test_a_skill_that_is_not_compiled_any_more(self):
+        self.ok("sync", "--all")
+        self.configure_skills("")
+        self.assertIn("removed .helen/skills/compiled/one/SKILL.md", self.sync())
+        self.assertFalse((self.folder / "skills/compiled").exists())
+        self.assertEqual(self.skill(), SKILL)
+        self.ok("check")
+
+    def test_only_skills_and_an_agents_md_of_ones_own(self):
+        write(self.repo / "AGENTS.md", "Mine.\n")
+        write(self.repo / "CLAUDE.md", "Another file.\n")
+        text = (self.folder / "config.toml").read_text()
+        write(self.folder / "config.toml", text.replace('agents = ["about", "style"]\n', ""))
+        said = self.ok("sync", "--all")
+        self.assertNotIn("AGENTS.md", said)
+        self.assertEqual((self.repo / "AGENTS.md").read_text(), "Mine.\n")
+        self.assertIn("Do it twice.", self.skill())
+        self.ok("check")
+
+    def test_the_name_stays_in_a_fork(self):
+        self.ok("sync", "--all")
+        git(self.repo, "remote", "set-url", "origin", "https://example.com/you/fork")
+        self.ok("check")
+        self.assertNotIn("wrote", self.sync())
+
+    def test_what_cannot_be_compiled(self):
+        self.ok("sync")
+        for line, listed, message in (
+                ('skills = ["gone"]', ("one",), "gone is not in `skills` at the top"),
+                ('skills = ["two"]', ("one", "two"), "two has no extension here"),
+                ('skills = "one"', ("one",), "wrong type")):
+            with self.subTest(message=message):
+                self.configure_skills(line, listed)
+                self.fails(message, "portals", "sync")
+        write(self.folder / "skills/extensions/two.md", "x\n")
+        self.configure_skills('skills = ["two"]')
+        self.fails("does not mark the step that reads the extension", "portals", "sync")
+
+
 class SharedPortalsTest(unittest.TestCase):
     """The files in portals/."""
 
@@ -483,6 +618,19 @@ class SharedPortalsTest(unittest.TestCase):
                            and not any(rule.first - 1 <= number <= rule.last + 1
                                        for rule in rules)]
                 self.assertEqual(outside, [])
+
+    def test_each_marked_step_of_a_skill_can_be_compiled(self):
+        helen, marked = load(HELEN), []
+        for path in sorted(ROOT.glob("plugins/*/skills/*/SKILL.md")):
+            text, name = path.read_text(), path.parent.name
+            found = helen.portals_in(text)
+            # A skill can show markers in a block of code, and has only this one.
+            self.assertLessEqual(set(found), {f"{name}.extension"}, name)
+            if found:
+                marked.append(name)
+                step = helen.text_in(text, found[f"{name}.extension"])
+                self.assertIn(f".helen/skills/extensions/{name}.md", step)
+        self.assertTrue(marked)
 
     def test_helens_own_agents_md_is_compiled(self):
         """After a change to portals/ or .helen/portals/local/, run `helen.py portals sync`."""

@@ -24,6 +24,7 @@ the others:
 | `skills/remote/<name>/` | `sync` | an exact copy of a shared skill |
 | `portals/local/<name>.md` | you | a [local portal](portals.md) of your `AGENTS.md`. The first `portals sync` can write it from an existing file |
 | `portals/shared/<name>.md` | `portals sync` | an exact copy of a shared portal |
+| `skills/compiled/<name>/` | `portals sync` | a shared skill with your extension [in it](portals.md#compile-a-skill-with-its-extension) |
 | `helen.py` | `sync` | a copy of the script, so that you can run it without a helen checkout |
 | `lock.json` | `sync` | the commit and the [version](how-it-works.md#versions) of helen that the skills came from, the day on which they were last compared with helen's newest commit, and a hash of each copied file |
 | `actions-lock.json` | `actions sync` | the commit, the day and the hashes for the workflows, and the versions of the actions |
@@ -83,7 +84,8 @@ on GitHub, or from files in your own repository. Choose with these keys in `[act
 | `ref` | `"main"` | the branch or tag of the other repository. When `source` is `"helen"`, the `ref` at the top of `config.toml` is used |
 | `trusted` | `[]` | repositories of other owners that you accept files from, as `owner/name` |
 
-Portals come only from helen, so `[portals]` has neither `ref` nor `trusted`. Its `source` is
+Portals come only from helen, so `[portals]` has neither `ref` nor `trusted`. It has a
+second list, [`skills`](portals.md#compile-a-skill-with-its-extension). Its `source` is
 `"helen"`, or [`"here"`](portals.md#share-portals-from-your-own-repository) in helen itself and
 in a fork.
 

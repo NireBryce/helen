@@ -73,6 +73,9 @@ helen prints these messages about workflows, templates, hooks, rules and checks:
 | `replaces the whole portal, so it cannot have changes to its rules too` | there is a local file for the portal and also a change to one of its rules | delete one of the two |
 | `CLAUDE.md is not the same file as AGENTS.md` | both files exist, and neither is a link to the other | put all the text in `AGENTS.md`, and make `CLAUDE.md` a link to it |
 | `line …: portal …` | the markers in the file are wrong, for example because one has no end | correct the markers. The [specification](https://github.com/NireBryce/text-portal/blob/main/SPEC.md) has the rules |
+| `changed since the last sync: skill …` | the extension of a compiled skill changed, or `sync` brought a newer skill | run `portals sync` |
+| `does not mark the step that reads the extension` | helen cannot compile this skill yet | take the skill out of `skills` in `[portals]`. The agent then reads the extension |
+| `has no extension here, so there is nothing to compile into it` | the list `skills` in `[portals]` has a skill without an extension | write the extension, or take the skill out of the list |
 | `is from a newer helen, whose format of portals this one does not know` | your copy of `helen.py` is older than the lock file | run `sync --update` |
 | `is the same as helen's text now` | helen has the text of your local portal | delete your file, and run `portals sync` |
 | `there is no open finding about …` | the name is wrong, or somebody has decided it | run `portals check` to see the open ones |
