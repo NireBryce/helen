@@ -1,6 +1,6 @@
 # Style guide for the docs
 
-_Last modified: 2026-12-28_
+_Last modified: 2026-12-29_
 
 <!-- block:llm-notice -- from .agents/blocks/llm-notice.md; edit it there -->
 
@@ -79,14 +79,14 @@ Link from the first kind to the second, and do not copy tables between them.
 The README, each chapter and each wiki page say at the top that an LLM wrote them. The text
 is in `.agents/blocks/`: `llm-notice.md` for pages, and `llm-notice-full.md` for the README.
 It is a block quote with a horizontal line under it, to separate it from the introduction.
-To add it to a page, write these two lines, and run `factcheck fix-blocks <page>`:
+To add it to a page, write these two lines, and run `factcheck fix-portals <page>`:
 
 ```md
 <!-- block:llm-notice -- from .agents/blocks/llm-notice.md; edit it there -->
 <!-- /block:llm-notice -->
 ```
 
-To change the text, edit the file in `.agents/blocks/`, and run `factcheck fix-blocks` on
+To change the text, edit the file in `.agents/blocks/`, and run `factcheck fix-portals` on
 all pages. `tests/test_docs.py` finds a page without the notice, and `factcheck check` finds
 one with another text. Skills, rules and templates do not have it, because other repositories
 copy them, and an agent reads them again for each task.
