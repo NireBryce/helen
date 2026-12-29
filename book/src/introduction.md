@@ -2,7 +2,9 @@
 
 <!-- block:llm-notice -- from .agents/blocks/llm-notice.md; edit it there -->
 
-_An LLM (Claude, through Claude Code) wrote this page. The maintainer checks it, but mistakes can slip through._
+> _An LLM (Claude, through Claude Code) wrote this page. The maintainer checks it, but mistakes can slip through._
+
+---
 
 <!-- /block:llm-notice -->
 
@@ -23,7 +25,8 @@ helen also has:
 - [workflows](workflows.md) for GitHub Actions;
 - [templates](templates.md) for pull requests and issues;
 - [hooks and rules](hooks-and-rules.md) for Claude Code;
-- [checks](checks.md), which are scripts that report problems in a repository.
+- [checks](checks.md), which are scripts that report problems in a repository;
+- [portals](portals.md), which are passages of an `AGENTS.md` that several repositories share.
 
 ## The problem that helen solves
 
@@ -66,7 +69,7 @@ The other chapters are a reference. Open the one that answers your question:
 | What does a file in `.helen/` or a key in `config.toml` mean? | [The config folder](config.md) |
 | What does a command do, and which options does it have? | [Commands](commands.md) |
 | Which skills are there, and which settings do they have? | [The skills](skills.md) |
-| Which other files are there, and which settings do they have? | [Workflows](workflows.md), [Templates](templates.md), [Hooks and rules](hooks-and-rules.md), [Checks](checks.md) |
+| Which other files are there, and which settings do they have? | [Workflows](workflows.md), [Templates](templates.md), [Hooks and rules](hooks-and-rules.md), [Checks](checks.md), [Portals of AGENTS.md](portals.md) |
 | What does this message mean, and what do I do about it? | [When helen refuses](troubleshooting.md) |
 
 ## How far to trust this book

@@ -2,7 +2,9 @@
 
 <!-- block:llm-notice -- from .agents/blocks/llm-notice.md; edit it there -->
 
-_An LLM (Claude, through Claude Code) wrote this page. The maintainer checks it, but mistakes can slip through._
+> _An LLM (Claude, through Claude Code) wrote this page. The maintainer checks it, but mistakes can slip through._
+
+---
 
 <!-- /block:llm-notice -->
 
@@ -12,12 +14,14 @@ All commands belong to one script, `helen.py`. In your repository, run the copy 
 
 ## For the skills
 
+These commands of `helen.py` copy and check skills:
+
 | Command | What it does | Files it writes |
 | --- | --- | --- |
 | `list` | prints the name, the path and the description of each skill. It works only in a helen checkout | none |
 | `sync` | copies the skills listed in `config.toml`, and links them into `.agents/skills/`. It also links `.claude/skills` to that folder, if nothing is at that path | `skills/remote/`, `helen.py`, `lock.json` and the links |
 | `add <skill>` | adds a skill to the list in `config.toml`, removes your repository's skill of the same name from `.agents/skills/` or `skills/local/`, and runs `sync` | `config.toml`, and the files that `sync` writes |
-| `check` | reports each problem with the copies, the links, the extensions, and your workflows, templates, hooks, rules and checks from helen | none |
+| `check` | reports each problem with the copies, the links, the extensions, and your workflows, templates, hooks, rules, checks and portals from helen. It also prints the open [findings](portals.md#when-your-text-and-helens-differ) about portals, which are no problem | none |
 
 `add` keeps the rest of `config.toml` as it is, comments included. It refuses to remove a
 skill of yours if the skill has uncommitted changes, or if it can be
@@ -26,8 +30,8 @@ anything.
 
 ## For workflows, templates, hooks, rules and checks
 
-Each of these has four commands. In this table, `<kind>` is `actions`, `templates`,
-`hooks`, `rules` or `checks`:
+Workflows, templates, hooks, rules and checks each have four commands. In this table,
+`<kind>` is `actions`, `templates`, `hooks`, `rules` or `checks`:
 
 | Command | What it does | Files it writes |
 | --- | --- | --- |
@@ -59,7 +63,22 @@ its name if `sync` would remove it. Such a change needs no key.
 `compare` can miss behavior of a workflow, because it reads only the text and knows only
 common YAML. Read the old workflow yourself before you replace it.
 
+## For portals
+
+`portals` has the four commands of the other kinds, and one more. They compile
+[`AGENTS.md`](portals.md) from several files, so they differ in these points:
+
+| Command | What it does | Files it writes |
+| --- | --- | --- |
+| `portals list` | prints helen's portals, with their settings and the names of their rules. It works only in a helen checkout | none |
+| `portals compare` | prints the change to `AGENTS.md`, each passage that would be lost, and each new finding. If helen did not write the file, it also prints a key | none |
+| `portals sync` | copies the shared portals and compiles `AGENTS.md`. If the list `agents` is empty, it leaves `AGENTS.md` as it is, and deletes the shared copies | `AGENTS.md`, `portals/shared/` and `portals-lock.json`. The first time, also `portals/local/` |
+| `portals check` | does the part of `helen.py check` that is about portals | none |
+| `portals decide <name> <choice>` | settles a finding, and compiles `AGENTS.md` again. The choices are `take-helen`, `to-helen`, `local` and `setting` | `AGENTS.md` and `portals-lock.json`. For `take-helen` and `setting`, it deletes the local file |
+
 ## Options
+
+This table lists the options of `helen.py`, and the commands that accept each one:
 
 | Option | Commands | Meaning |
 | --- | --- | --- |
@@ -72,11 +91,13 @@ common YAML. Read the old workflow yourself before you replace it.
 
 ## Network
 
-`list` and `check` do not use the network. `sync`, `add` and `compare` clone the source
+`list`, `check` and `portals decide` do not use the network. `sync`, `add` and `compare` clone the source
 every time, even when they copy from the commit in the lock file. They need no network
 if you use `--from`, or if the source is a file in your repository.
 
 ## Exit status
+
+`helen.py` ends with one of these exit statuses:
 
 | Status | Meaning |
 | --- | --- |

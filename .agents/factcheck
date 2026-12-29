@@ -5,10 +5,10 @@
 # repository, and the docs name many files of the repositories that use helen.
 
 [scopes]
-docs = ["README.md", "AGENTS.md", "book/src/**/*.md", "wiki/**/*.md",
+docs = ["README.md", "AGENTS.md", "CONTRIBUTING.md", "book/src/**/*.md", "wiki/**/*.md",
         ".agents/skills/*/SKILL.md", "plugins/*/skills/*/SKILL.md"]
 # The pages that say at the top that an LLM wrote them. tests/test_docs.py finds a page without it.
-blocks = ["README.md", "book/src/**/*.md", "wiki/**/*.md"]
+blocks = ["README.md", "CONTRIBUTING.md", "book/src/**/*.md", "wiki/**/*.md"]
 # These pages need a date and a table of contents. The chapters of the book have neither.
 pages = ["wiki/**/*.md"]
 
@@ -20,9 +20,9 @@ dir = ".agents/blocks"
 exempt = ['^wiki/concepts/']
 
 # The glossary and the lessons have no word limit. tests/test_docs.py checks the limit of recent.md.
-# The limit is 1,000 words, and the notice has 30.
+# The limit is 1,000 words, and the notice has 32.
 [siblings]
-required-words = 1030
+required-words = 1032
 exempt = ['^wiki/concepts/glossary\.md$', '^wiki/internals/lessons-learned\.md$']
 
 [skills]

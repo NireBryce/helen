@@ -34,7 +34,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SHARED = ("scripts/helen.py", "plugins", "hooks", "rules", "checks", "templates", "actions")
+SHARED = ("scripts/helen.py", "plugins", "hooks", "rules", "checks", "templates", "actions",
+          "portals")
 APART = ("actions/pins.toml",)
 VERSION = re.compile(r'^VERSION = "(\d+)\.(\d+)\.(\d+)"\nVERSION_DATE = "(\d{4}-\d\d-\d\d)"$',
                      re.M)

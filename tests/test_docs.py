@@ -1,5 +1,6 @@
 """Checks that the book lists every skill, setting, command and option, that the messages
-it quotes are in helen.py, and that every page is in an index.
+it quotes are in helen.py, that every page is in an index, and that every section begins
+with a sentence.
 
 It compares names, defaults and messages, and cannot tell whether a sentence is true.
 factcheck checks links, headings and dates (`.agents/factcheck`), and tests/test_book.py
@@ -25,7 +26,7 @@ SCRIPTS = sorted([*ROOT.glob("plugins/*/skills/*/scripts/*.py"),
 # The chapter about each kind of file, and the commands of helen.py that are not kinds.
 CHAPTERS = {"actions": "workflows.md", "templates": "templates.md",
             "hooks": "hooks-and-rules.md", "rules": "hooks-and-rules.md",
-            "checks": "checks.md"}
+            "checks": "checks.md", "portals": "portals.md"}
 ROW = re.compile(r"^\| (.+?) \|", re.M)
 CODE = re.compile(r"`` (.+?) ``|`((?:\\`|[^`])+)`")
 
@@ -156,8 +157,9 @@ class BookTest(unittest.TestCase):
         sources = section(text, "## Sources")
         for kind in self.helen.KINDS.values():
             self.assertRegex(text, rf"\| `\[{kind.name}\]` \| `{kind.listing}` \|")
+            # A kind without `find` comes only from helen, and has no key for a source.
             self.assertEqual(set(kind.defaults) - {kind.listing, "pins"},
-                             first_cells(sources) & set(kind.defaults))
+                             first_cells(sources) & set(kind.defaults) if kind.find else set())
             self.assertEqual(wrong_defaults(sources, kind.defaults), [])
         self.assertLessEqual({"skills", "source", "ref"},
                              first_cells(section(text, "## `config.toml`")))
@@ -166,7 +168,7 @@ class BookTest(unittest.TestCase):
         source, text = HELEN.read_text(), self.chapters["commands.md"]
         self.assertEqual(
             set(re.findall(r'(?:commands|parts)\.add_parser\(\s*"([a-z]+)"', source))
-            | {"compare"}, {"list", "add", "sync", "check", "compare"})
+            | {"compare"}, {"list", "add", "sync", "check", "compare", "decide"})
         options = set(re.findall(r'add_argument\("(--[a-z]+)"', source))
         self.assertIn("--seen", options)
         self.assertEqual(options, {cell.split(" ")[0] for cell in first_cells(
@@ -266,6 +268,50 @@ class TableTest(unittest.TestCase):
         self.assertEqual(squashed_tables(" ".join(table.split())), [1])
 
 
+def sections_without_a_sentence(text):
+    """The headings of the sections that begin with a table, a block of code or a numbered
+    list. A reader who skips the heading does not know what these are about."""
+    found, fenced, heading = [], False, None
+    for line in text.split("\n"):
+        fence = line.lstrip().startswith("```")
+        if not fenced and re.match(r"#{1,6} ", line):
+            heading = line
+        elif heading and line.strip() and not line.startswith("<!--"):
+            if fence or re.match(r"\||\d+\. ", line):
+                found.append(heading)
+            heading = None
+        if fence:
+            fenced = not fenced
+    return found
+
+
+class SectionTest(unittest.TestCase):
+    def test_every_section_begins_with_a_sentence(self):
+        paths = [path for path in (ROOT / "README.md", *BOOK.rglob("*.md"),
+                                   *WIKI.rglob("*.md")) if not path.is_symlink()]
+        self.assertGreater(len(paths), 30)
+        for path in paths:
+            with self.subTest(path=path):
+                self.assertEqual(sections_without_a_sentence(path.read_text()), [])
+
+    def test_a_section_that_needs_its_heading_is_found(self):
+        for start in ("| Status | Meaning |", "```sh", "1. Commit your workflow.",
+                      "<!-- walkthrough: run -->\n```console"):
+            with self.subTest(start=start):
+                self.assertEqual(
+                    sections_without_a_sentence(f"# Title\n\n## Options\n\n{start}\n"),
+                    ["## Options"])
+
+    def test_other_sections_are_left_alone(self):
+        for start in ("These are the options:\n\n| Option | Meaning |",
+                      "- Do all work in a worktree.", "### `--all`\n\nIt runs all."):
+            with self.subTest(start=start):
+                self.assertEqual(
+                    sections_without_a_sentence(f"## Options\n\n{start}\n"), [])
+        self.assertEqual(
+            sections_without_a_sentence("Text:\n\n```sh\n# a comment\n1. x\n```\n"), [])
+
+
 class ReadmeTest(unittest.TestCase):
     def test_it_names_every_plugin(self):
         text = (ROOT / "README.md").read_text()
@@ -276,11 +322,13 @@ class ReadmeTest(unittest.TestCase):
 
 
 class NoticeTest(unittest.TestCase):
-    """The README, each chapter and each wiki page say near the top that an LLM wrote them.
+    """The README, CONTRIBUTING.md, each chapter and each wiki page say near the top that an
+    LLM wrote them.
     factcheck's check `blocks` compares the text with `.agents/blocks/`."""
 
     def pages(self):
         yield "llm-notice-full", ROOT / "README.md"
+        yield "llm-notice", ROOT / "CONTRIBUTING.md"
         for page in sorted([*(ROOT / "book/src").rglob("*.md"),
                             *(ROOT / "wiki").rglob("*.md")]):
             if page.name != "SUMMARY.md" and not page.is_symlink():

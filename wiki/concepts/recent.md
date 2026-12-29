@@ -1,10 +1,12 @@
 # Recent concepts
 
-_Last modified: 2026-12-27_
+_Last modified: 2026-12-29_
 
 <!-- block:llm-notice -- from .agents/blocks/llm-notice.md; edit it there -->
 
-_An LLM (Claude, through Claude Code) wrote this page. The maintainer checks it, but mistakes can slip through._
+> _An LLM (Claude, through Claude Code) wrote this page. The maintainer checks it, but mistakes can slip through._
+
+---
 
 <!-- /block:llm-notice -->
 
@@ -16,11 +18,31 @@ _Last swept for new concepts: 2026-12-26_
 
 ## Entries
 
+### Portal
+_Introduced: 2026-12-29 · Checked: 2026-12-29_
+
+A portal is a passage of an `AGENTS.md` that has a file of its own. A shared portal comes from
+helen and consists of named rules. A local portal belongs to one repository, and can replace a
+rule. `portals sync` compiles the file from both. The markers of a portal have the keyword
+`block`.
+
+Where: `scripts/helen.py`, `book/src/portals.md`
+Anchor: `class Portals`
+
+### Finding
+_Introduced: 2026-12-29 · Checked: 2026-12-29_
+
+A finding says that the text of a repository and helen's text for the same rule differ, and that
+helen cannot tell which one should stay. `portals decide` settles it.
+
+Where: `scripts/helen.py`, `book/src/portals.md`
+Anchor: `def finding`
+
 ### Kind
-_Introduced: 2026-12-26 · Checked: 2026-12-27_
+_Introduced: 2026-12-26 · Checked: 2026-12-29_
 
 Kind is the name in `helen.py` for a type of file that it can write, other than skills.
-The kinds are workflows, templates, hooks, rules and checks. Each kind has a table in
+The kinds are workflows, templates, hooks, rules, checks and portals. Each kind has a table in
 `config.toml`, a lock file, and the commands `list`, `compare`, `sync` and `check`.
 
 Where: `scripts/helen.py`, `book/src/config.md`
@@ -112,7 +134,7 @@ _Introduced: 2026-12-24 · Checked: 2026-12-27_
 
 A lock file records the commit that helen copied files from, and a hash of each copied
 file. `check` compares the files with the hashes. The skills have the lock file
-`lock.json`, and workflows, templates, hooks, rules and checks each have their own.
+`lock.json`, and workflows, templates, hooks, rules, checks and portals each have their own.
 
 Where: `scripts/helen.py`, `book/src/config.md`
 Anchor: `lock.json`

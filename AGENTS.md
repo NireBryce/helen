@@ -29,10 +29,11 @@ below are for changes to helen.
 | --- | --- |
 | `plugins/<plugin>/skills/<name>/` | one shared skill: `SKILL.md`, and `scripts/` when it needs them |
 | `.agents/skills/<name>/` | a link to each shared skill, and as real directories the skills for work on helen itself, which are not synced or published |
-| `scripts/helen.py` | `list`, `add`, `sync`, `check`, `actions`, `templates`, `hooks`, `rules` and `checks`; its docstring defines a repo's config folder |
+| `scripts/helen.py` | `list`, `add`, `sync`, `check`, `actions`, `templates`, `hooks`, `rules`, `checks` and `portals`; its docstring defines a repo's config folder |
 | `hooks/<name>/` | the scripts of one Claude Code hook, which `helen.py hooks sync` writes |
 | `rules/` | the rules that `helen.py rules sync` writes |
 | `checks/` | the check scripts that `helen.py checks sync` writes |
+| `portals/` | the shared passages of an `AGENTS.md`, which `helen.py portals sync` compiles with those of a repository |
 | `templates/` | the templates for pull requests and issues that `helen.py templates sync` writes |
 | `actions/` | the GitHub Actions workflows that `helen.py actions sync` writes, as templates, and `pins.toml`, the version of each action |
 | `scripts/stamp.py` | sets the version and the date of each skill that changed, and the version of helen |
@@ -41,6 +42,7 @@ below are for changes to helen.
 | `tests/` | the tests, and the checks on each skill's shape and on the docs |
 | `book/src/` | the manual for somebody who uses helen. `tests/test_book.py` runs its first chapters |
 | `wiki/` | guides for repos that use helen, pages about helen's code, and definitions of helen's terms |
+| `_loose-ends/` | notes for work that is planned and has not started. Each one says when to delete it |
 
 The first move of skills from `nixos-configs` finished on 2026-12-25. What was
 decided for each skill is in that repo's
@@ -67,6 +69,11 @@ Read it before moving another.
   confirms the merge. `main` is GitHub's default branch, but takes only the PR from
   `experimental`, because other repos copy from it. The check `only-experimental` fails for
   any other PR to `main`.
+- **Ask the user before you request a change from a contributor.** When you can make the change
+  yourself, do not request it in a review or a comment: list the changes, and ask the user
+  whether you or the contributor should make each one. A request makes the contributor do work
+  that may not be needed from them, and a commit on top of theirs keeps their credit (skill
+  `handling-contributions`).
 - **Promote `experimental` to `main` only when the user asks**, with `--promote` ("Promoting
   one branch to another" in skill `ship`). First run `helen.py sync --all --update` in a clone
   of a repo that uses helen, with `ref = "experimental"` in its `config.toml`, and run that
@@ -238,6 +245,17 @@ back to that repo.
 - Give the file a name that Python can import, with `#: path: `, because a repository's own
   scripts can use its functions.
 
+## Files in `portals/`
+
+- Each file is one portal. Put each rule in a nested portal, `<!-- block:<file>.<rule> -->`, so
+  that a repository can replace or drop it. The heading and the introduction are a rule too,
+  because a repository can have the portal under another heading. Keep a rule's name when its
+  text changes, because the files and settings of other repositories use it.
+- The markers have the keyword `block`, as the [text portal
+  specification](https://github.com/NireBryce/text-portal/blob/main/SPEC.md) says.
+- helen's own `AGENTS.md` is not compiled (as of 2026-12-29). Change a rule of "Writing
+  plainly" here and in `portals/write-plainly.md` together. `tests/test_portals.py` compares them.
+
 ## Files in `templates/`
 
 - They use the same `#: ` lines as a workflow, and `#: path: ` for where the file goes.
@@ -263,7 +281,15 @@ steps for a read-through, and examples of sentences that break the rules below.
   skim without re-reading the heading, so the text has to make sense without
   its words: the heading is not the first half of a sentence. A bullet is fine.
   Under "Before you start", write "do all work in a worktree", not "a
-  worktree".
+  worktree". Under "Applies to", state the case itself ("a sweep of the docs that is
+  the whole task"), not "use this when asked to sweep". Begin a section with a
+  sentence that names its subject, also when a table, a block of code or a
+  numbered list follows.
+- Write complete sentences. Do not leave out the subject or the verb because a
+  heading, a bold label, the header of a column, the line before a list or the
+  previous sentence implies it. Repeating words from the heading is fine. Table
+  cells, lists of commands or paths, and the `description` of a skill can be
+  shorter.
 - Use imperatives for instructions and plain declaratives for facts. Define a
   term at first use and call the same thing by the same name throughout.
 - Show a command with its expected output instead of describing it with
@@ -271,9 +297,9 @@ steps for a read-through, and examples of sentences that break the rules below.
 - Cut emphasis and filler (*deliberately, critically, importantly, notably,
   actually, genuinely, simply*, "it's worth noting", "the key insight", "turns
   out"). If a point matters, say what breaks when it is ignored.
-- Say literally what you mean: no metaphors, no rhetorical questions, no "not
-  X, but Y" framing where a direct statement works, and no triplets chosen for
-  rhythm.
+- Say literally what you mean: no metaphors ("bitten", "footgun", "paper
+  over"), no rhetorical questions, no "not X, but Y" framing where a direct
+  statement works, and no triplets chosen for rhythm.
 - Write the instruction itself, not a saying or a description of the mistake that it
   prevents.
 - Name who acts: "`check` reads the lock file", not "the lock file is read". Do not give a

@@ -16,4 +16,5 @@
 - [Templates](templates.md)
 - [Hooks and rules](hooks-and-rules.md)
 - [Checks](checks.md)
+- [Portals of AGENTS.md](portals.md)
 - [When helen refuses](troubleshooting.md)

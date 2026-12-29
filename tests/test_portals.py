@@ -1,0 +1,439 @@
+"""`helen.py portals`, against a throwaway helen and throwaway repositories, and the shared
+portals in portals/."""
+import json
+import os
+import re
+import subprocess
+import unittest
+from pathlib import Path
+
+from tests.test_docs import HELEN, load
+from tests.test_helen import ENV, Base, git, write
+
+ROOT = Path(__file__).resolve().parent.parent
+STYLE = """\
+#: about: how to write
+#: branch = "main"
+## Style
+
+Work lands on @branch@.
+
+<!-- block:style.dates -->
+- Write absolute dates in every page of the docs.
+<!-- /block:style.dates -->
+<!-- block:style.names -->
+- Name variables for what they hold, in any language.
+<!-- /block:style.names -->
+"""
+DATES = "- Write absolute dates in every page of the docs.\n"
+OWN_DATES = "- Write absolute dates as day, month and year here.\n"
+ABOUT = "# Mine\n\nRun `make test` first.\n"
+
+
+class PortalsBase(Base):
+    def setUp(self):
+        super().setUp()
+        write(self.source / "portals/style.md", STYLE)
+        self.commit_on("2026-01-10", self.source)
+        self.table('agents = ["about", "style"]\n')
+        self.local("about", ABOUT)
+
+    def commit_on(self, day, repo):
+        git(repo, "add", "-A")
+        stamp = f"{day}T12:00:00Z"
+        subprocess.run(["git", "commit", "-qm", f"change of {day}"], cwd=repo, check=True,
+                       env={**ENV, "GIT_AUTHOR_DATE": stamp, "GIT_COMMITTER_DATE": stamp})
+
+    def table(self, text):
+        write(self.folder / "config.toml",
+              f'skills = []\nsource = "{self.source}"\n[portals]\n{text}')
+
+    def local(self, name, text):
+        write(self.folder / f"portals/local/{name}.md", text)
+
+    def path(self, name):
+        return self.folder / f"portals/local/{name}.md"
+
+    def agents(self):
+        return (self.repo / "AGENTS.md").read_text()
+
+    def lock(self):
+        return json.loads((self.folder / "portals-lock.json").read_text())
+
+    def sync(self, *args):
+        return self.ok("portals", "sync", *args)
+
+    def check(self):
+        return self.ok("portals", "check")
+
+    def replaced(self):
+        """A repository with its own version of one rule."""
+        self.local("style.dates", OWN_DATES)
+        self.sync()
+        self.commit_on("2026-02-01", self.repo)
+
+    def change_style(self, old, new, day="2026-03-01"):
+        text = (self.source / "portals/style.md").read_text()
+        self.assertIn(old, text)
+        write(self.source / "portals/style.md", text.replace(old, new))
+        self.commit_on(day, self.source)
+
+
+class CompileTest(PortalsBase):
+    def test_one_file_from_both_kinds(self):
+        self.sync()
+        text = self.agents()
+        self.assertIn('<!-- block:about source=".helen/portals/local/about.md" -->\n\n'
+                      "# Mine\n", text)
+        self.assertIn('<!-- block:style source=".helen/portals/shared/style.md" -->\n\n'
+                      "## Style\n\nWork lands on main.\n", text)
+        self.assertLess(text.index("# Mine"), text.index("## Style"))
+        self.assertNotIn("block:style.dates", text)
+        self.assertNotIn("#:", text)
+        self.assertEqual((self.folder / "portals/shared/style.md").read_text(), STYLE)
+        self.assertIn("ok: 2 portal(s)", self.check())
+        self.assertEqual(self.lock()["format"], 1)
+        # A second sync has nothing to write.
+        self.assertNotIn("wrote", self.sync())
+
+    def test_the_changes_that_a_repository_makes(self):
+        self.table('agents = ["about", "style"]\n[portals.style]\nbranch = "trunk"\n'
+                   'drop = ["names"]\nafter = { dates = ["zone"] }\n')
+        self.local("style.dates", OWN_DATES)
+        self.local("zone", "- Use UTC.\n")
+        self.sync()
+        text = self.agents()
+        self.assertIn("Work lands on trunk.", text)
+        self.assertNotIn("Name variables", text)
+        self.assertNotIn(DATES, text)
+        self.assertIn(
+            '<!-- block:style.dates source=".helen/portals/local/style.dates.md" -->\n'
+            + OWN_DATES + "<!-- /block:style.dates -->\n"
+            '<!-- block:zone source=".helen/portals/local/zone.md" -->\n'
+            "- Use UTC.\n<!-- /block:zone -->\n", text)
+        # A repository that writes its own rule on purpose has decided already.
+        self.assertNotIn("REVIEW", self.check())
+
+    def test_names_that_lead_to_nothing_are_refused(self):
+        for table, extra, message in (
+                ('agents = ["gone"]\n', {}, "there is no portal named gone"),
+                ('agents = ["style"]\n', {}, "about.md is in no file"),
+                ('agents = ["about", "style"]\n', {"style.gone": "x\n"},
+                 "helen has no such rule"),
+                ('agents = ["about", "style"]\n[portals.style]\ndrop = ["gone"]\n', {},
+                 "helen's portal has no rule gone. It has dates, names"),
+                ('agents = ["about", "style"]\n[portals.style]\nafter = {dates = ["no"]}\n',
+                 {}, "adds no, and there is no"),
+                ('agents = ["about", "style"]\n[portals.style]\ndrop = "dates"\n', {},
+                 'takes drop = ["rule"]'),
+                ('agents = ["about", "style"]\n[portals.style]\ndrop = ["dates"]\n',
+                 {"style.dates": "x\n"}, "drops dates, and"),
+                ('agents = ["about", "style"]\n', {"style": "x\n", "style.dates": "x\n"},
+                 "replaces the whole portal"),
+                ('agents = ["about", "style"]\n', {"a b": "x\n"}, "is not a portal"),
+                ('agents = ["about", "about", "style"]\n', {}, "portal about starts twice"),
+                ('agents = ["about", "style"]\n[portals.about]\nx = "y"\n', {},
+                 "is for a portal that helen does not have"),
+                ('agents = ["about"]\nsource = "me/mine"\n', {}, "takes only agents")):
+            with self.subTest(message=message):
+                self.table(table)
+                for name, text in extra.items():
+                    self.local(name, text)
+                self.fails(message, "portals", "sync")
+                self.assertFalse((self.repo / "AGENTS.md").exists())
+                for name in extra:
+                    self.path(name).unlink()
+
+    def test_claude_md(self):
+        write(self.repo / "CLAUDE.md", "Other text.\n")
+        self.fails("CLAUDE.md is not the same file as AGENTS.md", "portals", "sync")
+        (self.repo / "CLAUDE.md").unlink()
+        (self.repo / "CLAUDE.md").symlink_to("AGENTS.md")
+        self.sync()
+        self.assertTrue((self.repo / "CLAUDE.md").is_symlink())
+        self.assertIn("# Mine", (self.repo / "CLAUDE.md").read_text())
+
+    def test_a_link_out_of_the_repository_is_refused(self):
+        write(self.tmp / "outside.md", "x\n")
+        (self.repo / "AGENTS.md").symlink_to(self.tmp / "outside.md")
+        self.fails("outside the repository", "portals", "sync")
+        self.assertEqual((self.tmp / "outside.md").read_text(), "x\n")
+
+    def test_an_empty_list_leaves_the_file_to_the_repository(self):
+        self.sync()
+        text = self.agents()
+        self.table("agents = []\n")
+        self.assertIn("helen does not write it any more", self.sync())
+        self.assertEqual(self.agents(), text)
+        self.assertFalse((self.folder / "portals/shared/style.md").exists())
+        self.check()
+
+    def test_sync_all_runs_it(self):
+        self.assertIn("== portals", self.ok("sync", "--all"))
+        self.assertIn("# Mine", self.agents())
+        self.ok("check")
+
+
+class CheckTest(PortalsBase):
+    def setUp(self):
+        super().setUp()
+        self.sync()
+
+    def edit(self, old, new):
+        text = self.agents()
+        self.assertIn(old, text)
+        write(self.repo / "AGENTS.md", text.replace(old, new))
+
+    def test_an_edit_to_the_compiled_file_names_the_file_to_edit(self):
+        self.edit("Run `make test`", "Run `make check`")
+        self.fails("portal about: edit .helen/portals/local/about.md", "check")
+        self.fails("portal about: edit .helen/portals/local/about.md", "portals", "sync")
+        self.sync("--force")
+        self.assertIn("make test", self.agents())
+        self.edit(DATES, "- Write dates.\n")
+        self.fails("portal style: edit .helen/portals/local/style.md, or the portal in helen",
+                   "portals", "check")
+
+    def test_text_outside_every_portal(self):
+        write(self.repo / "AGENTS.md", self.agents() + "\nMore.\n")
+        self.fails("the edit is outside every portal", "portals", "check")
+
+    def test_a_local_portal_that_changed_without_a_sync(self):
+        self.local("about", ABOUT + "More.\n")
+        self.fails("changed since the last sync: portal about", "check")
+        self.sync()
+        self.assertIn("More.", self.agents())
+        self.check()
+
+    def test_a_lock_file_from_a_newer_format(self):
+        lock = self.lock()
+        write(self.folder / "portals-lock.json", json.dumps({**lock, "format": 2}))
+        self.fails("is from a newer helen", "portals", "check")
+
+    def test_it_works_with_the_copy_and_without_helen(self):
+        self.ok("sync")
+        os.rename(self.source, self.tmp / "gone")
+        result = self.run_("check", tool=self.folder / "helen.py")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+
+class FindingsTest(PortalsBase):
+    """The four cases in which helen does not choose between two texts."""
+
+    def has(self, dates, day):
+        """A file that was there before helen, with somebody's markers in it."""
+        write(self.repo / "AGENTS.md",
+              "# Mine\n\nAn old line.\n\n<!-- block:zone -->\n- Use UTC.\n"
+              "<!-- /block:zone -->\n\n<!-- block:style.dates -->\n" + dates
+              + "<!-- /block:style.dates -->\n")
+        self.table('agents = ["about", "style", "zone"]\n')
+        self.commit_on(day, self.repo)
+
+    def adopt(self):
+        said = self.ok("portals", "compare")
+        return said, self.sync("--seen", re.search(r"--seen (\w+)", said)[1])
+
+    def test_the_text_here_is_newer(self):
+        self.has(OWN_DATES, "2026-02-01")
+        self.fails("this changes what this repository has: AGENTS.md", "portals", "sync")
+        said, synced = self.adopt()
+        self.assertIn("  - An old line.\n", said)
+        self.assertNotIn("  - - Use UTC.", said)
+        for part in ("REVIEW  style.dates: the text here is newer than helen's",
+                     'changed 2026-02-01 in', 'changed 2026-01-10 in',
+                     "portals/style.md, rule dates", "-" + OWN_DATES, "+" + DATES,
+                     "helen.py portals decide style.dates <choice>", "skill sort-portals"):
+            self.assertIn(part, said)
+            self.assertIn(part, synced)
+        self.assertEqual(self.path("style.dates").read_text(), OWN_DATES)
+        self.assertEqual(self.path("zone").read_text(), "- Use UTC.\n")
+        self.assertIn(OWN_DATES, self.agents())
+        self.assertIn("Name variables", self.agents())
+        # A finding is no problem, and every check shows it until somebody decides.
+        self.ok("sync")
+        self.assertIn("REVIEW  style.dates", self.ok("check"))
+        self.assertIn("REVIEW  style.dates", self.sync())
+
+    def test_the_same_day(self):
+        self.has(OWN_DATES, "2026-01-10")
+        self.assertIn("changed on the same day", self.adopt()[1])
+        self.assertIn(OWN_DATES, self.agents())
+
+    def test_a_shallow_clone_has_no_dates(self):
+        self.has(OWN_DATES, "2025-01-01")
+        write(self.repo / "other", "x\n")
+        self.commit_on("2025-02-01", self.repo)
+        whole = self.repo
+        self.repo = self.tmp / "shallow"
+        git(self.tmp, "clone", "-q", "--depth", "1", f"file://{whole}", str(self.repo))
+        self.folder = self.repo / self.folder_name
+        synced = self.adopt()[1]
+        self.assertIn("nobody knows which text is newer", synced)
+        self.assertIn("the clone is shallow", synced)
+        self.assertIn(OWN_DATES, self.agents())
+
+    def test_helens_text_is_newer(self):
+        self.has(OWN_DATES, "2025-02-01")
+        said, synced = self.adopt()
+        self.assertIn("style.dates: helen's text is from 2026-01-10 and would replace the "
+                      "one here, from 2025-02-01", said)
+        self.assertNotIn("REVIEW", synced)
+        self.assertIn(DATES, self.agents())
+        self.assertFalse(self.path("style.dates").exists())
+
+    def test_a_text_that_only_moved_keeps_its_day(self):
+        """helen's portals come from other files, and a move is no newer text."""
+        write(self.source / "OLD.md", DATES)
+        git(self.source, "rm", "-q", "portals/style.md")
+        self.commit_on("2026-01-20", self.source)
+        write(self.source / "portals/style.md", STYLE)
+        self.commit_on("2026-06-01", self.source)
+        self.has(OWN_DATES, "2026-02-01")
+        self.assertIn("the text here is newer than helen's", self.adopt()[1])
+
+    def test_a_portal_without_rules_is_compared_as_a_whole(self):
+        same = "## Style\n\nWork lands on main.\n\n" + DATES \
+            + "- Name variables for what they hold, in any language.\n"
+        write(self.repo / "AGENTS.md",
+              f"<!-- block:style -->\n{same}<!-- /block:style -->\n")
+        self.commit_on("2026-02-01", self.repo)
+        self.assertNotIn("REVIEW", self.adopt()[1])
+        self.assertFalse(self.path("style").exists())
+
+    def test_uncommitted_text_is_not_replaced(self):
+        self.has(OWN_DATES, "2026-02-01")
+        write(self.repo / "AGENTS.md", self.agents() + "New.\n")
+        key = re.search(r"--seen (\w+)", self.ok("portals", "compare"))[1]
+        self.fails("the last commit does not hold it", "portals", "sync", "--seen", key)
+
+    def test_helen_changed_a_rule_that_is_replaced(self):
+        self.replaced()
+        self.change_style(DATES, "- Write absolute dates, with the zone.\n")
+        self.assertNotIn("REVIEW", self.sync())
+        self.change_style("in any language", "always")
+        said = self.sync("--update")
+        self.assertIn("helen changed the text that this repository replaces", said)
+        self.assertIn("+- Write absolute dates, with the zone.", said)
+        self.assertIn(OWN_DATES, self.agents())
+        # What the repository did not replace is up to date.
+        self.assertIn("what they hold, always", self.agents())
+
+    def test_helen_changed_a_rule_that_is_dropped(self):
+        self.table('agents = ["about", "style"]\n[portals.style]\ndrop = ["dates"]\n')
+        self.sync()
+        self.change_style(DATES, "- Write absolute dates, with the zone.\n")
+        self.assertIn("helen changed the text that this repository drops",
+                      self.sync("--update"))
+        self.assertNotIn("absolute dates", self.agents())
+        self.fails("take it out of `drop`", "portals", "decide", "style.dates", "take-helen")
+        self.ok("portals", "decide", "style.dates", "local")
+        self.assertNotIn("REVIEW", self.check())
+
+    def test_a_setting_is_no_change_of_helens(self):
+        self.replaced()
+        self.table('agents = ["about", "style"]\n[portals.style]\nbranch = "trunk"\n')
+        self.assertNotIn("REVIEW", self.sync())
+
+
+class DecideTest(PortalsBase):
+    def setUp(self):
+        super().setUp()
+        self.replaced()
+        self.change_style(DATES, "- Write absolute dates, with the zone.\n")
+        self.sync("--update")
+
+    def decide(self, choice):
+        return self.ok("portals", "decide", "style.dates", choice)
+
+    def test_a_decision_settles_it_until_a_text_changes(self):
+        for choice in ("local", "to-helen"):
+            with self.subTest(choice=choice):
+                self.decide(choice)
+                self.assertNotIn("REVIEW", self.check())
+                self.assertNotIn("REVIEW", self.sync("--update"))
+                self.change_style("with the zone", f"with the zone, {choice}")
+                self.assertIn("REVIEW", self.sync("--update"))
+        self.decide("local")
+        self.local("style.dates", OWN_DATES + "  More.\n")
+        self.assertIn("the text here changed after the decision local", self.sync())
+        self.fails("there is no open finding about style.names",
+                   "portals", "decide", "style.names", "local")
+
+    def test_take_helen(self):
+        self.decide("take-helen")
+        self.assertFalse(self.path("style.dates").exists())
+        self.assertIn("with the zone", self.agents())
+        self.assertNotIn(OWN_DATES, self.agents())
+        self.assertNotIn("REVIEW", self.check())
+
+    def test_take_helen_keeps_what_git_does_not_have(self):
+        self.local("style.dates", OWN_DATES + "  More.\n")
+        self.sync()
+        self.fails("the last commit does not hold it", "portals", "decide", "style.dates",
+                   "take-helen")
+        self.assertIn("More.", self.path("style.dates").read_text())
+
+    def test_to_helen_and_then_helen_has_it(self):
+        self.assertIn("open a pull request to helen", self.decide("to-helen"))
+        self.change_style("- Write absolute dates, with the zone.\n", OWN_DATES)
+        said = self.sync("--update")
+        self.assertNotIn("REVIEW", said)
+        self.assertIn("is the same as helen's text now: delete it", said)
+
+    def test_setting(self):
+        self.fails("still differs", "portals", "decide", "style.dates", "setting")
+        self.change_style("with the zone", "with the @zone@")
+        text = (self.source / "portals/style.md").read_text()
+        write(self.source / "portals/style.md", '#: zone = "UTC"\n' + text)
+        self.commit_on("2026-04-01", self.source)
+        self.local("style.dates", "- Write absolute dates, with the hour.\n")
+        self.sync("--update")
+        self.table('agents = ["about", "style"]\n[portals.style]\nzone = "hour"\n')
+        self.decide("setting")
+        self.assertFalse(self.path("style.dates").exists())
+        self.assertIn("with the hour", self.agents())
+        self.assertNotIn("REVIEW", self.check())
+
+    def test_it_refuses_after_an_edit(self):
+        write(self.repo / "AGENTS.md", self.agents() + "x\n")
+        self.fails("run portals check", "portals", "decide", "style.dates", "local")
+
+
+class SharedPortalsTest(unittest.TestCase):
+    """The files in portals/."""
+
+    def test_each_portal_is_whole(self):
+        helen = load(HELEN)
+        setup = helen.helen_setup(helen.KINDS["portals"], ROOT)
+        self.assertTrue(setup.texts)
+        for name, text in setup.texts.items():
+            with self.subTest(portal=name):
+                self.assertTrue(helen.split_template(text)[1], "no #: about: line")
+                for portal in helen.portals_in(text).values():
+                    self.assertRegex(portal.name, rf"^{name}\.[a-z0-9-]+$")
+                    self.assertIsNone(portal.parent)
+                    self.assertIsNone(portal.source)
+                # A repository can replace or drop a rule, and nothing else. Its AGENTS.md
+                # can have the section under another heading.
+                rules = helen.portals_in(text).values()
+                outside = [line for number, line in enumerate(helen.lines_of(text), 1)
+                           if line.strip() and not line.startswith("#: ")
+                           and not any(rule.first - 1 <= number <= rule.last + 1
+                                       for rule in rules)]
+                self.assertEqual(outside, [])
+
+    def test_helens_own_agents_md_has_the_same_rules(self):
+        """helen's AGENTS.md is not compiled yet, so its rules could differ from the portal."""
+        helen = load(HELEN)
+        text = (ROOT / "portals/write-plainly.md").read_text()
+        own = set(helen.passages((ROOT / "AGENTS.md").read_text()))
+        for name, portal in helen.portals_in(text).items():
+            if name == "write-plainly.intro":
+                # helen's own text names files of helen here.
+                continue
+            with self.subTest(rule=name):
+                self.assertLessEqual(set(helen.passages(helen.text_in(text, portal))), own)
+
+
+if __name__ == "__main__":
+    unittest.main()

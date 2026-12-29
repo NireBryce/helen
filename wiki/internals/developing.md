@@ -4,7 +4,9 @@ _Last modified: 2026-12-28_
 
 <!-- block:llm-notice -- from .agents/blocks/llm-notice.md; edit it there -->
 
-_An LLM (Claude, through Claude Code) wrote this page. The maintainer checks it, but mistakes can slip through._
+> _An LLM (Claude, through Claude Code) wrote this page. The maintainer checks it, but mistakes can slip through._
+
+---
 
 <!-- /block:llm-notice -->
 
@@ -91,6 +93,8 @@ CI does not check the workflows that helen writes into other repositories. After
 change one, [check it with `actionlint`](adding-a-shared-file.md#check-it).
 
 ## Get a change merged
+
+To get a change into helen:
 
 1. Create a worktree with a new branch. The skill `use-a-worktree` has the steps.
 2. Write a test that fails without your change. If the test expects success before a time

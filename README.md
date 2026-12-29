@@ -2,16 +2,17 @@
 
 <!-- block:llm-notice-full -- from .agents/blocks/llm-notice-full.md; edit it there -->
 
-**An LLM wrote this page.** Claude wrote it, through the maintainer's
-use of Claude Code, as it wrote the rest of the text in this
-repository: the README, `AGENTS.md`, the skills, the wiki and the book.
-The maintainer checks that it is factually correct and works to make it
-more readable than most LLM-written text, but mistakes still slip
-through, especially when the underlying model changes.
+> **An LLM wrote this page.** Claude wrote it and the rest of the text in this
+> repository, through the maintainer's use of Claude Code: the README, `AGENTS.md`,
+> the skills, the wiki and the book. The maintainer checks that the text is
+> factually correct, and works to make it more readable than most LLM-written text.
+> Mistakes still slip through, especially when the underlying model changes.
+
+---
 
 <!-- /block:llm-notice-full -->
 
-Agent skills that work in any repo, with the scripts they run.
+helen is a collection of agent skills that work in any repo, with the scripts they run.
 
 helen comes from how [@NireBryce](https://github.com/NireBryce) works with repos: agent
 skills and memory go in the repo, and not in one person's local setup. The agents and
@@ -22,7 +23,8 @@ skills are developed for use across several repos. Each repo keeps only what is 
 to it: an extension to a shared skill, or a skill no other repo needs.
 
 helen also has GitHub Actions workflows, templates for pull requests and issues, hooks and
-rules for Claude Code, and scripts that check a repo.
+rules for Claude Code, scripts that check a repo, and passages for an `AGENTS.md` that
+several repos share.
 
 This README is an overview. [The book](book/src/introduction.md) is the manual, with a
 walk-through and a reference for every command, setting and message. [The
@@ -38,6 +40,8 @@ is added when more than one repo would use it.
 
 ## What it has
 
+helen groups its skills into plugins, one for each kind of work:
+
 | Plugin | For |
 | --- | --- |
 | `agent-workflow` | working in a repo as an agent: worktrees, landing changes, handoffs, bugs and issues, git history, lessons, and facts that stay true |
@@ -46,15 +50,16 @@ is added when more than one repo would use it.
 
 [The skills](book/src/skills.md) lists every skill with its scripts and settings. The book also
 lists the [workflows](book/src/workflows.md), the [templates](book/src/templates.md),
-the [hooks and rules](book/src/hooks-and-rules.md), and the [checks](book/src/checks.md).
+the [hooks and rules](book/src/hooks-and-rules.md), the [checks](book/src/checks.md), and the
+[portals of `AGENTS.md`](book/src/portals.md).
 
 ## Start
 
-The scripts need Python 3.11 or newer and git. Some also need [`gh` or
-`jq`](book/src/setting-up.md#what-it-needs). There are three ways to use the skills.
+helen's scripts need Python 3.11 or newer and git. Some also need [`gh` or
+`jq`](book/src/setting-up.md#what-it-needs). There are three ways to use helen's skills.
 
-**Copy skills into a repo.** Every agent that starts in the repo then has them. List the
-skills in `.helen/config.toml` in the repo:
+**Copy skills into a repo.** Every agent that starts in a repo has the skills that you
+copied into it. List the skills in `.helen/config.toml` in the repo:
 
 ```toml
 skills = ["use-a-worktree"]
@@ -78,8 +83,8 @@ cd helen
 claude --add-dir ../my-repo
 ```
 
-**Install the Claude Code plugin.** Skills are then named with a prefix, such as
-`agent-workflow:use-a-worktree`.
+**Install the Claude Code plugin.** Claude Code puts the name of a plugin before the names
+of its skills, as in `agent-workflow:use-a-worktree`. Type these commands in Claude Code:
 
 ```text
 /plugin marketplace add NireBryce/helen
@@ -106,13 +111,16 @@ security notes before it is added.
 
 ## Working on helen
 
+This command runs helen's tests:
+
 ```sh
 python3 -m unittest discover -t . -s tests
 ```
 
-This command runs the tests. [`AGENTS.md`](AGENTS.md) has the rules for every change to
-helen. [Changing helen](wiki/internals/00-INDEX.md) has the steps for common changes,
-such as [adding a skill](wiki/internals/adding-a-skill.md).
+[`CONTRIBUTING.md`](CONTRIBUTING.md) says how to send a change from a fork.
+[`AGENTS.md`](AGENTS.md) has the rules for every change to helen. [Changing
+helen](wiki/internals/00-INDEX.md) has the steps for common changes, such as [adding a
+skill](wiki/internals/adding-a-skill.md).
 
 ## License
 

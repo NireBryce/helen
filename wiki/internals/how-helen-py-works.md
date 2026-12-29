@@ -1,10 +1,12 @@
 # How `helen.py` works
 
-_Last modified: 2026-12-28_
+_Last modified: 2026-12-29_
 
 <!-- block:llm-notice -- from .agents/blocks/llm-notice.md; edit it there -->
 
-_An LLM (Claude, through Claude Code) wrote this page. The maintainer checks it, but mistakes can slip through._
+> _An LLM (Claude, through Claude Code) wrote this page. The maintainer checks it, but mistakes can slip through._
+
+---
 
 <!-- /block:llm-notice -->
 
@@ -30,10 +32,10 @@ for a hook, because they would make each `git` command act on the wrong reposito
 
 `list`, `add`, `sync` and `check` handle the skills. `check` also checks the other files,
 and `sync --all` also updates them. `actions`, `templates`, `hooks`, `rules` and `checks`
-share one set of functions. The table `KINDS` has a `Kind` object for each of them, with
-its table name, its folder in helen, the path of its copies, and a function that finds such
-files in another repository. To support a new type of file, add a `Kind`, and describe it
-in the book, because `tests/test_docs.py` fails without that.
+share one set of functions, and `portals` has [its own](compiling-portals.md). The table `KINDS`
+has a `Kind` object for each, with its table name, its folder in helen, the path of its copies,
+and a function that finds such files in another repository. For a new type of file, add a
+`Kind`, and describe it in the book, or `tests/test_docs.py` fails.
 
 ## Reading a repository
 

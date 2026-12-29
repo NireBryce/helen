@@ -1,10 +1,12 @@
 """Functions that several scripts hold a copy of are the same in each.
 
 A skill is copied into a repository by itself, so its scripts cannot import from
-another skill's. Each function in SHARED is therefore written out in every script
-that needs it, together with the module-level names that it uses.
+another skill's. The same holds for a hook. Each function in SHARED is therefore
+written out in every script that needs it, together with the module-level names that
+it uses.
 """
 import ast
+import re
 import unittest
 from pathlib import Path
 
@@ -13,6 +15,8 @@ SKILLS = ROOT / "plugins/agent-workflow/skills"
 DOCS = ROOT / "plugins/docs-hygiene/skills"
 SHIP = SKILLS / "ship/scripts/ship.py"
 READ_HANDOFF = SKILLS / "handoff/scripts/read_handoff.py"
+STOP_HOOKS = [ROOT / "hooks/choices-reminder/choices-reminder-stop.py",
+              ROOT / "hooks/remote-path/remote-path-stop.py"]
 SHARED = {"visible": [SHIP, READ_HANDOFF,
                       SKILLS / "investigate-bug/scripts/find_records.py",
                       SKILLS / "propose-issue/scripts/find_issues.py"],
@@ -27,7 +31,15 @@ SHARED = {"visible": [SHIP, READ_HANDOFF,
                          DOCS / "wiki-concepts/scripts/concepts.py",
                          DOCS / "wiki-history-sweep/scripts/history_candidates.py"],
           "reason": [SHIP, SKILLS / "investigate-bug/scripts/find_records.py"],
+          "load_entries": STOP_HOOKS,
+          "last_turn": STOP_HOOKS,
           "INLINE_CODE": [SHIP, SKILLS / "propose-issue/scripts/check_draft.py"]}
+
+
+def source_of(path):
+    """The text of a script. In a hook, a setting such as `@changing-commands@` can be a
+    whole value, which is no Python until `helen.py` has filled it in."""
+    return re.sub(r"(?m)= @[a-z-]+@$", "= None", path.read_text())
 
 
 def definitions(source):
@@ -69,17 +81,18 @@ class CopiesTest(unittest.TestCase):
 
     def test_the_copies_are_the_same(self):
         for function, paths in SHARED.items():
-            first = copy_of(function, paths[0].read_text())
+            first = copy_of(function, source_of(paths[0]))
             self.assertIn(function, first)
             for path in paths[1:]:
                 with self.subTest(function=function, path=path):
-                    self.assertEqual(copy_of(function, path.read_text()), first)
+                    self.assertEqual(copy_of(function, source_of(path)), first)
 
     def test_every_script_that_has_a_copy_is_listed(self):
         for function, paths in SHARED.items():
             holders = [path for path
-                       in ROOT.glob("plugins/*/skills/*/scripts/*.py")
-                       if copy_of(function, path.read_text())]
+                       in [*ROOT.glob("plugins/*/skills/*/scripts/*.py"),
+                           *ROOT.glob("hooks/*/*.py")]
+                       if copy_of(function, source_of(path))]
             self.assertEqual(sorted(holders), sorted(paths))
 
     def test_a_difference_in_any_part_is_found(self):

@@ -4,7 +4,9 @@ _Last modified: 2026-12-28_
 
 <!-- block:llm-notice -- from .agents/blocks/llm-notice.md; edit it there -->
 
-_An LLM (Claude, through Claude Code) wrote this page. The maintainer checks it, but mistakes can slip through._
+> _An LLM (Claude, through Claude Code) wrote this page. The maintainer checks it, but mistakes can slip through._
+
+---
 
 <!-- /block:llm-notice -->
 
@@ -22,6 +24,7 @@ you are about to do.
 - [Before you change a workflow](#before-you-change-a-workflow)
 - [Before you write a test](#before-you-write-a-test)
 - [Before you write docs or a skill](#before-you-write-docs-or-a-skill)
+- [Before you give the user a command](#before-you-give-the-user-a-command)
 - [Add a lesson](#add-a-lesson)
 
 ## Before you write or change a skill's script
@@ -70,6 +73,11 @@ you are about to do.
 - **§13** No check judges the wording — Follow the skill `plain-prose` before you commit text that you wrote. Seen: 2026-12-26, the first version of the book and the wiki was committed without a read-through for "Writing plainly", and had to be rewritten (f0a6a22). Home: `AGENTS.md`; `plugins/docs-hygiene/skills/plain-prose/SKILL.md`. Enforced: none.
 - **§16** Another session can write the same skill — Search the open pull requests and the branches before you start, and again before the merge. Seen: 2026-12-26, two sessions wrote `record-a-lesson` at the same time, and one version had to be taken out again (315d816). Home: `.agents/skills/move-skill-to-helen/SKILL.md`. Enforced: none.
 - **§27** No repository is right by default — Find out when and why each repository changed a rule before you correct one of them, and do not assume that helen's wording is the right one. Seen: 2026-12-27, a review took helen's rule for descriptions of skills as the right one, and had not looked at the dates in `factcheck` and `nixos-configs` (2b9c3f7). Home: `AGENTS.md`. Enforced: none.
+- **§31** A section can need its heading — Begin each section with a sentence that names its subject, before a table, a block of code or a numbered list. Seen: 2026-12-28, sections of the README, the book and the wiki began with a table or a command and no text, although the rule about headings was in `AGENTS.md`. Home: `AGENTS.md`; `plugins/docs-hygiene/skills/plain-prose/SKILL.md`. Enforced: `tests/test_docs.py`, except for wording that needs the heading.
+
+## Before you give the user a command
+
+- **§30** [A pasted command runs in the folder of that terminal](lessons-learned/30-a-pasted-command-runs-in-the-folder-of-that-terminal.md) — Name the repository in a command that changes one, with its full path, as in `git -C /full/path remote set-url origin <url>`. Seen: 2026-12-28, an agent gave the user `git remote set-url origin git@github.com:NireBryce/helen.git` to correct a typo in helen's `origin`. The user pasted it into a terminal that was open in `nixos-configs`. The `origin` of `nixos-configs` then pointed to helen, helen kept the typo, and git printed nothing (faaded4). Home: `hooks/git-guard/git_guard.py`; `hooks/remote-path/remote-path-stop.py`. Enforced: the hooks `git-guard` and `remote-path`, for `git remote set-url`.
 
 ## Add a lesson
 

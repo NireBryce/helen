@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """List helen's skills, copy chosen ones into a repository, and check the
 copies. Do the same for GitHub Actions workflows, the templates of pull
-requests and issues, the hooks and rules of Claude Code, and check scripts.
+requests and issues, the hooks and rules of Claude Code, and check scripts. Compile an
+AGENTS.md from shared and local portals.
 
   helen.py list
   helen.py add <skill> [--repo DIR] [--update] [--from DIR]
@@ -16,6 +17,8 @@ requests and issues, the hooks and rules of Claude Code, and check scripts.
   helen.py hooks     list | compare | sync | check
   helen.py rules     list | compare | sync | check
   helen.py checks    list | compare | sync | check
+  helen.py portals    list | compare | sync | check
+  helen.py portals decide <portal or rule> <choice> [--repo DIR]
 
 `compare` and `check` take --repo more than once, for several repositories.
 
@@ -72,7 +75,7 @@ changes. Scripts and tests that the old skill kept elsewhere stay.
 from the lock, a listed skill is missing, a link is missing or wrong, an
 extension names a skill that is not listed, or `.claude/skills` exists and a
 skill cannot be reached through it. With an [actions], [templates],
-[hooks], [rules] or [checks] table in config.toml it checks those too.
+[hooks], [rules], [checks] or [portals] table in config.toml it checks those too.
 
 `actions` keeps workflows in `.github/workflows/`, by a table in config.toml:
 
@@ -162,6 +165,27 @@ recipes to run. sync runs none of them, and does not change what does:
 It names each file elsewhere in the repository that has the name of one, because that is
 often an older copy.
 
+`portals` compiles AGENTS.md, from portals of helen and portals of the repository:
+
+  [portals]
+  agents = ["about", "write-plainly"]      # in the order of the file
+
+  [portals.write-plainly]       # `portals list` has the settings and the rules
+  drop = ["variables"]          # rules to leave out
+  after = { dates = ["zones"] } # local portals to put behind a rule
+
+A portal of the repository is `portals/local/<name>.md` in the config folder. With the name of
+a shared portal, or `<portal>.<rule>.md`, it replaces that text. sync copies the shared ones to
+`portals/shared/`. In an AGENTS.md that helen did not write, it takes the text between markers
+(`<!-- block:<name> -->` to `<!-- /block:<name> -->`) for the local portals, and needs the key
+that compare prints. CLAUDE.md has to be a link to AGENTS.md, or not there.
+
+When the two texts of a rule differ, sync takes helen's only if git says that it changed on a
+later day. Otherwise it keeps the text of the repository and prints a finding, also when helen
+changes a rule that the repository replaces or drops. `check` prints the open findings and does
+not fail because of them. `portals decide` settles one, until one of the two texts changes:
+`take-helen` and `setting` delete the local file, `to-helen` and `local` keep it.
+
 `actions check` changes nothing and uses no network. It fails when a file differs
 from the lock, or [actions] changed since the last sync. With `pins` it reads every
 workflow of the repository too, and fails when an action is not pinned to a commit, or
@@ -188,8 +212,8 @@ from pathlib import Path
 
 # The version of everything that helen shares, and its day. `scripts/stamp.py update`
 # changes both, and CI fails when a shared file changed and they did not.
-VERSION = "0.2.1"
-VERSION_DATE = "2026-12-28"
+VERSION = "0.2.8"
+VERSION_DATE = "2026-12-29"
 
 CONFIG_DIRS = (".helen", ".agents/.helen")
 DEFAULT_SOURCE = "https://github.com/NireBryce/helen"
@@ -819,15 +843,20 @@ def kind_problems(target):
     """What is wrong with the other files, for each kind."""
     problems = []
     for kind in KINDS.values():
-        managed = Managed(target, kind)
+        managed = managed_for(target, kind)
         if managed.table is not None:
             problems += managed.problems()
         elif managed.lock.get("files"):
             problems.append(
                 f"[{kind.name}] is gone from config.toml, and what it wrote is still "
                 f"here: put it back with `{kind.listing} = []` and run {kind.name} "
-                "sync, which removes it")
+                "sync, which removes it"
+                + (", and leaves AGENTS.md as it is" if kind.name == "portals" else ""))
     return problems
+
+
+def managed_for(target, kind):
+    return (ManagedPortals if kind.name == "portals" else Managed)(target, kind)
 
 
 def cmd_check(args):
@@ -838,6 +867,8 @@ def cmd_check(args):
     if not problems:
         print(f"ok: {len(target.skills)} shared, "
               f"{len(target.local_skills())} local")
+    for row in managed_for(target, KINDS["portals"]).findings():
+        print("\n" + row)
     return 1 if problems else 0
 
 
@@ -851,13 +882,13 @@ class Kind:
     """One kind of file that helen writes into a repository. `name` is its table
     in config.toml and its command, `listing` the key that lists what to write,
     and `word` what one is called. `find` gives the ones that another repository
-    has: {name: path from its top}."""
+    has: {name: path from its top}. Without it, the files come only from helen."""
 
     def __init__(self, name, listing, word, folder, place, find, **defaults):
         self.name, self.listing, self.word = name, listing, word
         self.folder, self.place, self.find = folder, place, find
-        self.defaults = {"source": "helen", "ref": "main", "trusted": [],
-                         listing: [], **defaults}
+        self.defaults = {**({"source": "helen", "ref": "main", "trusted": []}
+                            if find else {}), listing: [], **defaults}
 
 
 def names_of(paths, top):
@@ -912,7 +943,9 @@ KINDS = {kind.name: kind for kind in (
     # In a folder of their own, so that they never replace a repository's rule.
     Kind("rules", "topics", "rule", "rules", ".claude/rules/helen/{name}.md",
          find_rules),
-    Kind("checks", "names", "check", "checks", CHECKS + "/{name}.py", find_checks))}
+    Kind("checks", "names", "check", "checks", CHECKS + "/{name}.py", find_checks),
+    # Compiled into one file, by ManagedPortals and PortalPlan.
+    Kind("portals", "agents", "portal", "portals", "{name}.md", None))}
 SETTINGS = ".claude/settings.json"
 RULE_FOLDERS = (".agents/rules", ".claude/rules")
 REPOSITORY = re.compile(r"[A-Za-z0-9][\w.-]*/[\w.-]+")
@@ -1053,7 +1086,8 @@ def written_setup(kind, target, name):
     if set(table) - {kind.listing, "pins"} or not isinstance(listed, dict) \
             or not isinstance(table.get("pins", {}), dict):
         sys.exit(f"{name} takes only [pins] and "
-                 + ", ".join(f"[{other.listing}]" for other in KINDS.values()))
+                 + ", ".join(f"[{other.listing}]" for other in KINDS.values()
+                             if other.find))
     texts = {}
     for entry, place in listed.items():
         file = Path(os.path.realpath(path.parent / str(place)))
@@ -1470,7 +1504,8 @@ class Managed:
                 sys.exit(f"{shown} {key} has the wrong type")
         for name in set(self.settings) - set(names):
             sys.exit(f"[{kind.name}.{name}] is for a {kind.word} that is not listed")
-        chosen = {**kind.defaults, **plain}
+        chosen = {"source": "helen", "ref": "main", "trusted": [], **kind.defaults,
+                  **plain}
         self.names = chosen[kind.listing]
         self.source, self.ref = chosen["source"], chosen["ref"]
         self.trusted, self.pins = chosen["trusted"], chosen.get("pins", False)
@@ -1521,6 +1556,10 @@ class Managed:
                 if runs and not os.access(self.target.top / place, os.X_OK):
                     found.append(f"{place} is not executable")
         return found
+
+    def findings(self):
+        """What a person has to decide, and what is no problem. Only portals have it."""
+        return []
 
     def pin_problems(self, path):
         text, shown = path.read_text(), path.relative_to(self.target.top)
@@ -1897,6 +1936,15 @@ def write_lock(plan):
                   for name in sorted(plan.texts)}}, indent=2) + "\n")
 
 
+def check_not_older(managed, setup, force):
+    """Refuse files from an older version of helen than the one that wrote these."""
+    if managed.source == "helen" and managed.lock.get("source") == "helen" and not force:
+        older = older_helen(managed.lock.get("version", ""), setup.version)
+        if older:
+            sys.exit(f"refusing to replace what is newer:\n  {older[0]}\nTo go back to an "
+                     f"older version, run {managed.kind.name} sync with --force")
+
+
 def cmd_write(args):
     target, command = Target(args.repo), args.kind.name
     managed = Managed(target, args.kind)
@@ -1907,12 +1955,7 @@ def cmd_write(args):
                  + f"\nPut the change in the source or in [{command}], then run "
                  f"{command} sync with --force")
     plan = Plan(managed, args)
-    if managed.source == "helen" and managed.lock.get("source") == "helen" \
-            and not args.force:
-        older = older_helen(managed.lock.get("version", ""), plan.setup.version)
-        if older:
-            sys.exit(f"refusing to replace what is newer:\n  {older[0]}\nTo go back to an "
-                     f"older version, run {command} sync with --force")
+    check_not_older(managed, plan.setup, args.force)
     check_allowed(plan, args.seen)
     # Nothing is refused from here on.
     remove_unlisted(plan)
@@ -2002,7 +2045,7 @@ def pin_own_workflows(target, written, pins):
 
 
 def cmd_verify(args):
-    managed = Managed(Target(args.repo), args.kind)
+    managed = managed_for(Target(args.repo), args.kind)
     managed.read()
     problems = managed.problems()
     for problem in problems:
@@ -2010,6 +2053,8 @@ def cmd_verify(args):
     if not problems:
         print(f"ok: {len(managed.names)} {managed.kind.word}(s) from "
               f"{managed.source}")
+    for row in managed.findings():
+        print("\n" + row)
     return 1 if problems else 0
 
 
@@ -2026,6 +2071,9 @@ def cmd_offer(args):
             print(f"    {key} = {json.dumps(value)}"
                   + ("  (has to be set)" if value in ("", [])
                      and key not in free else ""))
+        if args.kind.name == "portals":
+            print("    rules: " + ", ".join(
+                rule.partition(".")[2] for rule in portals_in(setup.texts[name])))
     if setup.pins:
         print("versions")
     for name, (_, version) in setup.pins.items():
@@ -2033,16 +2081,748 @@ def cmd_offer(args):
     return 0
 
 
+# ---- portals: reading the markers --------------------------------------
+
+# The version of https://github.com/NireBryce/text-portal/blob/main/SPEC.md that this
+# follows. helen writes portals only in markdown, so it reads no other comments. The word in
+# a marker is `block`, because the specification has it.
+PORTALS = 1
+_PART = r"[A-Za-z0-9_](?:[A-Za-z0-9_-]*[A-Za-z0-9_])?"
+PORTAL_NAME = re.compile(rf"{_PART}(?:\.{_PART})*")
+MARKER = re.compile(r"[ \t]*<!--[ \t]*(?P<end>/?)block:(?P<rest>.*)")
+FIELD = re.compile(r'([a-z][a-z0-9-]*)="([^"]*)"(?=[ \t]|$)')
+SOURCE_NOTE = re.compile(r"--[ \t]+from[ \t]+([^ \t;]+)[ \t]*(?:;|$)")
+FENCE = re.compile(r" {0,3}(`{3,}(?=[^`]*$)|~{3,})")
+
+
+class PortalError(ValueError):
+    """The first error in a file. `code` is its name in the specification."""
+
+    def __init__(self, code, line, message):
+        super().__init__(f"line {line}: {message}")
+        self.code, self.line = code, line
+
+
+class Portal:
+    """A portal's text is the lines from `first` to `last`, counted from 1, without the
+    markers. An empty one has `first` == `last` + 1."""
+
+    def __init__(self, name, first, last, parent, source):
+        self.name, self.first, self.last = name, first, last
+        self.parent, self.source = parent, source
+
+
+def lines_of(text):
+    # Not splitlines(), which also ends a line at a form feed and others.
+    return [line.removesuffix("\r") for line in text.removesuffix("\n").split("\n")]
+
+
+def markers_in(lines):
+    """(line number, whether it is an end marker, name, what follows the name)"""
+    fence = ""
+    for number, line in enumerate(lines, 1):
+        if fence:
+            if re.fullmatch(rf" {{0,3}}{re.escape(fence[0])}{{{len(fence)},}}[ \t]*", line):
+                fence = ""
+            continue
+        opened = FENCE.match(line)
+        if opened:
+            fence = opened[1]
+            continue
+        marker = MARKER.match(line)
+        name, rest = re.match(r"([^ \t]*)(.*)", marker["rest"].partition("-->")[0]
+                              ).groups() if marker else ("", "")
+        if not name:
+            continue
+        if not PORTAL_NAME.fullmatch(name):
+            raise PortalError("bad-name", number, f"{name!r} cannot be the name of a portal")
+        yield number, bool(marker["end"]), name, rest.strip(" \t")
+
+
+def source_in(number, name, rest):
+    """The file that a start marker names, or None."""
+    fields = {}
+    while match := FIELD.match(rest):
+        if match[1] in fields:
+            raise PortalError("bad-field", number, f"portal {name} has {match[1]} twice")
+        fields[match[1]] = match[2]
+        rest = rest[match.end():].lstrip(" \t")
+    if rest.startswith("source=") or fields.get("source") == "":
+        raise PortalError("bad-field", number,
+                          f'portal {name}: write the source as source="path"')
+    note = SOURCE_NOTE.match(rest)
+    if note and fields.get("source", note[1]) != note[1]:
+        raise PortalError("conflicting-source", number, f"portal {name} names two sources")
+    return fields.get("source", note[1] if note else None)
+
+
+def portals_in(text):
+    """{name: Portal} of a markdown file. PortalError at its first error."""
+    opened, found = {}, {}
+    for number, is_end, name, rest in markers_in(lines_of(text)):
+        if not is_end:
+            if name in opened or name in found:
+                raise PortalError("duplicate-name", number, f"portal {name} starts twice")
+            opened[name] = number, source_in(number, name, rest)
+            continue
+        if name not in opened:
+            raise PortalError("end-without-start", number, f"portal {name} has no start")
+        start, source = opened.pop(name)
+        for other in found.values():
+            if other.first <= start <= other.last:
+                raise PortalError("overlap", number, f"portal {name} starts inside portal "
+                                  f"{other.name} and ends after it")
+        # A portal that began earlier and is still open is around this one, or overlaps it,
+        # which its own end marker shows.
+        around = [outer for outer, (line, _) in opened.items() if line < start]
+        found[name] = Portal(name, start + 1, number - 1, around[-1] if around else None,
+                             source)
+    for name, (number, _) in opened.items():
+        raise PortalError("start-without-end", number, f"portal {name} has no end")
+    return found
+
+
+def bare(text):
+    """The lines in the form in which two texts are compared."""
+    lines = [line.rstrip(" \t") for line in lines_of(text)]
+    while lines and not lines[0]:
+        lines.pop(0)
+    while lines and not lines[-1]:
+        lines.pop()
+    return lines
+
+
+def same_text(one, other):
+    return bare(one) == bare(other)
+
+
+def text_in(text, portal):
+    return "\n".join(lines_of(text)[portal.first - 1:portal.last])
+
+
+def without_markers(text):
+    lines = lines_of(text)
+    marked = {number for number, *_ in markers_in(lines)}
+    return "\n".join(line for number, line in enumerate(lines, 1) if number not in marked)
+
+
+def text_digest(text):
+    return hashlib.sha256("\n".join(bare(text)).encode()).hexdigest()
+
+
+# ---- portals: compiling -------------------------------------------------
+
+PORTALS_NOTE = """\
+<!-- Written by `helen.py portals sync`: do not edit this file. Each portal names the file that
+its text comes from. The files in {local} are this repository's, so edit
+those. The ones in {shared} are helen's: to say something else here, write
+{local}/<name of the portal or rule>.md. Then run `helen.py portals sync`. -->
+"""
+CHANGES = {"drop": list, "after": dict}
+
+
+def readable_portals(text, shown):
+    try:
+        return portals_in(text)
+    except PortalError as error:
+        sys.exit(f"{shown}: {error}")
+
+
+def read_portals(folder):
+    """{name: text} of the portal files in a folder."""
+    found = {}
+    for path in listed_files(folder) if folder.is_dir() else ():
+        if path.suffix != ".md" or not PORTAL_NAME.fullmatch(path.stem):
+            sys.exit(f"{path} is not a portal: its name has to be <portal>.md or "
+                     "<portal>.<rule>.md")
+        found[path.stem] = path.read_text()
+    return found
+
+
+class Portals:
+    """The portals of one repository, and the file that they make. `shared` has helen's
+    texts as they are in helen, and `local` the repository's own. A local portal with the
+    name of a shared portal or rule replaces it."""
+
+    def __init__(self, managed, shared, local):
+        self.managed, self.names, self.local = managed, managed.names, local
+        self.shared = {name: shared[name] for name in managed.names if name in shared}
+        self.changes, self.rendered = {}, {}
+        for name in self.names:
+            given = dict(managed.settings.get(name, {}))
+            changes = {key: given.pop(key, kind()) for key, kind in CHANGES.items()}
+            self.changes[name] = self.checked_changes(name, changes)
+            if name in self.shared:
+                self.rendered[name], _ = render(f"portals.{name}", self.shared[name], given)
+            elif given or any(changes.values()):
+                sys.exit(f"[portals.{name}] is for a portal that helen does not have")
+        self.check_names()
+
+    def path_of(self, kind, name):
+        """`portals/local/<name>.md` in the config folder, from the top."""
+        folder = self.managed.target.folder.relative_to(self.managed.target.top)
+        return f"{folder}/portals/{kind}/{name}.md"
+
+    @staticmethod
+    def checked_changes(name, changes):
+        lists = [changes["drop"], *(changes["after"].values()
+                                    if isinstance(changes["after"], dict) else [None])]
+        if not all(isinstance(entry, list) and all(isinstance(item, str) for item in entry)
+                   for entry in lists):
+            sys.exit(f"[portals.{name}] takes drop = [\"rule\"] and "
+                     "after = { rule = [\"local portal\"] }")
+        return changes
+
+    def rules(self, name):
+        """[name of the portal, a dot, and name of the rule] in a shared portal."""
+        return list(readable_portals(self.shared[name], f"helen's portal {name}"))
+
+    def check_names(self):
+        """Refuse a name that leads to nothing, because its text would be left out."""
+        used, known = set(), set(self.shared)
+        for name in self.names:
+            if name not in self.shared and name not in self.local:
+                sys.exit(f"there is no portal named {name}: helen has none, and there is no "
+                         f"{self.path_of('local', name)}")
+            rules = self.rules(name) if name in self.shared else []
+            known |= set(rules)
+            drop, after = self.changes[name]["drop"], self.changes[name]["after"]
+            for rule in [*drop, *after]:
+                if f"{name}.{rule}" not in rules:
+                    sys.exit(f"[portals.{name}]: helen's portal has no rule {rule}. It has "
+                             + ", ".join(rule.partition(".")[2] for rule in rules))
+            for rule in drop:
+                if f"{name}.{rule}" in self.local:
+                    sys.exit(f"[portals.{name}] drops {rule}, and "
+                             f"{self.path_of('local', f'{name}.{rule}')} replaces it")
+            added = [item for items in after.values() for item in items]
+            for item in added:
+                if item not in self.local:
+                    sys.exit(f"[portals.{name}] adds {item}, and there is no "
+                             + self.path_of("local", item))
+            replaced = {rule for rule in rules if rule in self.local}
+            if name in self.local and name in self.shared and (replaced or drop or after):
+                sys.exit(f"{self.path_of('local', name)} replaces the whole portal, so it "
+                         "cannot have changes to its rules too")
+            used |= {name, *added, *replaced}
+        # With an empty list, helen writes nothing, and the local portals do no harm.
+        for name in sorted(set(self.local) - used) if self.names else ():
+            sys.exit(f"{self.path_of('local', name)} is in no file: list {name} in "
+                     "`agents` or in `after`, or delete it"
+                     + (". helen has no such rule in a portal that is listed"
+                        if "." in name and name not in known else ""))
+
+    def helen_text(self, name, rendered=False):
+        """helen's text of a portal or a rule, as it is there or with the settings."""
+        portal = name if name in self.shared else name.partition(".")[0]
+        text = (self.rendered if rendered else self.shared)[portal]
+        if portal != name:
+            return text_in(text, portals_in(text)[name])
+        # A copy of the whole portal does not have the markers of the rules.
+        return without_markers(text) if rendered else text
+
+    def overrides(self):
+        """{portal or rule of helen's: the text here, or None when it is dropped}"""
+        found = {}
+        for name in self.shared:
+            for entry in [name, *self.rules(name)]:
+                if entry in self.local:
+                    found[entry] = self.local[entry]
+            found.update((f"{name}.{rule}", None) for rule in self.changes[name]["drop"])
+        return found
+
+    def marked(self, name, kind, lines, space=()):
+        return [f'<!-- block:{name} source="{self.path_of(kind, name)}" -->', *space,
+                *lines, *space, f"<!-- /block:{name} -->"]
+
+    def shared_lines(self, name):
+        """helen's portal with the changes to its rules. The markers of an unchanged rule
+        are left out, because an agent reads this text in each session."""
+        text, changes, out = self.rendered[name], self.changes[name], []
+        lines, position = lines_of(text), 0
+        inside = [portal for portal in portals_in(text).values() if portal.parent is None]
+        for portal in sorted(inside, key=lambda portal: portal.first):
+            rule = portal.name.removeprefix(f"{name}.")
+            out += lines[position:portal.first - 2]
+            position = portal.last + 1
+            if portal.name in self.local:
+                out += self.marked(portal.name, "local", bare(self.local[portal.name]))
+            elif rule not in changes["drop"]:
+                out += lines[portal.first - 1:portal.last]
+            elif out and not out[-1] and lines[position:position + 1] == [""]:
+                position += 1
+            for added in changes["after"].get(rule, []):
+                out += self.marked(added, "local", bare(self.local[added]))
+        return bare("\n".join(out + lines[position:]))
+
+    def compiled(self):
+        parts = [self.marked(name, "local", bare(self.local[name]), [""])
+                 if name in self.local else
+                 self.marked(name, "shared", self.shared_lines(name), [""])
+                 for name in self.names]
+        folders = {kind: str(Path(self.path_of(kind, "x")).parent)
+                   for kind in ("local", "shared")}
+        text = PORTALS_NOTE.format(**folders) + "\n" + "\n\n".join(
+            "\n".join(part) for part in parts) + "\n"
+        readable_portals(text, "the compiled file")
+        return text
+
+
+def agents_file(top):
+    """The path of the file to write, from the top. Agents read AGENTS.md or CLAUDE.md."""
+    agents, claude = top / "AGENTS.md", top / "CLAUDE.md"
+    if (claude.exists() or claude.is_symlink()) \
+            and os.path.realpath(claude) != os.path.realpath(agents):
+        sys.exit("CLAUDE.md is not the same file as AGENTS.md, so an agent could read text "
+                 "that helen did not write. Put its text in AGENTS.md, and make CLAUDE.md a "
+                 "link: ln -s AGENTS.md CLAUDE.md")
+    place = Path(os.path.realpath(agents))
+    if not place.is_relative_to(os.path.realpath(top)):
+        sys.exit("AGENTS.md is a link to a file outside the repository")
+    return str(place.relative_to(os.path.realpath(top)))
+
+
+class ManagedPortals(Managed):
+    """[portals], whose files are helen's copies of the shared portals and AGENTS.md."""
+
+    def __init__(self, target, kind):
+        super().__init__(target, kind)
+        if self.lock.get("format", PORTALS) > PORTALS:
+            sys.exit(f"{self.lock_file} is from a newer helen, whose format of portals this "
+                     "one does not know. Run sync --update")
+
+    def folder(self, kind):
+        return self.target.folder / "portals" / kind
+
+    def on_disk(self):
+        """The portals as the last sync left them, with the local ones as they are."""
+        return Portals(self, read_portals(self.folder("shared")),
+                       read_portals(self.folder("local")))
+
+    def edited(self):
+        rows = []
+        for row in super().edited():
+            rows.append(row)
+            if row == f"edited: {self.lock.get('agents')}":
+                rows += self.edited_portals()
+        return rows
+
+    def edited_portals(self):
+        """Which portals of the compiled file differ from their source, and what to edit."""
+        text = (self.target.top / self.lock["agents"]).read_text(errors="replace")
+        try:
+            self.read()
+            portals = self.on_disk()
+            wanted, found = portals.compiled(), portals_in(text)
+        except PortalError as error:
+            return [f"  {error}"]
+        except SystemExit:
+            return []
+        differing = [portal for name, portal in portals_in(wanted).items()
+                     if name not in found
+                     or not same_text(text_in(text, found[name]), text_in(wanted, portal))]
+        # A portal around the one that differs has another text too.
+        outer = {portal.parent for portal in differing}
+        rows = [f"  portal {portal.name}: edit {portals.path_of('local', portal.name)}"
+                + ("" if portal.name in portals.local else ", or the portal in helen")
+                for portal in differing if portal.name not in outer]
+        return rows or ["  the edit is outside every portal: put the text in a local portal"]
+
+    def problems(self):
+        found = super().problems()
+        if not self.lock or not isinstance(self.table, dict):
+            return found
+        known = self.lock.get("local", {})
+        here = {name: text_digest(text)
+                for name, text in read_portals(self.folder("local")).items()}
+        return found + [
+            f"changed since the last sync: portal {name} in "
+            f"{self.folder('local').relative_to(self.target.top)}; run portals sync"
+            for name in sorted(set(known) | set(here)) if known.get(name) != here.get(name)]
+
+    def findings(self):
+        """The findings that nobody has decided. They are no problems."""
+        rules = self.lock.get("rules", {}) if isinstance(self.table, dict) else {}
+        if not any(rule["open"] for rule in rules.values()):
+            return []
+        try:
+            self.read()
+            portals = self.on_disk()
+            return [finding(portals, name, rule) for name, rule in rules.items()
+                    if rule["open"] and name in portals.overrides()]
+        except SystemExit as stop:
+            return [f"cannot show the findings about portals: {stop.code}"]
+
+
+# ---- portals: findings --------------------------------------------------
+
+# git follows a passage to another file from this many letters and digits on. Its default is
+# 40, and a rule can be shorter: tests/test_portals.py has one with 38.
+MOVED = 20
+
+
+def passage_day(top, path, first=1, last=None):
+    """(day, commit) of the newest change to some lines, or ("", why it is unknown).
+    With -C -C, git gives a line that came from another file the commit that wrote it, and
+    not the one that moved it. A line that was only wrapped differently counts as new."""
+    if git("rev-parse", "--is-shallow-repository", cwd=top) == "true":
+        return "", "the clone is shallow, so the day is unknown"
+    if last is not None and last < first:
+        return "", "the text is empty"
+    done = subprocess.run(
+        ["git", "blame", "--line-porcelain", "-w", "-C", f"-C{MOVED}",
+         "-L", f"{first},{last or ''}", "--", path],
+        cwd=top, capture_output=True, text=True, errors="replace")
+    changes, commit, seconds = [], "", 0
+    for line in done.stdout.split("\n"):
+        if match := re.match(r"([0-9a-f]{40,64}) \d+ \d+", line):
+            commit = match[1]
+        elif line.startswith("committer-time "):
+            seconds = int(line.split(" ")[1])
+        elif line.startswith("summary "):
+            changes.append((seconds, commit, line[8:]))
+    if done.returncode or not changes:
+        return "", "git has no commit with it"
+    seconds, commit, summary = max(changes)
+    day = datetime.datetime.fromtimestamp(seconds, datetime.timezone.utc).date().isoformat()
+    return day, (f'changed {day} in {commit[:7]} "{summary}"' if commit.strip("0")
+                 else f"changed {day}, not committed")
+
+
+def finding(portals, name, rule):
+    """What a person or an agent needs in order to decide between two texts."""
+    here = portals.overrides()[name]
+    portal, dot, part = name.partition(".")
+    rows = [f"REVIEW  {name}: {rule['open']}",
+            "  here    " + (portals.path_of("local", name) if here is not None else
+                            f"dropped by [portals.{portal}] in config.toml"),
+            *([f"          {rule['here-changed']}"] if rule.get("here-changed") else []),
+            f"  helen   portals/{portal}.md" + (f", rule {part}" if dot else ""),
+            *([f"          {rule['helen-changed']}"] if rule.get("helen-changed") else []),
+            *(f"  {line}" for line in list(difflib.unified_diff(
+                bare(here or ""), bare(portals.helen_text(name, rendered=True)),
+                lineterm="", n=1))[2:] if not line.startswith("@@")),
+            "  kept    " + ("the text here (-), until somebody decides" if here is not None
+                            else "it is left out, until somebody decides"),
+            f"  decide  helen.py portals decide {name} <choice>",
+            *(f"            {choice:<12} {meaning}" for choice, meaning in CHOICES.items()),
+            "  how     skill sort-portals"]
+    return "\n".join(rows)
+
+
+CHOICES = {"take-helen": "helen's text (+) is right",
+           "to-helen": "the text here (-) is right in any repository",
+           "local": "the text here is true only in this repository",
+           "setting": "only a value differs, and config.toml sets it now"}
+
+
+def judged(portals, known, adopted, changed):
+    """The entry of the lock file for each portal or rule of helen's that this repository
+    replaces or drops. `known` has the entries from before, `adopted` why a text that sync
+    found here was kept, and `changed(name)` gives the days of both texts."""
+    rules = {}
+    for name, text in portals.overrides().items():
+        before = known.get(name)
+        now = {"helen": text_digest(portals.helen_text(name)),
+               "here": text_digest(text or "")}
+        if text is not None and same_text(text, portals.helen_text(name, rendered=True)):
+            reason = ""
+        elif before is None:
+            reason = adopted.get(name, "")
+        elif before["open"]:
+            reason = before["open"]
+        elif before["helen"] != now["helen"]:
+            reason = "helen changed the text that this repository " + (
+                "replaces" if text is not None else "drops")
+        elif before["decision"] and before["here"] != now["here"]:
+            reason = f"the text here changed after the decision {before['decision']}"
+        else:
+            reason = ""
+        rules[name] = {**now, "open": reason,
+                       "decision": "" if reason or not before else before["decision"],
+                       **(changed(name) if reason else {})}
+    return rules
+
+
+class PortalPlan:
+    """What `portals sync` would write."""
+
+    def __init__(self, managed, args):
+        self.managed, top = managed, managed.target.top
+        self.place = agents_file(top)
+        self.path = top / self.place
+        self.old = self.path.read_text(errors="replace") if self.path.is_file() else ""
+        owned = managed.lock.get("files", {})
+        self.replaces = self.path.is_file() and self.place not in owned
+        # Text that sync found in a file that helen did not write: {name: text}, and why
+        # helen's own text does not replace it.
+        self.adopted, self.reasons, self.taken = {}, {}, []
+        with tempfile.TemporaryDirectory() as scratch:
+            self.setup, self.commit = load_setup(managed, args, scratch)
+            self.checkout = Path(git("rev-parse", "--show-toplevel", cwd=args.source_dir)
+                                 if args.source_dir else Path(scratch) / "source")
+            self.local = read_portals(managed.folder("local"))
+            if self.replaces:
+                self.adopt()
+            self.portals = Portals(managed, self.setup.texts, {**self.local, **self.adopted})
+            self.rules = judged(self.portals, managed.lock.get("rules", {}), self.reasons,
+                                self.changed)
+        self.at_locked_commit = managed.lock and not args.update and not args.source_dir
+        # With an empty list, the file stays as it is and belongs to the repository.
+        self.text = self.portals.compiled() if managed.names else self.old
+        self.shared = {self.portals.path_of("shared", name): text
+                       for name, text in self.portals.shared.items()}
+        self.removed = sorted(set(owned) - {self.place, *self.shared})
+
+    def adopt(self):
+        """Take over the portals that somebody marked in the file that is there."""
+        portals = readable_portals(self.old, self.place)
+        for name in self.managed.names:
+            after = self.managed.settings.get(name, {}).get("after", {})
+            added = [item for items in after.values() if isinstance(items, list)
+                     for item in items] if isinstance(after, dict) else []
+            for entry in [name, *added]:
+                if entry in portals and entry not in self.setup.texts \
+                        and entry not in self.local:
+                    self.adopted[entry] = text_in(self.old, portals[entry]) + "\n"
+        shared = Portals(self.managed, self.setup.texts, {**self.local, **self.adopted})
+        for name in shared.shared:
+            rules = [rule for rule in shared.rules(name) if rule in portals]
+            for entry in rules or [name] * (name in portals):
+                if entry not in shared.overrides():
+                    self.choose(entry, portals[entry], shared)
+
+    def choose(self, name, portal, shared):
+        """Keep the text that is here, unless helen's was changed on a later day."""
+        text = text_in(self.old, portal)
+        if same_text(text, shared.helen_text(name, rendered=True)):
+            return
+        here, _ = passage_day(self.managed.target.top, self.place, portal.first, portal.last)
+        helen, _ = self.helen_day(name)
+        if here and helen > here:
+            self.taken.append((name, here, helen))
+            return
+        self.adopted[name] = text + "\n"
+        self.reasons[name] = (
+            "nobody knows which text is newer" if not here or not helen else
+            "the text here is newer than helen's" if here > helen else
+            "the text here and helen's changed on the same day")
+
+    def helen_day(self, name):
+        portal, dot, _ = name.partition(".")
+        text = self.setup.texts[portal]
+        lines = [portals_in(text)[name].first, portals_in(text)[name].last] if dot else []
+        return passage_day(self.checkout, f"portals/{portal}.md", *lines)
+
+    def changed(self, name):
+        """When both texts of a finding changed, in words."""
+        top = self.managed.target.top
+        if name in self.adopted:
+            portal = portals_in(self.old)[name]
+            here = passage_day(top, self.place, portal.first, portal.last)[1]
+        elif name in self.local:
+            here = passage_day(top, self.portals.path_of("local", name))[1]
+        else:
+            here = ""
+        return {"here-changed": here, "helen-changed": self.helen_day(name)[1]}
+
+    def key(self):
+        """As Plan.key: "" when sync changes only what it wrote itself."""
+        if not self.replaces or not self.managed.names:
+            return ""
+        return hashlib.sha256(json.dumps([self.old, self.text, self.adopted]).encode()
+                              ).hexdigest()[:10]
+
+    def left_out(self):
+        """The passages of the old file that the new one does not have."""
+        new = " ".join(passages(self.text))
+        return [passage for passage in passages(self.old) if passage not in new]
+
+    def new_findings(self):
+        known = self.managed.lock.get("rules", {})
+        return [name for name, rule in self.rules.items()
+                if rule["open"] and not known.get(name, {}).get("open")]
+
+    def unneeded(self):
+        """The local portals that say what helen's text says."""
+        return [f"{self.portals.path_of('local', name)} is the same as helen's text now: "
+                "delete it, and run portals sync"
+                for name, text in self.portals.overrides().items() if text is not None
+                and same_text(text, self.portals.helen_text(name, rendered=True))]
+
+
+def passages(text):
+    """The paragraphs, list items, headings and rows of a text, each on one line, without
+    the markers of portals."""
+    found = [[]]
+    for line in lines_of(text):
+        words = line.split()
+        if MARKER.match(line) or not words:
+            found.append([])
+            continue
+        if re.match(r"\s*([-*+]|\d+[.)]|#{1,6}|\|)(\s|$)", line):
+            found.append([])
+        found[-1] += words
+    return [" ".join(words) for words in found if words]
+
+
+def cmd_portals_compare(args):
+    managed = managed_for(Target(args.repo), args.kind)
+    managed.read()
+    plan = PortalPlan(managed, args)
+    if plan.replaces and managed.names:
+        print(f"{plan.place} would be compiled from portals")
+        for name, here, helen in plan.taken:
+            print(f"  {name}: helen's text is from {helen} and would replace the one here, "
+                  f"from {here}")
+        for name in plan.adopted:
+            print(f"  {name}: the text here would go to {plan.portals.path_of('local', name)}")
+        lost = plan.left_out()
+        print("  passages of the old file that the new one does not have:")
+        for passage in lost or ["(nothing)"]:
+            print(f"  - {passage}")
+    if plan.text != plan.old:
+        print(f"the whole change to {plan.place}:")
+        show_change(plan.old, plan.text)
+    for shown in plan.removed:
+        print(f"{shown}, which sync wrote, would be removed")
+    for name in plan.new_findings():
+        print("\n" + finding(plan.portals, name, plan.rules[name]))
+    if plan.key():
+        print("\nA passage that is left out is gone after the sync, except in git. To go on, "
+              "run portals sync\nwith the same options and --seen " + plan.key())
+    elif plan.text == plan.old and not plan.removed:
+        print(f"nothing changes in {plan.place}")
+    else:
+        print("\nTo go on, run portals sync with the same options")
+    return 0
+
+
+def write_changed(top, shown, text):
+    path = top / shown
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if path.is_symlink():
+        # Writing through it would change the file that it leads to (§21).
+        path.unlink()
+    if not path.is_file() or path.read_text() != text:
+        path.write_text(text)
+        print(f"wrote {shown}")
+
+
+def write_portals_lock(managed, origin, portals, rules, files):
+    """`origin` is what the lock file says about the commit of helen."""
+    managed.lock_file.write_text(json.dumps({
+        "source": "helen", **origin, "format": PORTALS, "config": managed.table,
+        "agents": files[0], "rules": rules,
+        "local": {name: text_digest(text) for name, text in sorted(portals.local.items())},
+        "files": {shown: digest(managed.target.top / shown) for shown in files[1:]}},
+        indent=2) + "\n")
+
+
+def cmd_portals_sync(args):
+    managed = managed_for(Target(args.repo), args.kind)
+    managed.read()
+    top, edits = managed.target.top, managed.edited()
+    if edits and not args.force:
+        sys.exit("refusing to overwrite:\n  " + "\n  ".join(edits)
+                 + "\nPut the change in the file that is named, then run portals sync with "
+                 "--force")
+    plan = PortalPlan(managed, args)
+    check_not_older(managed, plan.setup, args.force)
+    if plan.key() and args.seen != plan.key():
+        sys.exit(f"this changes what this repository has: {plan.place}\nRun portals compare "
+                 "with the same options, read it, and pass the key that it prints with "
+                 "--seen")
+    if plan.key() and not_in_git(plan.path):
+        sys.exit(f"refusing to replace {plan.place}: the last commit does not hold it as "
+                 "it is")
+    # Nothing is refused from here on.
+    for shown in plan.removed:
+        (top / shown).unlink(missing_ok=True)
+        print(f"removed {shown}, which is not listed any more")
+    for name, text in plan.adopted.items():
+        write_changed(top, plan.portals.path_of("local", name), text)
+    for shown, text in plan.shared.items():
+        write_changed(top, shown, text)
+    written = list(plan.shared)
+    if managed.names:
+        write_changed(top, plan.place, plan.text)
+        written.append(plan.place)
+    else:
+        print(f"{plan.place} stays as it is, and helen does not write it any more")
+    write_portals_lock(managed, {
+        "commit": plan.commit,
+        **({"version": plan.setup.version} if plan.setup.version else {}),
+        **compared(managed.lock, plan.at_locked_commit)}, plan.portals, plan.rules,
+        [plan.place, *written])
+    print(f"synced {len(managed.names)} portal(s) from "
+          + (f"helen {plan.commit[:12]}" if plan.commit else "uncommitted edits"))
+    for name, rule in plan.rules.items():
+        if rule["open"]:
+            print("\n" + finding(plan.portals, name, rule))
+    for note in plan.unneeded():
+        print(f"left to do: {note}")
+    return 0
+
+
+def cmd_portals_decide(args):
+    """Settle one finding, and compile again from the files that are here."""
+    managed, name = managed_for(Target(args.repo), args.kind), args.name
+    managed.read()
+    rule = managed.lock.get("rules", {}).get(name)
+    if not rule or not rule["open"]:
+        sys.exit(f"there is no open finding about {name}")
+    # With `setting`, the table has changed, and that is no reason to stop.
+    if managed.edited() or any(row.startswith("changed since") for row in managed.problems()):
+        sys.exit("the files of the portals changed since the last sync: run portals check")
+    portals, top = managed.on_disk(), managed.target.top
+    shown = portals.path_of("local", name)
+    here = portals.overrides().get(name)
+    if here is None and args.choice != "local":
+        sys.exit(f"{name} is dropped in config.toml. To take helen's text, take it out of "
+                 "`drop` and run portals sync. To leave it out, choose local")
+    if args.choice == "setting" and not same_text(
+            here, portals.helen_text(name, rendered=True)):
+        sys.exit("helen's text with the settings in config.toml still differs from "
+                 f"{shown}. Set the value there first")
+    if args.choice == "take-helen" and not_in_git(top / shown):
+        sys.exit(f"refusing to remove {shown}: the last commit does not hold it as it is. "
+                 "Commit it first")
+    if args.choice in ("take-helen", "setting"):
+        (top / shown).unlink()
+        print(f"removed {shown}")
+        portals = managed.on_disk()
+    rules = {entry: known for entry, known in managed.lock["rules"].items()
+             if entry in portals.overrides()}
+    if name in rules:
+        rules[name] = {"helen": rule["helen"], "here": rule["here"], "open": "",
+                       "decision": args.choice}
+    write_changed(top, managed.lock["agents"], portals.compiled())
+    lock = managed.lock
+    write_portals_lock(managed, {key: lock[key] for key in ("commit", "version", "updated")
+                                 if key in lock}, portals, rules,
+                       [lock["agents"], *lock["files"]])
+    print(f"decided {name}: {args.choice}")
+    if args.choice == "to-helen":
+        print(f"left to do: open a pull request to helen with the text of {shown}. When "
+              "helen has it, portals sync says that the file is not needed any more")
+    return 0
+
+
+# ---- the command line -------------------------------------------------
+
 def add_kind(commands, kind):
     """The command line of one kind of file."""
     parts = commands.add_parser(
         kind.name, help=f"compare, write and check {kind.word}s"
         ).add_subparsers(dest="part", required=True)
-    made = {}
+    made, portals = {}, kind.name == "portals"
     for name, function, text in (
             ("list", cmd_offer, f"list this checkout's {kind.word}s"),
-            ("compare", cmd_compare, "say what sync would change in what is there"),
-            ("sync", cmd_write, f"write the configured {kind.word}s"),
+            ("compare", cmd_portals_compare if portals else cmd_compare,
+             "say what sync would change in what is there"),
+            ("sync", cmd_portals_sync if portals else cmd_write,
+             f"write the configured {kind.word}s"),
             ("check", cmd_verify, f"check the {kind.word}s")):
         made[name] = parts.add_parser(name, help=text)
         several = name in ("compare", "check")
@@ -2062,6 +2842,12 @@ def add_kind(commands, kind):
                               help="overwrite edited files that sync wrote, and newer ones")
     made["sync"].add_argument("--seen", metavar="KEY",
                               help="the key that compare printed")
+    if portals:
+        deciding = parts.add_parser("decide", help="settle a finding of sync")
+        deciding.add_argument("name", help="the portal or rule, as the finding names it")
+        deciding.add_argument("choice", choices=list(CHOICES))
+        deciding.add_argument("--repo", default=".", help="the repository")
+        deciding.set_defaults(run=cmd_portals_decide, kind=kind)
 
 
 def main(argv=None):

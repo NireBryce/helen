@@ -1,10 +1,12 @@
 # Design notes
 
-_Last modified: 2026-12-28_
+_Last modified: 2026-12-29_
 
 <!-- block:llm-notice -- from .agents/blocks/llm-notice.md; edit it there -->
 
-_An LLM (Claude, through Claude Code) wrote this page. The maintainer checks it, but mistakes can slip through._
+> _An LLM (Claude, through Claude Code) wrote this page. The maintainer checks it, but mistakes can slip through._
+
+---
 
 <!-- /block:llm-notice -->
 
@@ -62,7 +64,8 @@ histories say nothing about each other.
 
 ## `helen.py` is copied with the skills
 
-`check` can then run in CI without a helen checkout (cd32be8).
+`sync` copies `helen.py` together with the skills, so that `check` can run in CI without a
+helen checkout (cd32be8).
 
 ## `sync` requires a key from `compare`
 
@@ -73,7 +76,7 @@ differences. A user could lose a schedule, a permission or a message without not
 
 ## Each table has its own lock file
 
-Workflows, templates, hooks, rules and checks each have a lock file, so a repository can
+Workflows, templates, hooks, rules, checks and portals each have a lock file, so a repository can
 update one of them and leave the others at their commit (c2746bc, e6bc9e3).
 
 ## Rules go into a separate folder

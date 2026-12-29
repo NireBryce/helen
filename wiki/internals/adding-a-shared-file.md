@@ -1,10 +1,12 @@
 # Adding a workflow, template, hook, rule or check
 
-_Last modified: 2026-12-27_
+_Last modified: 2026-12-29_
 
 <!-- block:llm-notice -- from .agents/blocks/llm-notice.md; edit it there -->
 
-_An LLM (Claude, through Claude Code) wrote this page. The maintainer checks it, but mistakes can slip through._
+> _An LLM (Claude, through Claude Code) wrote this page. The maintainer checks it, but mistakes can slip through._
+
+---
 
 <!-- /block:llm-notice -->
 
@@ -22,6 +24,8 @@ rules, in its sections about `actions/`, `hooks/`, `rules/`, `checks/` and `temp
 
 ## Where the file goes
 
+The type of a shared file decides its path in helen and in the other repository:
+
 | File | Path in helen | Path in the other repository |
 | --- | --- | --- |
 | workflow | `actions/workflows/<name>.yml` | `.github/workflows/<name>.yml` |
@@ -29,11 +33,14 @@ rules, in its sections about `actions/`, `hooks/`, `rules/`, `checks/` and `temp
 | hook | `hooks/<name>/`, with all the scripts that it needs | the path in the `#: path:` line of each script |
 | rule | `rules/<name>.md` | `.claude/rules/helen/<name>.md` |
 | check | `checks/<name>.py` | the path in its `#: path:` line, in `.agents/checks/` |
+| portal | `portals/<name>.md` | a passage of `AGENTS.md` |
 
 People write `<name>` in their `config.toml`. Use only lower-case letters, digits and
 hyphens.
 
 ## Add the file
+
+To add a file that `helen.py` writes into other repositories:
 
 1. Compare the versions that other repositories have now, and combine their corrections.
    If only one repository needs a behavior, make it a setting. Look for other work on the
@@ -46,6 +53,9 @@ hyphens.
      `actions/pins.toml`.
    - In a hook, add an `#: on:` line to the script that Claude Code should run. Leave
      the line out of scripts that only help that one.
+   - In a portal, put each rule in a [nested portal](../../book/src/portals.md#change-a-rule-of-a-shared-portal)
+     with the name `<portal>.<rule>`. Copy the wording from the file where the rule was before,
+     so that git can tell how old it is.
    - In a rule, start with `paths:`, and keep the text short. Claude Code reads the
      whole rule for every file that matches.
 4. If a person has to do something on GitHub, such as adding a secret, describe it in a
@@ -54,12 +64,14 @@ hyphens.
    `tests/test_git_guard.py` is an example.
 6. Describe the file and its settings in the book, in
    [Workflows](../../book/src/workflows.md), [Templates](../../book/src/templates.md),
-   [Hooks and rules](../../book/src/hooks-and-rules.md) or
-   [Checks](../../book/src/checks.md).
+   [Hooks and rules](../../book/src/hooks-and-rules.md),
+   [Checks](../../book/src/checks.md) or [Portals of AGENTS.md](../../book/src/portals.md).
 7. Run `compare --from <your helen checkout>` in a clone of a repository that already
    has its own version.
 
 ## Add a setting
+
+Follow these rules when you add a setting to a shared file:
 
 - Choose a default that keeps the current behavior. Otherwise the next update changes
   every repository that uses the file.
@@ -74,8 +86,8 @@ hyphens.
 
 ## Check it
 
-Write the file into a temporary repository, and read it there. For a workflow, also run
-`actionlint`, because helen's tests do not:
+Write the shared file into a temporary repository, and read it there. For a workflow, also
+run `actionlint`, because helen's tests do not:
 
 ```sh
 python3 scripts/helen.py actions sync --repo <temporary repository> --from .
@@ -93,7 +105,7 @@ ran on GitHub, or that Claude Code ran a hook.
 
 ## Replace the copies in other repositories
 
-Do this after the merge, in each repository that has its own version:
+After the merge, replace the file in each repository that has its own version of it:
 
 1. Add the file to `config.toml`, with a setting for each behavior that was special there.
    To find the values of a setting that lists commands, such as the recipes that a hook

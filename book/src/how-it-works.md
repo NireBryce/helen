@@ -2,7 +2,9 @@
 
 <!-- block:llm-notice -- from .agents/blocks/llm-notice.md; edit it there -->
 
-_An LLM (Claude, through Claude Code) wrote this page. The maintainer checks it, but mistakes can slip through._
+> _An LLM (Claude, through Claude Code) wrote this page. The maintainer checks it, but mistakes can slip through._
+
+---
 
 <!-- /block:llm-notice -->
 
@@ -11,6 +13,9 @@ script copies the files you choose into your repository, and later checks that n
 edited the copies. It runs only when you call it.
 
 ## Shared files and your own files
+
+This diagram shows the files that `helen.py` copies into your repository, and the files
+that you write yourself:
 
 ```text
 helen                                    your repository
@@ -21,6 +26,8 @@ plugins/<plugin>/skills/<name>/  ----->  .helen/skills/remote/<name>/         an
 actions/workflows/, templates/,  ----->  .github/, .agents/hooks/,            filled in from
 hooks/, rules/, checks/                  .agents/checks/,                     your settings
                                          .claude/rules/helen/
+portals/                         ----->  AGENTS.md                            compiled from
+                                                                              helen's portals and yours
 ```
 
 - A **shared skill** is a skill in helen. It contains nothing that is true for only one
@@ -30,6 +37,8 @@ hooks/, rules/, checks/                  .agents/checks/,                     yo
   extension and to follow it where the two differ.
 - A **local skill** is a skill that only your repository has. helen links it next to the
   shared skills, so that agents find both, and never changes it.
+- A **portal** is a passage of `AGENTS.md`. helen compiles the file from its own portals and
+  yours, as [Portals of AGENTS.md](portals.md) describes.
 - A **setting** is a value in your `config.toml`. helen fills settings into workflows,
   templates, hooks and checks when it writes them. The scripts of skills read their settings
   when they run.
@@ -49,8 +58,8 @@ of helen that the copies came from, and a hash of each file.
   the recorded one. It needs no network and no helen checkout, because `sync` also puts
   a copy of `helen.py` in your repository.
 
-The skills have one lock file. Workflows, templates, hooks, rules and checks each have their
-own, so you can update the hooks without updating the skills. The copy of `helen.py` is
+The skills have one lock file. Workflows, templates, hooks, rules, checks and portals each have
+their own, so you can update the hooks without updating the skills. The copy of `helen.py` is
 updated together with the skills.
 
 ## Versions
