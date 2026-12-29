@@ -41,6 +41,7 @@ below are for changes to helen.
 | `tests/` | the tests, and the checks on each skill's shape and on the docs |
 | `book/src/` | the manual for somebody who uses helen. `tests/test_book.py` runs its first chapters |
 | `wiki/` | guides for repos that use helen, pages about helen's code, and definitions of helen's terms |
+| `_loose-ends/` | notes for work that is planned and has not started. Each one says when to delete it |
 
 The first move of skills from `nixos-configs` finished on 2026-12-25. What was
 decided for each skill is in that repo's
