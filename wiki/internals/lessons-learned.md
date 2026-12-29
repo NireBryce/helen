@@ -4,7 +4,9 @@ _Last modified: 2026-12-28_
 
 <!-- block:llm-notice -- from .agents/blocks/llm-notice.md; edit it there -->
 
-_An LLM (Claude, through Claude Code) wrote this page. The maintainer checks it, but mistakes can slip through._
+> _An LLM (Claude, through Claude Code) wrote this page. The maintainer checks it, but mistakes can slip through._
+
+---
 
 <!-- /block:llm-notice -->
 
@@ -71,6 +73,7 @@ you are about to do.
 - **§13** No check judges the wording — Follow the skill `plain-prose` before you commit text that you wrote. Seen: 2026-12-26, the first version of the book and the wiki was committed without a read-through for "Writing plainly", and had to be rewritten (f0a6a22). Home: `AGENTS.md`; `plugins/docs-hygiene/skills/plain-prose/SKILL.md`. Enforced: none.
 - **§16** Another session can write the same skill — Search the open pull requests and the branches before you start, and again before the merge. Seen: 2026-12-26, two sessions wrote `record-a-lesson` at the same time, and one version had to be taken out again (315d816). Home: `.agents/skills/move-skill-to-helen/SKILL.md`. Enforced: none.
 - **§27** No repository is right by default — Find out when and why each repository changed a rule before you correct one of them, and do not assume that helen's wording is the right one. Seen: 2026-12-27, a review took helen's rule for descriptions of skills as the right one, and had not looked at the dates in `factcheck` and `nixos-configs` (2b9c3f7). Home: `AGENTS.md`. Enforced: none.
+- **§31** A section can need its heading — Begin each section with a sentence that names its subject, before a table, a block of code or a numbered list. Seen: 2026-12-28, sections of the README, the book and the wiki began with a table or a command and no text, although the rule about headings was in `AGENTS.md`. Home: `AGENTS.md`; `plugins/docs-hygiene/skills/plain-prose/SKILL.md`. Enforced: `tests/test_docs.py`, except for wording that needs the heading.
 
 ## Before you give the user a command
 

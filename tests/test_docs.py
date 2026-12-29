@@ -1,5 +1,6 @@
 """Checks that the book lists every skill, setting, command and option, that the messages
-it quotes are in helen.py, and that every page is in an index.
+it quotes are in helen.py, that every page is in an index, and that every section begins
+with a sentence.
 
 It compares names, defaults and messages, and cannot tell whether a sentence is true.
 factcheck checks links, headings and dates (`.agents/factcheck`), and tests/test_book.py
@@ -264,6 +265,50 @@ class TableTest(unittest.TestCase):
         table = "   | One | Two |\n   | --- | --- |\n   | a | b |\n"
         self.assertEqual(squashed_tables(table), [])
         self.assertEqual(squashed_tables(" ".join(table.split())), [1])
+
+
+def sections_without_a_sentence(text):
+    """The headings of the sections that begin with a table, a block of code or a numbered
+    list. A reader who skips the heading does not know what these are about."""
+    found, fenced, heading = [], False, None
+    for line in text.split("\n"):
+        fence = line.lstrip().startswith("```")
+        if not fenced and re.match(r"#{1,6} ", line):
+            heading = line
+        elif heading and line.strip() and not line.startswith("<!--"):
+            if fence or re.match(r"\||\d+\. ", line):
+                found.append(heading)
+            heading = None
+        if fence:
+            fenced = not fenced
+    return found
+
+
+class SectionTest(unittest.TestCase):
+    def test_every_section_begins_with_a_sentence(self):
+        paths = [path for path in (ROOT / "README.md", *BOOK.rglob("*.md"),
+                                   *WIKI.rglob("*.md")) if not path.is_symlink()]
+        self.assertGreater(len(paths), 30)
+        for path in paths:
+            with self.subTest(path=path):
+                self.assertEqual(sections_without_a_sentence(path.read_text()), [])
+
+    def test_a_section_that_needs_its_heading_is_found(self):
+        for start in ("| Status | Meaning |", "```sh", "1. Commit your workflow.",
+                      "<!-- walkthrough: run -->\n```console"):
+            with self.subTest(start=start):
+                self.assertEqual(
+                    sections_without_a_sentence(f"# Title\n\n## Options\n\n{start}\n"),
+                    ["## Options"])
+
+    def test_other_sections_are_left_alone(self):
+        for start in ("These are the options:\n\n| Option | Meaning |",
+                      "- Do all work in a worktree.", "### `--all`\n\nIt runs all."):
+            with self.subTest(start=start):
+                self.assertEqual(
+                    sections_without_a_sentence(f"## Options\n\n{start}\n"), [])
+        self.assertEqual(
+            sections_without_a_sentence("Text:\n\n```sh\n# a comment\n1. x\n```\n"), [])
 
 
 class ReadmeTest(unittest.TestCase):

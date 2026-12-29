@@ -4,7 +4,9 @@ _Last modified: 2026-12-28_
 
 <!-- block:llm-notice -- from .agents/blocks/llm-notice.md; edit it there -->
 
-_An LLM (Claude, through Claude Code) wrote this page. The maintainer checks it, but mistakes can slip through._
+> _An LLM (Claude, through Claude Code) wrote this page. The maintainer checks it, but mistakes can slip through._
+
+---
 
 <!-- /block:llm-notice -->
 
@@ -20,6 +22,8 @@ a skill, under "What belongs in a shared skill" and "Writing a skill".
 - [Test the skill](#test-the-skill)
 
 ## Move a skill from another repository
+
+To move a skill from another repository into helen:
 
 1. In the repository that has the skill, list the names that must not be published. Add
    them to `.helen/config.toml`:
@@ -38,6 +42,8 @@ a skill, under "What belongs in a shared skill" and "Writing a skill".
 useful only in helen.
 
 ## Files to create or change
+
+Create or change these files when you add a skill:
 
 | File | What to do |
 | --- | --- |

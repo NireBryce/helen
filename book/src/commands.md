@@ -2,7 +2,9 @@
 
 <!-- block:llm-notice -- from .agents/blocks/llm-notice.md; edit it there -->
 
-_An LLM (Claude, through Claude Code) wrote this page. The maintainer checks it, but mistakes can slip through._
+> _An LLM (Claude, through Claude Code) wrote this page. The maintainer checks it, but mistakes can slip through._
+
+---
 
 <!-- /block:llm-notice -->
 
@@ -11,6 +13,8 @@ All commands belong to one script, `helen.py`. In your repository, run the copy 
 `python3 scripts/helen.py <command>`.
 
 ## For the skills
+
+These commands of `helen.py` copy and check skills:
 
 | Command | What it does | Files it writes |
 | --- | --- | --- |
@@ -26,8 +30,8 @@ anything.
 
 ## For workflows, templates, hooks, rules and checks
 
-Each of these has four commands. In this table, `<kind>` is `actions`, `templates`,
-`hooks`, `rules` or `checks`:
+Workflows, templates, hooks, rules and checks each have four commands. In this table,
+`<kind>` is `actions`, `templates`, `hooks`, `rules` or `checks`:
 
 | Command | What it does | Files it writes |
 | --- | --- | --- |
@@ -61,6 +65,8 @@ common YAML. Read the old workflow yourself before you replace it.
 
 ## Options
 
+This table lists the options of `helen.py`, and the commands that accept each one:
+
 | Option | Commands | Meaning |
 | --- | --- | --- |
 | `--repo DIR` | all but `list` | the repository to work on. The default is the one that contains the current directory. `check`, `<kind> compare` and `<kind> check` accept the option several times |
@@ -77,6 +83,8 @@ every time, even when they copy from the commit in the lock file. They need no n
 if you use `--from`, or if the source is a file in your repository.
 
 ## Exit status
+
+`helen.py` ends with one of these exit statuses:
 
 | Status | Meaning |
 | --- | --- |

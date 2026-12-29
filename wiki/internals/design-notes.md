@@ -4,7 +4,9 @@ _Last modified: 2026-12-28_
 
 <!-- block:llm-notice -- from .agents/blocks/llm-notice.md; edit it there -->
 
-_An LLM (Claude, through Claude Code) wrote this page. The maintainer checks it, but mistakes can slip through._
+> _An LLM (Claude, through Claude Code) wrote this page. The maintainer checks it, but mistakes can slip through._
+
+---
 
 <!-- /block:llm-notice -->
 
@@ -62,7 +64,8 @@ histories say nothing about each other.
 
 ## `helen.py` is copied with the skills
 
-`check` can then run in CI without a helen checkout (cd32be8).
+`sync` copies `helen.py` together with the skills, so that `check` can run in CI without a
+helen checkout (cd32be8).
 
 ## `sync` requires a key from `compare`
 

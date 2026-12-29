@@ -4,7 +4,9 @@ _Last modified: 2026-12-28_
 
 <!-- block:llm-notice -- from .agents/blocks/llm-notice.md; edit it there -->
 
-_An LLM (Claude, through Claude Code) wrote this page. The maintainer checks it, but mistakes can slip through._
+> _An LLM (Claude, through Claude Code) wrote this page. The maintainer checks it, but mistakes can slip through._
+
+---
 
 <!-- /block:llm-notice -->
 
@@ -22,6 +24,8 @@ own](../../book/src/config.md#source--pathtofiletoml).
 - [Example](#example)
 
 ## The lines
+
+`helen.py` reads these setting lines:
 
 | Line | Meaning |
 | --- | --- |
@@ -55,6 +59,8 @@ Declare each setting in the script that uses it.
 with the commit from `actions/pins.toml`.
 
 ## Allowed values
+
+`helen.py` refuses a value in `config.toml` that breaks one of these rules:
 
 - An ordinary setting accepts letters, digits, spaces and `. : / , * _ + -`, because its
   value can end up in a shell command.
