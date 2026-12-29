@@ -34,21 +34,19 @@ COMMAND = re.compile(
     + r"(?:[ \t]+(?!-|remote[ \t]+set-url\b)" + WORD + r")?)*)"
     r"[ \t]+remote[ \t]+set-url(?:[ \t]+--?[a-z]+)*[ \t]+['\"]?\w[\w./-]*['\"]?[ \t]+"
     r"(?=" + WORD + r")['\"]?(?:\$|[^\s`'\"]*[:/])")
-# `<` is for a placeholder, as in `-C <repo>`.
+# `<` is for a placeholder, as in `-C <repo>`. Another variable than HOME can be empty, and git
+# then takes the folder of the terminal. The shell stops at `${repo:?}` when it is empty.
 FULL_PATH = re.compile(
-    r"""(?:^|\s)(?:-C[ \t]+|--git-dir[= \t]+)['"]?(?:/|~/|\$HOME/|\$\{HOME\}/|<)""")
-# A path that starts with a variable, as in a script. When the variable is empty, git takes the
-# folder of the terminal.
-PATH_IN_VARIABLE = re.compile(
-    r"""(?:^|\s)(?:-C[ \t]+|--git-dir[= \t]+)['"]?\$(?:\{(\w+)\}|(\w+))""")
+    r"""(?:^|\s)(?:-C[ \t]+|--git-dir[= \t]+)['"]?(?:/|~/|\$HOME/|\$\{HOME\}/|\$\{\w+:\?|<)""")
 # Claude Code writes the message of a hook that stops a turn as an entry of the user.
 FEEDBACK = "Stop hook feedback:"
 REMINDER = (
     "Your reply has a 'git remote set-url' that does not say which repository it changes. If "
     "the user pastes it into the wrong terminal, it changes another repository. Give the "
     "command again with the full path, and say that it replaces the first one: git -C "
-    "/full/path remote set-url <name> <url>. If the text only quotes a command that somebody "
-    "ran before, finish again unchanged.")
+    "/full/path remote set-url <name> <url>. In a script, ${repo:?} is a path that cannot be "
+    "empty. If the text only quotes a command that somebody ran before, finish again "
+    "unchanged.")
 
 
 def load_entries(path):
@@ -83,24 +81,10 @@ def last_turn(entries):
             for block in blocks_of(entry)]
 
 
-def is_set_before(options, before):
-    """Whether the path of a command is a variable that the text before it sets to a full path,
-    or to several ones in a loop."""
-    found = PATH_IN_VARIABLE.search(options)
-    if not found:
-        return False
-    name, full = re.escape(found[1] or found[2]), r"""['"]?(?:/|~/|\$HOME/|\$\{HOME\}/)"""
-    values = re.findall(rf"(?:^|[\s;`(])(?:{name}=|for[ \t]+{name}[ \t]+in[ \t]+)(\S*)", before)
-    # The last value counts.
-    return bool(values and re.match(full, values[-1]))
-
-
 def lacks_path(text):
     # A backslash at the end of a line joins it to the next one.
-    text = text.replace("\\\n", " ")
     return any(not FULL_PATH.search(match["options"])
-               and not is_set_before(match["options"], text[:match.start()])
-               for match in COMMAND.finditer(text))
+               for match in COMMAND.finditer(text.replace("\\\n", " ")))
 
 
 def stopped_by_others(entries):

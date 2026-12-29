@@ -186,6 +186,9 @@ a URL and without a full path to the repository, the hook asks the agent once to
 command again with the path. You have the first reply on your screen by then, so use the
 corrected command that follows it.
 
+A path in a variable, such as `-C "$repo"`, is not enough, because git takes the folder of the
+terminal when the variable is empty. `-C "${repo:?}"` is enough: the shell then stops.
+
 The hook asks once in a turn. When another hook has stopped the turn, such as
 `choices-reminder`, it still checks what the agent writes after that.
 
