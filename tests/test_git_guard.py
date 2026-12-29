@@ -293,6 +293,30 @@ class GitGuardPreToolUse(GuardCase):
                     self.assertAsk(self.script, cmd, reason)
                     self.assertAsk(self.script, cmd, "git -C /full/path")
 
+    def test_an_ask_has_each_reason(self):
+        """The person who answers sees only what the guard says."""
+        for cmd, reasons in (
+                ("git push --force; git stash drop", ("force push", "stashed changes")),
+                ("sudo git checkout -- f; git push --force",
+                 ("uncommitted work if the tree is dirty", "force push")),
+                ("sudo git -C 'my repo' push --force; git filter-repo --force",
+                 ("force push", "history wholesale"))):
+            for reason in reasons:
+                with self.subTest(cmd=cmd, reason=reason):
+                    self.assertAsk(self.script, cmd, reason)
+
+    def test_two_steps_are_not_routine(self):
+        """A harness that does not wait for an ask gets a deny for all but one routine step."""
+        def decision(cmd):
+            out = run_guard(self.script, {**bash_payload(cmd), "hookEventName": "PreToolUse"})
+            return (out or {}).get("hookSpecificOutput", {}).get("permissionDecision")
+        self.assertEqual(decision("git push origin --delete x"), "ask")
+        for cmd in ("git push origin --delete x; git push --force",
+                    "bash -c \"git -C 'my repo' push origin --delete x\"",
+                    "git push origin --delete x --force"):
+            with self.subTest(cmd):
+                self.assertEqual(decision(cmd), "deny")
+
     def test_a_git_command_in_a_text_is_read_as_the_shell_reads_it(self):
         for cmd in ("sudo git remote \\\n  set-url origin x:y",
                     "bash -c 'git remote \\\n  set-url origin x:y'",
@@ -338,6 +362,72 @@ class GitGuardPreToolUse(GuardCase):
             with self.subTest(cmd):
                 self.assertTrue(run_guard(self.script, bash_payload(cmd, repo)))
 
+    def spaced(self, changed=True):
+        """A folder with a repository `my repo`, which has a file `my file`."""
+        top = pathlib.Path(tempfile.mkdtemp(prefix="guard-spaced-"))
+        self.addCleanup(shutil.rmtree, top, ignore_errors=True)
+        made = self.repo()
+        (made / "my file").write_text("a\n")
+        git(made, "add", ".")
+        git(made, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qm",
+            "my file")
+        shutil.copytree(made, top / "my repo")
+        if changed:
+            for name in ("tracked.txt", "my file"):
+                (top / "my repo" / name).write_text("changed\n")
+        return top
+
+    def test_a_folder_with_a_space_in_the_text_of_another_program(self):
+        top = self.spaced()
+        lost = "git -C 'my repo' checkout -- tracked.txt"
+        for cmd in (f"sudo {lost}", f'bash -c "{lost}"', f"bash <<'EOF'\n{lost}\nEOF",
+                    f"echo $({lost})", f'git submodule foreach "{lost}"',
+                    f'git -c alias.x="!{lost}" x', "sudo git -C my\\ repo restore tracked.txt",
+                    'bash -c "git -C \'my repo\' clean -fd; ' + lost + '"',
+                    'sudo bash -c "bash -c \\"' + lost + '\\""',
+                    "bash -c \"cd /tmp; git -C '" + f"{top}/my repo' reset --hard\"",
+                    f"bash -c 'cd /'; sudo {lost}"):
+            with self.subTest(cmd):
+                self.assertDeny(self.script, cmd, "tracked.txt", cwd=top)
+        self.assertDeny(self.script, "sudo git checkout -- 'my file'", "my file",
+                        cwd=top / "my repo")
+        self.assertAsk(self.script, "bash -c \"cd 'my repo' && git checkout -- tracked.txt\"",
+                       cwd=top)
+
+    def test_what_was_done_in_a_repository_before_another_one(self):
+        """The stash comes back, and the last command would discard what was in it."""
+        repo, other = self.repo(), self.repo()
+        (repo / "tracked.txt").write_text("changed\n")
+        git(repo, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "stash", "-q")
+        for between in ("", f"git -C {other} stash pop; ", f"git -C {other} reset x; "):
+            with self.subTest(between):
+                self.assertDeny(self.script, f"git stash pop; {between}git checkout .",
+                                "tracked.txt", cwd=repo)
+
+    def test_a_folder_with_a_space_that_is_only_mentioned(self):
+        top = self.spaced()
+        lost = "git -C 'my repo' checkout -- tracked.txt"
+        for cmd in (f'echo "{lost}"', f'grep -rn "{lost}" docs', f'git commit -m "docs: {lost}"',
+                    f'sudo git commit -m "docs: {lost}"', "sudo git -C 'my repo' status",
+                    f'bash -c "echo {lost}"', f"make a  # {lost}",
+                    "sudo git -C 'my repo' log --grep 'git reset x'"):
+            with self.subTest(cmd):
+                self.assertPass(self.script, cmd, cwd=top)
+
+    def test_a_url_and_a_folder_with_a_space(self):
+        for cmd in ("sudo git -C 'my repo' remote set-url origin x:y",
+                    "sudo git -C my\\ repo remote set-url origin x:y",
+                    "sudo git -C 'a;b' remote set-url origin 'x y'",
+                    "bash -c 'git -c \"user.name=A B\" remote set-url origin x:y'",
+                    "sudo git -C '' remote set-url origin x:y"):
+            with self.subTest(cmd):
+                self.assertAsk(self.script, cmd, "git -C /full/path")
+        for cmd in ("sudo git -C '/srv/my repo' remote set-url origin x:y",
+                    "bash -c 'git -C \"/srv/my repo\" remote set-url origin x:y'",
+                    "sudo git -C 'my repo' remote -v"):
+            with self.subTest(cmd):
+                self.assertPass(self.script, cmd)
+
     def test_a_command_after_a_joined_line_in_a_text_is_still_found(self):
         dirty, clean = self.repo(), self.repo()
         (dirty / "tracked.txt").write_text("changed\n")
@@ -354,6 +444,9 @@ class GitGuardPreToolUse(GuardCase):
                 start = time.monotonic()
                 self.assertPass(self.script, f"bash -c 'git {f'{option} ' * 3000}!'")
                 self.assertLess(time.monotonic() - start, 10)
+        start = time.monotonic()
+        run_guard(self.script, bash_payload("sudo " + "git " * 12000 + "'a b'"))
+        self.assertLess(time.monotonic() - start, 10)
 
     def test_push_mirror_trips(self):
         self.assertAsk(self.script, "git push --mirror origin")

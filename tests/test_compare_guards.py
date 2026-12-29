@@ -85,8 +85,8 @@ class CompareTest(unittest.TestCase):
     def test_a_reason_that_another_one_hides(self):
         """In helen 0.2.8, the ask about a URL came in place of a more serious one."""
         found = self.compare_with(
-            'both = f"{reason}\\n\\nAlso: {UNNAMED}" if reason else UNNAMED',
-            "both = UNNAMED")
+            'reason = "\\n\\nAlso: ".join([*reasons, *([UNNAMED] if unnamed else [])])',
+            "reason = UNNAMED if unnamed else reasons[0]")
         self.assertTrue(found["weaker"])
         self.assertTrue(all(before[0] == after[0] == "ask"
                             for _, _, before, after in found["weaker"]))
@@ -148,7 +148,6 @@ class CompareTest(unittest.TestCase):
         self.assertTrue((self.tmp / "made/.git").is_dir())
 
     def test_a_new_rule_is_stricter_and_not_weaker(self):
-        # The last rule, which takes the place of no other one.
         without = self.changed('git.name == "push" and git.has("", "--mirror")', "False")
         found = self.tool.differences(self.seeds, without, self.answers)
         self.assertEqual(found["weaker"], [])

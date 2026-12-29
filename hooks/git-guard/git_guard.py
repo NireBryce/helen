@@ -15,7 +15,9 @@ It reads the command as the shell does: quotes, escapes, comments, heredocs, sep
      says about git is no git command. When the same command line also has something that
      could run it, such as `| bash`, it is read as code after all;
    - every other command can do anything, such as `bash -c "..."`, `xargs` or a script. Its
-     text is searched for git commands (`read_text`), and never counts as certain.
+     text is searched for git commands (`read_text`), and never counts as certain. A search
+     cannot tell where a quoted word ends, so the text is also read as the shell reads it
+     (`shell_steps`), for the git commands with a word that is empty or has a space.
 
 2. FOLLOW the git commands in their order (`Walk`), with the folder of each. For one that
    discards something, `git status` says whether there is something to lose:
@@ -28,7 +30,8 @@ It reads the command as the shell does: quotes, escapes, comments, heredocs, sep
    that the same command restores first count as changes too, and a `reset` after a
    `switch` is about the commits of the other branch.
 
-3. ASK about what no status can settle (`ASKS`), such as a forced push.
+3. ASK about what no status can settle (`ASKS`), such as a forced push. An ask has each reason
+   that there is, because the person sees only that.
 
 Before these steps it denies a `git remote set-url` that does not name its repository with
 a full path (`unnamed_repository`), whatever the state of the tree (§30 in helen's lessons).
@@ -370,8 +373,9 @@ class Git:
     """One git command: the folder of `-C` or None, the other options before the
     subcommand, the subcommand, and its words."""
 
-    def __init__(self, words, sure=True):
+    def __init__(self, words, sure=True, quoted=False):
         self.folder, self.options, self.sure = None, [], sure
+        self.quoted = quoted        # in a text, and read with its quotes
         position = 0
         while position < len(words) and words[position].text.startswith("-"):
             option = words[position]
@@ -768,8 +772,62 @@ def text_words(text):
     return [Word(word, bool(LITERAL.fullmatch(word))) for word in words if word]
 
 
+# So many words `git` in one command are looked at. Each one reads the rest of the command.
+MOST_GITS = 50
+
+
+def shell_steps(text, depth=3):
+    """The `cd` and git commands in a text, read as the shell reads it. [] when it is no shell
+    command. None of them is certain."""
+    try:
+        commands = read_commands(text)
+    except Unsure:
+        return []
+    kinds = [Line.kind_of(command) for command in commands]
+    return [step for command, kind in zip(commands, kinds)
+            # What only prints or searches runs nothing, unless something could read it.
+            if kind != "data" or "other" in kinds for step in steps_of(command, depth)]
+
+
+def steps_of(command, depth=3):
+    """The `cd` commands, and the git commands that `read_text` cannot read because a word is
+    empty or has a space, such as `-C 'my repo'`. The others would only be found twice."""
+    words, steps, texts = command.words, [], [*command.data, *command.code]
+    if words and words[0].sure and words[0].text == "cd":
+        return [("cd", words[1:])]
+    last = max((position for position, word in enumerate(words)
+                if not word.text or re.search(r"\s", word.text)), default=-1)
+    seen = 0
+    for position, word in enumerate(words):
+        if word.sure and re.search(r"(?:^|/)git$", word.text) and seen < MOST_GITS:
+            seen += 1
+            git = Git(words[position + 1:], sure=False, quoted=True)
+            if last > position:
+                steps.append(("git", git))
+            if not git.options and git.name in GIT_DATA:
+                break               # the rest is a message, a pattern or a name
+        elif re.search(r"\s", word.text):
+            # An alias is one word, such as `alias.x=!git ...`.
+            texts.append(re.sub(r"^[\w.-]+=!", "", word.text))
+    for text in texts if depth else ():
+        inner = shell_steps(text, depth - 1)
+        if any(True for _ in gits_in(inner)):
+            steps.append(("text", inner))
+    return steps
+
+
+def gits_in(steps):
+    """The git commands of some steps, also those in a text."""
+    for kind, step in steps:
+        if kind == "git":
+            yield step
+        elif kind == "text":
+            yield from gits_in(step)
+
+
 class Line:
-    """A whole command line, sorted: `steps` are the `cd` and git commands in their order,
+    """A whole command line, sorted: `steps` are the `cd` and git commands in their order, and
+    `("text", steps)` for those of another program, whose `cd` changes no other folder.
     `odd` is why it is not certain what the line does, or "", `loose` is the text of
     everything that is no certain git command, and `texts` is what was read as the text of
     another program."""
@@ -791,6 +849,7 @@ class Line:
             if kind == "other" or (kind == "data" and runs_data):
                 text = "\n".join([command.raw, *command.data])
                 loose.append(text)
+                self.steps += steps_of(command)
                 self.read(text)
             elif kind == "cd":
                 self.steps.append(("cd", command.words[1:]))
@@ -798,7 +857,7 @@ class Line:
                 self.add_git(command, loose)
             for code in command.code if kind != "other" else ():
                 loose.append(code)
-                self.read(code)
+                self.read_shell(code)
             if not self.odd and not self.is_certain(command, kind):
                 self.odd = (f"'{command.raw}' is outside the plain 'cd <path>' / 'git [-C "
                             "<path>] <subcommand> <args>' shapes the guard can follow")
@@ -807,6 +866,13 @@ class Line:
     def read(self, text):
         self.texts.append(text)
         self.steps += read_text(text)
+
+    def read_shell(self, text):
+        """A text that a shell can get. An alias is one word, such as `alias.x=!git ...`."""
+        inner = shell_steps(re.sub(r"^[\w.-]+=!", "", text))
+        if any(True for _ in gits_in(inner)):
+            self.steps.append(("text", inner))
+        self.read(text)
 
     @staticmethod
     def kind_of(command):
@@ -825,12 +891,12 @@ class Line:
         # heredoc_data.py has taken out what is certain to be a message.
         for text in command.data:
             loose.append(text)
-            self.read(text)
+            self.read_shell(text)
         if git.options or git.name not in GIT_DATA:
             for word in command.words:
                 if re.search(r"\s", word.text):
                     loose.append(word.text)
-                    self.read(word.text)
+                    self.read_shell(word.text)
 
     @staticmethod
     def is_certain(command, kind):
@@ -878,6 +944,7 @@ class Walk:
         self.unsure = ""        # why a command that discards could not be checked
         self.branch = ""        # why a branch that is moved could lose commits
         self.commits = ""       # which commits a reset would leave in no branch
+        self.trees = {}         # what the rest is for each other working tree
         self.forget("")
 
     def forget(self, top):
@@ -921,6 +988,11 @@ class Walk:
                 return          # enough to deny it
             if kind == "cd":
                 self.change_folder(step)
+                continue
+            if kind == "text":
+                folder = self.folder
+                self.go(step)
+                self.folder = folder
                 continue
             try:
                 self.look_at(step)
@@ -978,9 +1050,16 @@ class Walk:
         return self.git(folder, "show-ref", "--verify", f"refs/heads/{name}") is not None
 
     def start(self, folder):
-        """Forget the working tree that was followed, when this is another one."""
+        """Turn to another working tree. What was done in the last one is still known when a
+        later command comes back to it."""
         top = (self.git(folder, "rev-parse", "--show-toplevel") or "").rstrip("\n")
-        if top != self.top:
+        if top == self.top:
+            return
+        self.trees[self.top] = self.stashes, self.on, self.tip, self.target
+        if top in self.trees:
+            self.top = top
+            self.stashes, self.on, self.tip, self.target = self.trees[top]
+        else:
             self.forget(top)
             self.tip = "HEAD"
             self.on = (self.git(folder, "symbolic-ref", "-q", "--short", "HEAD") or "").strip()
@@ -1131,28 +1210,35 @@ def inherited():
             "that names rather than the one checked") if names else ""
 
 
-def reason_to_ask(line, walk):
-    """(why the person has to be asked, whether it is a routine step) or ("", False)"""
+def reasons_to_ask(line, walk):
+    """([why the person has to be asked], whether it is a routine step). All of them, because
+    the person sees only what the guard says."""
+    reasons, routine = [], False
     if walk.unsure:
-        return (f"This git command discards uncommitted work if the tree is dirty, and the "
-                f"guard {walk.unsure}. Run 'git status --short' in that repo first; if "
-                "anything is listed that isn't yours to drop, stop and ask the user."), False
+        reasons.append(
+            "This git command discards uncommitted work if the tree is dirty, and the guard "
+            f"{walk.unsure}. Run 'git status --short' in that repo first; if anything is "
+            "listed that isn't yours to drop, stop and ask the user.")
     if walk.branch:
-        return ("This resets a branch pointer ('checkout -B' / 'switch -C' / 'branch -f' / "
-                f"'branch -M|-C' / 'update-ref') and {walk.branch}. Commits only on its "
-                "current tip stop being reachable from any branch. Confirm they are safe to "
-                "drop, or create a new branch instead."), False
+        reasons.append(
+            "This resets a branch pointer ('checkout -B' / 'switch -C' / 'branch -f' / "
+            f"'branch -M|-C' / 'update-ref') and {walk.branch}. Commits only on its "
+            "current tip stop being reachable from any branch. Confirm they are safe to "
+            "drop, or create a new branch instead.")
     if walk.commits:
-        return (f"This moves a branch back, and {walk.commits}. Only the reflog has them "
-                "afterwards. Confirm that they can go, or make a branch or a tag there "
-                "first."), False
-    gits = [step for kind, step in line.steps if kind == "git"]
+        reasons.append(
+            f"This moves a branch back, and {walk.commits}. Only the reflog has them "
+            "afterwards. Confirm that they can go, or make a branch or a tag there first.")
+    gits = list(gits_in(line.steps))
     for fits, patterns, reason in ASKS:
         git = next((git for git in gits if fits(git)), None)
         if git or (line.loose and all(re.search(pattern, line.loose, re.M)
                                      for pattern in patterns)):
-            return reason, line.count == 1 and is_routine(git)
-    return "", False
+            # In a text, it is not certain that this is all that runs.
+            routine = not reasons and line.count == 1 and is_routine(git) \
+                and not (git and git.quoted)
+            reasons.append(reason)
+    return reasons, routine and len(reasons) == 1
 
 
 def is_routine(git):
@@ -1197,8 +1283,10 @@ def decide(payload):
             r"worktree|reflog|filter-repo|update-ref|read-tree|\bgc\b", command):
         return None
     line = Line(resolved(command))
-    sure = [step for kind, step in line.steps if kind == "git" and step.sure]
-    unnamed = [*filter(unnamed_repository, [*sure, *urls_in_text("\n".join(line.texts))])]
+    gits = list(gits_in(line.steps))
+    # `read_text` cannot say where a word ends, so its own gits do not count here.
+    known = [git for git in gits if git.sure or git.quoted]
+    unnamed = [*filter(unnamed_repository, [*known, *urls_in_text("\n".join(line.texts))])]
     # What is only in a text, such as that of `bash -c`, is not certain to be a command.
     certain = any(git.sure for git in unnamed) or not asks_hold(payload)
     message = f"⚠️  git remote set-url WITHOUT A PATH: {UNNAMED}"
@@ -1209,23 +1297,21 @@ def decide(payload):
     walk.go(line.steps)
     if walk.lost:
         return deny_dirty(walk.lost)
-    discards = any(kind == "git" and discard_of(step, None) for kind, step in line.steps) \
+    discards = any(discard_of(git, None) for git in gits) \
         or may_discard(line.loose)
     if discards:
         walk.unsure = walk.unsure or line.odd or inherited()
     elif not walk.unsure.endswith("in time"):
         walk.unsure = ""
-    moved = next((branch for kind, step in line.steps if kind == "git"
-                  for branch in [moved_branch(step)] if branch), None)
+    moved = next(filter(None, map(moved_branch, gits)), None)
     if moved and not walk.branch and (line.odd or inherited()):
         walk.branch = f"the guard can't tell whether branch '{moved.text}' already exists"
-    reason, routine = reason_to_ask(line, walk)
-    if unnamed:
-        # Both reasons, because the person sees only what the guard says.
-        both = f"{reason}\n\nAlso: {UNNAMED}" if reason else UNNAMED
-        return answer("ask", f"⚠️  DESTRUCTIVE GIT COMMAND: {both}" if reason else message, both)
-    if not reason:
+    reasons, routine = reasons_to_ask(line, walk)
+    if unnamed and not reasons:
+        return answer("ask", message, UNNAMED)
+    if not reasons:
         return None
+    reason = "\n\nAlso: ".join([*reasons, *([UNNAMED] if unnamed else [])])
     decision = "ask"
     if not asks_hold(payload) and not routine:
         decision = "deny"
