@@ -21,7 +21,7 @@ These commands of `helen.py` copy and check skills:
 | `list` | prints the name, the path and the description of each skill. It works only in a helen checkout | none |
 | `sync` | copies the skills listed in `config.toml`, and links them into `.agents/skills/`. It also links `.claude/skills` to that folder, if nothing is at that path | `skills/remote/`, `helen.py`, `lock.json` and the links |
 | `add <skill>` | adds a skill to the list in `config.toml`, removes your repository's skill of the same name from `.agents/skills/` or `skills/local/`, and runs `sync` | `config.toml`, and the files that `sync` writes |
-| `check` | reports each problem with the copies, the links, the extensions, and your workflows, templates, hooks, rules and checks from helen | none |
+| `check` | reports each problem with the copies, the links, the extensions, and your workflows, templates, hooks, rules, checks and blocks from helen. It also prints the open [findings](blocks.md#when-your-text-and-helens-differ) about blocks, which are no problem | none |
 
 `add` keeps the rest of `config.toml` as it is, comments included. It refuses to remove a
 skill of yours if the skill has uncommitted changes, or if it can be
@@ -63,6 +63,19 @@ its name if `sync` would remove it. Such a change needs no key.
 `compare` can miss behavior of a workflow, because it reads only the text and knows only
 common YAML. Read the old workflow yourself before you replace it.
 
+## For blocks
+
+`blocks` has the four commands of the other kinds, and one more. They compile
+[`AGENTS.md`](blocks.md) from several files, so they differ in these points:
+
+| Command | What it does | Files it writes |
+| --- | --- | --- |
+| `blocks list` | prints helen's blocks, with their settings and the names of their rules. It works only in a helen checkout | none |
+| `blocks compare` | prints the change to `AGENTS.md`, each passage that would be lost, and each new finding. If helen did not write the file, it also prints a key | none |
+| `blocks sync` | copies the shared blocks and compiles `AGENTS.md`. If the list `agents` is empty, it leaves `AGENTS.md` as it is, and deletes the shared copies | `AGENTS.md`, `blocks/shared/` and `blocks-lock.json`. The first time, also `blocks/local/` |
+| `blocks check` | does the part of `helen.py check` that is about blocks | none |
+| `blocks decide <name> <choice>` | settles a finding, and compiles `AGENTS.md` again. The choices are `take-helen`, `to-helen`, `local` and `setting` | `AGENTS.md` and `blocks-lock.json`. For `take-helen` and `setting`, it deletes the local file |
+
 ## Options
 
 This table lists the options of `helen.py`, and the commands that accept each one:
@@ -78,7 +91,7 @@ This table lists the options of `helen.py`, and the commands that accept each on
 
 ## Network
 
-`list` and `check` do not use the network. `sync`, `add` and `compare` clone the source
+`list`, `check` and `blocks decide` do not use the network. `sync`, `add` and `compare` clone the source
 every time, even when they copy from the commit in the lock file. They need no network
 if you use `--from`, or if the source is a file in your repository.
 

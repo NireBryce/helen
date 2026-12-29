@@ -36,6 +36,7 @@ The plugin `agent-workflow` has skills for working in a repository as an agent:
 | [`repo-status`](../../plugins/agent-workflow/skills/repo-status/SKILL.md) | listing what is due: newer files in helen, old dates, open pull requests and docs whose code changed | `repo_status.py` |
 | [`security-release`](../../plugins/agent-workflow/skills/security-release/SKILL.md) | suggesting a release after a security fix, and making it when the user agrees | |
 | [`ship`](../../plugins/agent-workflow/skills/ship/SKILL.md) | landing work through a pull request, one question to the user, the merge and the cleanup | `ship.py` |
+| [`sort-blocks`](../../plugins/agent-workflow/skills/sort-blocks/SKILL.md) | sorting the rules of an `AGENTS.md` into [shared and local blocks](blocks.md), and deciding which text to keep | |
 | [`suggest-features`](../../plugins/agent-workflow/skills/suggest-features/SKILL.md) | suggesting a feature for a tool when a missing one cost the agent extra steps, and filing it when asked | |
 | [`task-report`](../../plugins/agent-workflow/skills/task-report/SKILL.md) | keeping long evidence in a file while its task is open | |
 | [`use-a-worktree`](../../plugins/agent-workflow/skills/use-a-worktree/SKILL.md) | doing work that branches or commits in its own git worktree | `worktree.py` |

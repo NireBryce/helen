@@ -1,36 +1,37 @@
 # Notes for building the block compiler
 
-_Last modified: 2026-12-28_
+_Last modified: 2026-12-29_
 
 An LLM agent wrote this note for the agent that builds
 [#84](https://github.com/NireBryce/helen/issues/84), which has `helen.py` compile
 `AGENTS.md` and skills from shared and local blocks. The issue has the design. This note has
-what the issue leaves out: the reasons, the code to start from, and what was found in other
-repositories. It waits here because two questions about the format are open.
+what the issue leaves out: the reasons, and what was found in other repositories. The compiler
+for `AGENTS.md` exists since 2026-12-29 (`helen.py blocks`). The pilots have not started.
 
 Delete this file in the pull request that finishes the first pilot of #84. Where it disagrees
 with an issue or the code, follow the issue or the code.
 
 ## Read first
 
-- [#84](https://github.com/NireBryce/helen/issues/84) and its comment: the design, and the two
-  open questions.
-- [factcheck issue 196](https://github.com/NireBryce/factcheck/issues/196) and its comment: the
-  same questions in full, and the specification of blocks.
-- [#87](https://github.com/NireBryce/helen/issues/87): what waits for that specification.
+- [#84](https://github.com/NireBryce/helen/issues/84): the design.
+- [The text portal specification](https://github.com/NireBryce/text-portals/blob/main/SPEC.md),
+  version 1. It answers the two questions that the comment on #84 asks: a rule is a nested block
+  named `<block>.<rule>`, and a marker names the file to edit as `source="<path>"`.
+- [The chapter about blocks](../book/src/blocks.md), and
+  [compiling-blocks.md](../wiki/internals/compiling-blocks.md) about the code.
 - [#75](https://github.com/NireBryce/helen/issues/75) and its comment: the package, and
   including factcheck in it. This can come last.
 
 ## Next step
 
-Ask the user to decide the two questions. Do not start the compiler before that. The proposals
-are a nested block for one rule, and a fixed form of the note in the marker for the file to
-edit.
+Do the pilot with "Writing plainly" in helen and in one other repository, with the skill
+[`sort-blocks`](../plugins/agent-workflow/skills/sort-blocks/SKILL.md). Two things are open:
 
-One point about the first question is not on the issue. `scan` in factcheck wants each name
-once in a file, so two shared blocks cannot both have a rule `scope`. A name that includes the
-outer block, such as `write-plainly.scope`, avoids this, and is a valid name in factcheck
-today. The agent that wrote this note proposed it to the user, who has not answered.
+- **helen cannot compile its own `AGENTS.md` yet.** The lock file names the commit that the
+  blocks came from, and in helen that is the commit that is being written. Until then,
+  `tests/test_blocks.py` compares the rules of `AGENTS.md` with `blocks/write-plainly.md`.
+- **Skills are not compiled.** Step 3 of #84 needs it: `sync` has to write a compiled skill to
+  another folder than `skills/remote/`, and to change the link in `.agents/skills/`.
 
 ## What the user decided, and why
 
@@ -59,21 +60,6 @@ today. The agent that wrote this note proposed it to the user, who has not answe
 - **Plugins of factcheck that call it as a command.** factcheck loads them and calls their
   functions. helen itself runs factcheck only as a command.
 
-## Where to start in `scripts/helen.py`
-
-- `split_template`, `chosen_settings` and `render` read `#: ` lines and fill in settings. A
-  shared block can use them for a value such as the name of a branch.
-- `KINDS` and `Managed` give each kind its commands and its lock file, and `Plan` works out
-  what a sync changes. They write and remove whole files. A compiled file is a whole file too,
-  so this fits. `remove_unlisted` deletes a file that is no longer listed, which must not
-  happen to an `AGENTS.md`.
-- `cmd_compare` and `check_allowed` have the key for `--seen`: the first sync over a file that
-  helen did not write needs it. The first compiled `AGENTS.md` needs the same protection.
-- `last_day` and `newer_own_skills` compare dates of a whole skill, and refuse when both are of
-  the same day. The findings need the date of a passage, for which `git log -L` is a start.
-  Nobody has tried it on moved or rewrapped text.
-- `ClaudeSettings` changes a part of a file and follows a link, as `CLAUDE.md` needs.
-
 ## What is in the other repositories
 
 As of 2026-12-28:
@@ -97,11 +83,6 @@ As of 2026-12-28:
 
 ## Traps
 
-- **helen's CI uses a version of factcheck without the correction for nested blocks.** The
-  commit is in `.github/workflows/check.yml`. The correction is
-  [factcheck pull request 198](https://github.com/NireBryce/factcheck/pull/198), and it was
-  only on that repository's `experimental` on 2026-12-28. Update the commit before a test
-  depends on nested blocks.
 - **An older checkout of factcheck can refuse helen's settings**, because it does not know the
   plugin `lesson-refs`. Run the commit that CI uses.
 - **Some files in `hooks/` are not valid Python until `hooks sync` has filled in settings**

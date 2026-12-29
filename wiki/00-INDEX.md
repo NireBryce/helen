@@ -36,11 +36,12 @@ Find your task in this table, and read the page next to it:
 | Add helen to a repository that already has skills, hooks or workflows | [guides/adopting-helen.md](guides/adopting-helen.md) |
 | Write down what is true only for your repository | [guides/writing-an-extension.md](guides/writing-an-extension.md) |
 | Correct a mistake in a file that helen wrote | [guides/changing-a-shared-file.md](guides/changing-a-shared-file.md) |
+| Compile an `AGENTS.md` from shared and local passages | the book's chapter on [blocks](../book/src/blocks.md) |
 | Keep a page of mistakes and the rules that prevent them | [guides/keeping-a-lessons-page.md](guides/keeping-a-lessons-page.md) |
 | Merge somebody else's pull request, with credit for them | [guides/merging-a-contribution.md](guides/merging-a-contribution.md) |
 | Look up a command, a setting or a message | the book's chapters on [commands](../book/src/commands.md), [the config folder](../book/src/config.md) and [messages](../book/src/troubleshooting.md) |
 | Add a skill to helen, or move one from another repository | [internals/adding-a-skill.md](internals/adding-a-skill.md) |
-| Add a workflow, a template, a hook, a rule or a check to helen | [internals/adding-a-shared-file.md](internals/adding-a-shared-file.md) |
+| Add a workflow, a template, a hook, a rule, a check or a block to helen | [internals/adding-a-shared-file.md](internals/adding-a-shared-file.md) |
 | Understand the lines that start with `#:` | [internals/setting-lines.md](internals/setting-lines.md) |
 | Write or change a script of a skill | [internals/writing-a-script.md](internals/writing-a-script.md) |
 | Find a function in `helen.py` | [internals/how-helen-py-works.md](internals/how-helen-py-works.md) |
