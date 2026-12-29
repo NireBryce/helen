@@ -370,6 +370,7 @@ class RemotePathTest(StopCase):
                         'git -C "$repo" remote set-url origin "$URL"',
                         'git -C "${repo:-.}" remote set-url origin "$URL"',
                         'git -C "${PWD:?}" remote set-url origin "$URL"',
+                        f'git -C "${{repo:?}}" remote set-url origin {self.URL}',
                         'git -C "$HOMEPAGE/r" remote set-url origin "$URL"',
                         'repo=/srv/r\ngit -C "$repo" remote set-url origin "$URL"',
                         'repo=/srv/r git -C "$repo" remote set-url origin "$URL"',

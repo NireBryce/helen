@@ -33,13 +33,17 @@ COMMAND = re.compile(
     r"\bgit(?P<options>(?:[ \t]+-" + WORD
     + r"(?:[ \t]+(?!-|remote[ \t]+set-url\b)" + WORD + r")?)*)"
     r"[ \t]+remote[ \t]+set-url(?:[ \t]+--?[a-z]+)*[ \t]+['\"]?\w[\w./-]*['\"]?[ \t]+"
-    r"(?=" + WORD + r")['\"]?(?:\$|[^\s`'\"]*[:/])")
+    r"(?=" + WORD + r")['\"]?(?:(?P<variable>\$)|[^\s`'\"]*[:/])")
 # `<` is for a placeholder, as in `-C <repo>`. Another variable than HOME can be empty, and git
-# then takes the folder of the terminal. The shell stops at `${repo:?}` when it is empty.
+# then takes the folder of the terminal.
 FULL_PATH = re.compile(
     r"""(?:^|\s)(?:-C[ \t]+|--git-dir[= \t]+)['"]?"""
     r"(?:/|~(?=/|\s|$)|(?:\$HOME|\$\{HOME\})(?=['\"]?(?:/|\s|$))"
-    r"|\$\{(?!(?:OLD)?PWD\b)\w+:\?|<)")
+    r"|<)")
+# The shell stops at `${repo:?}` when the variable is empty. This is for a line of a script, where
+# the URL is a variable too. A terminal can still have the variable from earlier work.
+CHECKED_VARIABLE = re.compile(
+    r"""(?:^|\s)(?:-C[ \t]+|--git-dir[= \t]+)['"]?\$\{(?!(?:OLD)?PWD\b)\w+:\?""")
 # Claude Code writes the message of a hook that stops a turn as an entry of the user.
 FEEDBACK = "Stop hook feedback:"
 REMINDER = (
@@ -86,6 +90,7 @@ def last_turn(entries):
 def lacks_path(text):
     # A backslash at the end of a line joins it to the next one.
     return any(not FULL_PATH.search(match["options"])
+               and not (match["variable"] and CHECKED_VARIABLE.search(match["options"]))
                for match in COMMAND.finditer(text.replace("\\\n", " ")))
 
 
