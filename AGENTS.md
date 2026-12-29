@@ -102,9 +102,12 @@ you kept, and why.
   assumption about git, GitHub, a shell or Markdown, say in a comment where you saw the
   behavior.
 - **Write a shell command so that a person can read it in a permission prompt.** The prompt
-  shows the command as you wrote it. Put one step on each line, with `set -e` first if a
-  failure has to stop the rest. Use `git -C <path>` and absolute paths instead of `cd`. Make
-  a separate call for each unrelated step.
+  shows the command as you wrote it. Put one step on each line, and end it with `|| exit 1`
+  if a failure has to stop the rest. `set -e` has no effect in Claude Code's Bash tool: on
+  2026-12-28 the line after `set -e` and `false` still ran. Use `git -C <path>` instead of
+  `cd`, and write each path in full. A guard that cannot tell where a command runs asks the
+  user, and a path in a variable is the usual reason. Make a separate call for each unrelated
+  step.
 
 ## What belongs in a shared skill
 
