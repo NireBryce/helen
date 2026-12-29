@@ -1,10 +1,12 @@
 #: about: how to write docs, comments, commit messages and issues so that a reader understands them
+<!-- block:write-plainly.intro -->
 ## Writing plainly
 
 This applies to everything written in this repository: agent instructions, docs, code
 comments, commit messages, pull requests and issues. Many readers arrive from a search or a
 link, and have not read the page from the top. Rewrite a sentence if such a reader would have
 to guess what it refers to, what a term means, or why a rule exists.
+<!-- /block:write-plainly.intro -->
 
 <!-- block:write-plainly.lead -->
 - Lead with the instruction or fact, then give the reason in one sentence. A reader who

@@ -248,7 +248,8 @@ back to that repo.
 ## Files in `blocks/`
 
 - Each file is one block. Put each rule in a nested block, `<!-- block:<file>.<rule> -->`, so
-  that a repository can replace or drop it. Keep a rule's name when its text changes, because
+  that a repository can replace or drop it. The heading and the introduction are a rule too,
+  because a repository can have the block under another heading. Keep a rule's name when its text changes, because
   the files and settings of other repositories use it.
 - The markers follow the [text portal
   specification](https://github.com/NireBryce/text-portal/blob/main/SPEC.md).
