@@ -822,7 +822,9 @@ SHELL_RM = re.compile(r"((?:^|[^\w-])(?:-exec|-execdir|-ok|-okdir|xargs|sudo|doa
 def may_discard(text):
     """Whether a text has a word such as `reset` with its flag anywhere, as in git through a
     variable or an alias. The shell's own `rm` is not one: it is where the name of a program
-    goes, or after a program that starts another one."""
+    goes, or after a program that starts another one. The shell joins a line that ends with
+    a backslash with the next one, so an `rm` there is not at the start of a command."""
+    text = text.replace("\\\n", " ")
     if re.search(r"\breset\b", text) and re.search(r"--ha(?:rd?)?\b", text):
         return True
     if re.search(r"\bcheckout\s+(?:--\s+)?\.(?=\s|$)", text):
