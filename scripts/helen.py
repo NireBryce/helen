@@ -2264,7 +2264,9 @@ the repository that you are changing. It can differ from the one that this file 
 - **It is another repository:** ignore the last section of this file. Read whichever of these
   exists, and follow it where it differs from this file:
   - `<top>/.helen/skills/extensions/{name}.md`
-  - `<top>/.agents/.helen/skills/extensions/{name}.md`"""
+  - `<top>/.agents/.helen/skills/extensions/{name}.md`
+
+  If neither exists, use the defaults in this file, and say so."""
 CHANGES = {"drop": list, "after": dict}
 
 
@@ -2441,13 +2443,17 @@ def compiled_skill(target, name, repository):
     title = f"Additions of `{repository}`"
     where = str(extension.relative_to(target.top))
     body = moved_text(extension.read_text(), extension.parent, target.compiled / name)
-    return "\n".join([
+    text = "\n".join([
         *lines[:front], SKILL_NOTE.format(source=source.relative_to(target.top), local=where),
         *lines[front:step.first - 2],
         *SKILL_STEP.format(repository=repository, title=title, name=name).split("\n"),
         *lines[step.last + 1:end],
         f'<!-- block:{name}.here source="{where}" -->', "", f"## {title}", "", *body, "",
         f"<!-- /block:{name}.here -->", "", *lines[end:]]) + "\n"
+    # An open block of code, or a marker, in the extension would take in the end of the skill.
+    if f"{name}.here" not in readable_portals(text, f"skill {name} with {where}"):
+        sys.exit(f"skill {name} with {where}: the portal {name}.here is not in it")
+    return text
 
 
 def extension_of(target, name):
@@ -2470,8 +2476,8 @@ def moved_text(text, old, new):
 
     def with_links(part):
         # `](path)`, also with a title, and `](<my path>)`.
-        part = re.sub(r"(\]\()([^)<\s]+)((?:\s+[\"'(][^)]*)?\))", link, part)
-        return re.sub(r"(\]\(<)([^>\n]+)(>)", link, part)
+        part = re.sub(r"(\]\([ \t]*)([^)<\s]+)((?:\s+[\"'(][^)]*)?\s*\))", link, part)
+        return re.sub(r"(\]\([ \t]*<)([^>\n]+)(>)", link, part)
     for number, line in enumerate(bare(text), 1):
         if number not in fenced:
             if line.startswith("# ") and title:
@@ -2479,7 +2485,7 @@ def moved_text(text, old, new):
                 continue
             line = re.sub(r"^(#{1,5}) ", r"#\1 ", line)
             # `[label]: path` is the whole line, apart from a title. `[^1]: ` is a footnote.
-            defined = re.fullmatch(r"( {0,3}\[(?!\^)[^\]]+\]:[ \t]+)(?:([^<\s]+)|<([^>]+)>)"
+            defined = re.fullmatch(r"( {0,3}\[(?!\^)[^\]]+\]:[ \t]*)(?:([^<\s]+)|<([^>]+)>)"
                                    r"([ \t]+(?:\"[^\"]*\"|'[^']*'|\([^)]*\)))?", line)
             if defined:
                 line = moved(defined[1] + ("<" if defined[3] else ""), defined[2] or defined[3],

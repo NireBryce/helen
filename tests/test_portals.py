@@ -518,7 +518,8 @@ class CompiledSkillTest(PortalsBase):
         for part in ("- **It is `me/mine`:**", "## Additions of `me/mine`\n\n- Do it twice.",
                      "\n### A part\n", "\n# no heading\n", "(https://example.com/x)",
                      '<!-- block:one.here source=".helen/skills/extensions/one.md" -->',
-                     "- **It is another repository:** ignore", "Then do it."):
+                     "- **It is another repository:** ignore", "Then do it.",
+                     "If neither exists, use the defaults in this file, and say so."):
             self.assertIn(part, text)
         for absent in ("one in this repository", "block:one.extension",
                        "Read `<top>/.helen/skills/extensions/one.md`."):
@@ -645,6 +646,21 @@ class CompiledSkillTest(PortalsBase):
         (self.folder / "skills/compiled/one/SKILL.md").mkdir(parents=True)
         self.fails("so sync does not touch it", "portals", "sync", "--force")
         self.assertFalse((self.repo / "AGENTS.md").exists())
+
+    def test_an_extension_that_would_take_in_the_end_of_the_skill(self):
+        self.ok("sync")
+        for text in ("```sh\nx\n", "<!-- /block:one.here -->\n\n<!-- block:q -->\n"):
+            with self.subTest(text=text):
+                write(self.extension, text)
+                self.fails("skill one with .helen/skills/extensions/one.md: ", "portals", "sync")
+                self.assertFalse((self.folder / "skills/compiled").exists())
+
+    def test_the_spaces_of_a_link(self):
+        write(self.extension, "[b]:c.md\n\nSee [a]( b.md ) and [d]( <e f.md> ).\n")
+        self.ok("sync", "--all")
+        for part in ("[b]:../../extensions/c.md\n", "[a]( ../../extensions/b.md )",
+                     "[d]( <../../extensions/e f.md> )"):
+            self.assertIn(part, self.skill())
 
     def test_a_quote_ends_its_block_of_code(self):
         write(self.extension, "> ```\n> x\n\n# After [k](k.md)\n")
