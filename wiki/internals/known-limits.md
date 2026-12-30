@@ -19,7 +19,7 @@ delete its section in the same pull request.
 - [helen does not report a misspelled table](#helen-does-not-report-a-misspelled-table)
 - [`compare` does not understand all YAML](#compare-does-not-understand-all-yaml)
 - [A rewrapped passage counts as new](#a-rewrapped-passage-counts-as-new)
-- [`portals` does not compile skills](#portals-does-not-compile-skills)
+- [Only some skills can be compiled](#only-some-skills-can-be-compiled)
 - [`check` does not report old copies](#check-does-not-report-old-copies)
 - [The `list` commands need a helen checkout](#the-list-commands-need-a-helen-checkout)
 - [The tests do not run the workflows](#the-tests-do-not-run-the-workflows)
@@ -63,12 +63,14 @@ newer than it is, and the first `portals sync` in a repository takes it.
 **Workaround:** read the lines `helen's text is from … and would replace the one here` that
 `portals compare` prints. To keep your text, write it to `portals/local/<portal>.<rule>.md`.
 
-## `portals` does not compile skills
+## Only some skills can be compiled
 
-`portals` compiles only `AGENTS.md`. A skill still needs an extension in a separate file. [Issue
-84](https://github.com/NireBryce/helen/issues/84) has the plan for skills.
+`portals` compiles a skill only when the skill marks the step that reads the extension. As of
+2026-12-29, `boyscouting` does. The extension is added as a whole: a repository cannot replace one
+rule of a skill, as it can in `AGENTS.md`.
 
-**Workaround:** [write an extension](../guides/writing-an-extension.md).
+**Workaround:** leave the skill out of `skills` in `[portals]`. The agent then reads the
+extension from its own file.
 
 ## `check` does not report old copies
 

@@ -27,10 +27,11 @@ with an issue or the code, follow the issue or the code.
 ## Next step
 
 The pilot in `nixos-configs` is merged, and helen compiles its own `AGENTS.md` with `source =
-"here"`. One thing is open:
+"here"`. One thing is left:
 
-- **Skills are not compiled.** Step 3 of #84 needs it: `sync` has to write a compiled skill to
-  another folder than `skills/remote/`, and to change the link in `.agents/skills/`.
+- **The pilot with a skill.** `portals` compiles `boyscouting` with its extension. Use it in
+  `nixos-configs` after the next promotion. Then mark the step in the other skills, which is
+  "Writing a skill" in `AGENTS.md`.
 
 ## What the user decided, and why
 

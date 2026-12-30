@@ -20,7 +20,8 @@ git tracks, and looks for these forms:
 
 The steps of a skill are its numbered headings, such as `### 4. Push`. If it has none, they
 are the items of its numbered lists that are not indented. Code blocks are not read, and
-neither are the copies in `skills/remote/`, because only helen can correct those.
+neither are the copies in `skills/remote/` and `skills/compiled/`, because only helen can correct
+those. The steps of a compiled skill are those of helen, without the ones of its extension.
 
 `exclude`, a setting, has starts of paths that are not read. To allow one line, write
 `step-refs: allow` in it.
@@ -35,7 +36,8 @@ import sys
 REPO = pathlib.Path(__file__).resolve().parents[2]
 EXCLUDED = tuple(@exclude@)
 SKILLS = REPO / ".agents/skills"
-COPIES = (".helen/skills/remote/", ".agents/.helen/skills/remote/")
+COPIES = tuple(f"{folder}/skills/{kind}/" for folder in (".helen", ".agents/.helen")
+               for kind in ("remote", "compiled"))
 EXTENSION = re.compile(r"(?:\.agents/)?\.helen/skills/extensions/([\w-]+)\.md")
 ALLOW_MARKER = "step-refs: allow"
 
@@ -119,8 +121,9 @@ def markdown_files():
 
 
 def problems():
-    skills = {path.parent.name: steps_of(path.read_text(encoding="utf-8"))
-              for path in SKILLS.glob("*/SKILL.md")}
+    # helen puts the extension of a compiled skill at its end, after this marker.
+    skills = {path.parent.name: steps_of(path.read_text(encoding="utf-8").split(
+        f"<!-- block:{path.parent.name}.here ")[0]) for path in SKILLS.glob("*/SKILL.md")}
     for name, text in markdown_files():
         extension = EXTENSION.fullmatch(name)
         extended = extension[1] if extension else None

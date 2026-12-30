@@ -160,7 +160,7 @@ class BookTest(unittest.TestCase):
             # A kind without `find` comes only from helen, or from the repository itself.
             self.assertEqual(set(kind.defaults) - {kind.listing, "pins"},
                              first_cells(sources) & set(kind.defaults) if kind.find
-                             else {"source"})
+                             else {"source", "skills"})
             self.assertEqual(wrong_defaults(sources, kind.defaults), [])
         self.assertIn('source = "here"', self.chapters["portals.md"])
         self.assertLessEqual({"skills", "source", "ref"},

@@ -26,7 +26,7 @@ helen prints these messages about skills:
 | `refusing to replace what can be newer:` | `sync` would write an older version, or `add` would replace a skill of yours that is not older than helen's | compare the two. Put what helen lacks in an extension or in [helen](../../wiki/guides/changing-a-shared-file.md), then use `--force`. See [Versions](how-it-works.md#versions) |
 | `edited: …` | somebody edited a file that `sync` wrote | do the same as for `refusing to overwrite:` |
 | `missing: …` | somebody deleted a file that `sync` wrote | run `sync --force`, which writes it again |
-| `not from helen: …` | there is a file in `skills/remote/` that `sync` did not write | move it out of the folder if you need it, because `sync --force` deletes it |
+| `not from helen: …` | there is a file in `skills/remote/` or `skills/compiled/` that `sync` did not write | move it out of the folder if you need it. `sync --force` deletes the ones in `skills/remote/`. Delete one in `skills/compiled/` by hand |
 | `already there and not made by sync:` | your repository has a skill with the same name | run `add <skill>` to replace it. To keep it, move it to `skills/local/` and rename it |
 | `both shared and local: …` | the skill is in the list `skills` and also in `skills/local/` | delete one of the two |
 | `helen has no skill named …` | the name is wrong, or helen got the skill after the commit in your lock file | check the name in [The skills](skills.md), then run `sync --update` |
@@ -75,6 +75,11 @@ helen prints these messages about workflows, templates, hooks, rules and checks:
 | `replaces the whole portal, so it cannot have changes to its rules too` | there is a local file for the portal and also a change to one of its rules | delete one of the two |
 | `CLAUDE.md is not the same file as AGENTS.md` | both files exist, and neither is a link to the other | put all the text in `AGENTS.md`, and make `CLAUDE.md` a link to it |
 | `line …: portal …` | the markers in the file are wrong, for example because one has no end | correct the markers. The [specification](https://github.com/NireBryce/text-portal/blob/main/SPEC.md) has the rules |
+| `changed since the last sync: skill …` | the extension of a compiled skill changed, or `sync` brought a newer skill | run `portals sync` |
+| `so sync does not touch it` | a folder in `skills/compiled/` is a link, or a file is where a folder belongs, or the other way round | remove it, and run `portals sync` again |
+| `cannot be compiled, because the end of the skill would be inside its text` | the extension has a block of code without an end, a block of code that opens on the line of a list marker (`- ` and then the fence), or a marker of a portal | close the block, open it on a line of its own, or take out the marker. Then run `portals sync` |
+| `does not mark the step that reads the extension` | helen cannot compile this skill yet | take the skill out of `skills` in `[portals]`. The agent then reads the extension |
+| `has no extension here, so there is nothing to compile into it` | the list `skills` in `[portals]` has a skill without an extension | write the extension, or take the skill out of the list |
 | `is from a newer helen, whose format of portals this one does not know` | your copy of `helen.py` is older than the lock file | run `sync --update` |
 | `is the same as helen's text now` | helen has the text of your local portal | delete your file, and run `portals sync` |
 | `there is no open finding about …` | the name is wrong, or somebody has decided it | run `portals check` to see the open ones |

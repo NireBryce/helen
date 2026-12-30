@@ -101,5 +101,5 @@ it asks helen for its newest commit only when `helen-days` have passed.
   only signs such as `**` and `:` between them. The label has to be in `dates`, with the same
   capital letters.
 
-_Version: 1_
-_Last modified: 2026-12-27_
+_Version: 2_
+_Last modified: 2026-12-29_

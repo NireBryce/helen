@@ -31,6 +31,8 @@ commands do.
 - `PortalPlan` is the counterpart of `Plan`. Its method `adopt` takes the marked text out of an
   `AGENTS.md` that helen did not write, and `choose` compares the days of two texts.
 - `passage_day` asks `git blame` when some lines changed.
+- `compiled_skill` puts an extension into a skill, in place of the step that reads it.
+  `moved_text` corrects the headings and the relative links.
 - `judged` decides which findings are open, and `finding` prints one.
 - `ManagedPortals` extends `Managed`. It names the portal that somebody edited, and compares the
   local portals with the lock file.
@@ -49,6 +51,9 @@ shared text and the text of the repository into one
 - **A local file with the name of a rule replaces that rule.** The library of the specification
   finds the text of a portal by the name of its file in the same way. A change is about a whole
   rule, because a change to single lines stops fitting when helen changes the wording.
+- **A compiled skill is in a folder of its own.** `skills/remote/` has exact copies, which `check`
+  compares with helen, so `portals sync` writes to `skills/compiled/` and changes the link. The
+  extension stays in its file, because an agent that works from another repository reads it there.
 - **helen's own `AGENTS.md` has `source = "here"`.** The lock file of another repository names the
   commit of helen that its portals came from. In helen, that would be the commit that is being
   written. The lock file has a hash of each shared portal in place of the commit.
