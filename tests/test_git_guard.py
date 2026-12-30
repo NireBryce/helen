@@ -432,6 +432,9 @@ class GitGuardPreToolUse(GuardCase):
                 "sudo " + "git " * 60 + f'sh -c "{lost}"',
                 f"""CMD="cd /tmp; git -C '{top}/my repo' checkout -- tracked.txt"; eval "$CMD\"""",
                 f'export GIT_EDITOR="true; {lost}"; git commit',
+                f'{{ echo "$(echo "{lost}")"; }} | sh', f'(echo "$(echo "{lost}")") | sh',
+                f'flock f sh -c "$(echo "{lost}")"', f'"$SHELL" -c "$(echo "{lost}")"',
+                f'sudo -nu me sh -c "$(echo "{lost}")"',
                 f'source <(echo "{lost}")', f'. <(echo "{lost}")', f'ssh h "$(echo "{lost}")"',
                 f'sudo -u me A=1 sh -c "$(echo "{lost}")"', f'timeout 5 bash -c "$(echo "{lost}")"',
                 f'find . -exec sh -c "$(echo "{lost}")" \\;',
@@ -449,6 +452,29 @@ class GitGuardPreToolUse(GuardCase):
             with self.subTest(cmd):
                 self.assertDeny(self.script, cmd, "my file", cwd=top)
 
+    def test_a_name_in_bytes(self):
+        top = self.spaced()
+        (top / "my repo/caf\u00e9 x").write_text("a\n")
+        git(top / "my repo", "add", ".")
+        git(top / "my repo", "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit",
+            "-qm", "more")
+        (top / "my repo/caf\u00e9 x").write_text("b\n")
+        self.assertDeny(self.script, "bash -c $'git -C \"my repo\" checkout -- "
+                        "\"caf\\xc3\\xa9 x\"'", "caf\u00e9 x", cwd=top)
+
+    def test_a_command_after_an_escape(self):
+        for cmd in ("bash -c $'echo hi\\ngit restore tracked.txt'",
+                    "bash -c $'git checkout --\\ttracked.txt'"):
+            with self.subTest(cmd):
+                self.assertDeny(self.script, cmd, "tracked.txt", cwd=self.spaced() / "my repo")
+
+    def test_a_line_that_cannot_be_read(self):
+        line = "s = 'it\\'s'; os.system('git -C \"my repo\" checkout -- tracked.txt')"
+        for text in (line, f"{line}\nprint(1)"):
+            with self.subTest(text):
+                self.assertAsk(self.script, f"python3 - <<'EOF'\n{text}\nEOF",
+                               "could not read all")
+
     def test_a_text_that_only_mentions_a_folder_with_a_space(self):
         top = self.spaced()
         lost = "git -C 'my repo' checkout -- tracked.txt"
@@ -463,6 +489,8 @@ class GitGuardPreToolUse(GuardCase):
                     f'git commit -m "$(cat <<EOF\nOn $(date)\n{lost}\nEOF\n)"',
                     f'time -p make bash NOTE="$(echo "{lost}")"',
                     f'sudo -n ls . "$(echo "{lost}")"',
+                    f'just agent commit --message="{lost}"', f'make NOTE="{lost}"',
+                    f'{{ echo "$(echo "{lost}")"; }} | tee log',
                     f'npm run watch -- --note "$(echo "{lost}")"',
                     f'time make bash NOTE="$(echo "{lost}")"',
                     f'make title="$(printf "{lost}")"', f'git grep -ne"FOO {lost}"',

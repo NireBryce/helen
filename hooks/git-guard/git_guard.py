@@ -88,7 +88,9 @@ class Command:
         self.data = []          # what it reads: the text of heredocs and `<<<`
         self.parts = {}         # {the text of a heredoc in `code`: what the shell runs in it}
         self.code = []          # what the shell runs for it: `$(...)`, `<(...)`
+        self.decoded = []       # the texts in `$'...'`, without the escapes
         self.redirected = False
+        self.in_piped_group = False     # `{ ...; } | sh`
         self.piped = False      # whether the next command reads what it prints
         self.alone = True       # false in a pipe, a group, a loop or the background
 
@@ -157,9 +159,12 @@ def unescaped(text):
         if control or other:
             return chr(ord(control) & 31) if control else ESCAPES.get(
                 other, other if other in "\\'\"?" else match[0])
-        return chr(number) if number <= sys.maxunicode else match[0]
-    # bash ends the text at a NUL.
-    return ESCAPE.sub(sign, text).partition("\0")[0]
+        if (octal or match[2]) and number > 127:
+            return chr(0xDC00 + number)     # one byte, as Python keeps it in a name of a file
+        return chr(number) if number <= sys.maxunicode and not 0xD800 <= number < 0xE000 else "?"
+    # Several bytes can be one character, and bash ends the text at a NUL.
+    return ESCAPE.sub(sign, text).partition("\0")[0].encode(
+        errors="surrogateescape").decode(errors="surrogateescape")
 
 
 def closing(text, position, closer):
@@ -272,6 +277,10 @@ class Reader:
             command.alone = command.alone and not joined
             self.commands.append(command)
         command.piped = operator in ("|", "|&")
+        if command.piped and not command.words:
+            # The end of a group or a loop, which can be about each command before it.
+            for before in self.commands:
+                before.in_piped_group = True
         self.command = Command()
         self.command.alone = not joined
 
@@ -335,6 +344,7 @@ class Reader:
             elif text.startswith("$'", self.position):
                 end = after_single_quote(text, self.position + 2)
                 found.append(unescaped(text[self.position + 2:end - 1]))
+                self.command.decoded.append(found[-1])
                 bare.append("_")
                 self.position, sure = end, False
             elif text.startswith('$"', self.position):
@@ -871,21 +881,23 @@ def readable_commands(text):
     """(the commands in a text that can be read, whether the guard got to its end). A shell
     runs the lines before the one that it cannot read, and a text can be code of another
     language, so this goes on after such a line."""
-    found = []
+    found, complete = [], True
     for _ in range(MOST_STARTS):
         if time.monotonic() > Reader.until:
             break
         reader = Reader(text)
         try:
-            return found + reader.read(), True
+            return found + reader.read(), complete
         except Unsure:
             found += reader.commands
         # At the start of the text is the command that cannot be read.
-        start = reader.start or text.find("\n") + 1
-        if not start:
-            return found, True
+        start = reader.start or text.find("\n") + 1 or len(text)
+        if not reader.start:
+            complete = complete and not needs_reading(text[:start])
         text = text[start:]
-    return found, not needs_reading(text)
+        if not text:
+            return found, complete
+    return found, complete and not needs_reading(text)
 
 
 def code_of(command):
@@ -895,6 +907,8 @@ def code_of(command):
 
 def feeds_a_program(commands, kinds, position):
     """Whether a later command of the same pipe can run what this one prints."""
+    if commands[position].in_piped_group and "other" in kinds[position + 1:]:
+        return True
     while commands[position].piped and position + 1 < len(commands):
         position += 1
         if kinds[position] == "other":
@@ -992,6 +1006,10 @@ def starts_a_shell(words):
     if any(before in EXEC and text.split("/")[-1] in SHELLS
            for before, text in zip(texts, texts[1:])):
         return True
+    # `flock f sh -c`, and `"$SHELL" -c`.
+    if any((name.split("/")[-1] in SHELLS or not word.sure) and re.fullmatch(r"-[a-z]*c", after)
+           for name, word, after in zip(texts, words, texts[1:])):
+        return True
     with_value, is_value = "", False
     for text in texts:
         name = text.split("/")[-1]
@@ -1021,6 +1039,9 @@ def substitution_of(text):
 def readings(text):
     """What is left of a text without the name of an option, a setting or a variable at its
     start, as in `--exec=git ...`, `alias.x=!cd ...` and `-xgit ...`, and then the text."""
+    if re.match(r"-*(?:message|msg|note|notes|title|body|description|subject|comment|reason)=",
+                text, re.I):
+        return [text]               # it is for a person
     named = re.match(r"(?:[\w.-]+\+?=)*!?", text).end()
     return [*([text[named:]] if named else []),
             *([text[2:]] if re.match(r"-[A-Za-z]\S", text) else []), text]
@@ -1082,6 +1103,9 @@ class Line:
                 loose.append(text)
                 self.steps += steps_of(command, printed_runs=runs)
                 self.read(text)
+                for decoded in command.decoded:
+                    loose.append(decoded)
+                    self.read(decoded)
             elif kind == "cd":
                 self.steps.append(("cd", command.words[1:]))
             elif kind == "git":
