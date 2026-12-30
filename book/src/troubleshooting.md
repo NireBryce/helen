@@ -20,6 +20,7 @@ helen prints these messages about skills:
 | --- | --- | --- |
 | `needs exactly one of` | there is no `config.toml`, or both `.helen/` and `.agents/.helen/` have one | write one, or delete one of the two |
 | `so there is nothing to copy` | the repository has `source = "here"` in `[portals]`, and takes nothing from helen | run `portals sync` |
+| `this is a checkout of helen` | `add` would copy a skill of helen into helen | edit the skill in `plugins/`, or name another repository with `--repo` |
 | `no lock.json; run sync` | nobody has run `sync` in this repository | run `sync` from a helen checkout |
 | `refusing to overwrite:` | somebody edited a file that `sync` wrote | run `git diff` to read the edit. To keep it, move it to an extension, a setting or [helen](../../wiki/guides/changing-a-shared-file.md). Then run `sync --force` |
 | `refusing to replace what can be newer:` | `sync` would write an older version, or `add` would replace a skill of yours that is not older than helen's | compare the two. Put what helen lacks in an extension or in [helen](../../wiki/guides/changing-a-shared-file.md), then use `--force`. See [Versions](how-it-works.md#versions) |

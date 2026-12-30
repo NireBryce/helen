@@ -543,8 +543,9 @@ def shares_only(target):
     """Whether the repository compiles its own portals and takes nothing else, as helen does."""
     tables = read_toml(target.folder / "config.toml", "config.toml")
     portals = tables.get("portals")
-    return not target.skills and isinstance(portals, dict) and portals.get("source") == HERE \
-        and not any(name in tables for name in KINDS if name != "portals")
+    # With a lock file, `sync` still has to remove what it copied before.
+    return not target.skills and not target.lock and isinstance(portals, dict) \
+        and portals.get("source") == HERE and not any(name in tables for name in KINDS if name != "portals")
 
 
 def cmd_sync(args):
@@ -796,6 +797,8 @@ def not_in_git(path):
 
 def cmd_add(args):
     target, name = Target(args.repo), args.skill
+    if (target.top / "scripts/helen.py").is_file() and (target.top / "plugins").is_dir():
+        sys.exit("this is a checkout of helen, which has its skills in plugins/ already")
     config = target.folder / "config.toml"
     if not SKILL_NAME.fullmatch(name):
         sys.exit(f"{name!r} is not the name of a skill")

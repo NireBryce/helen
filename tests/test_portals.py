@@ -428,6 +428,15 @@ class HereTest(PortalsBase):
             self.fails("nothing to copy. Run portals sync", "sync", *args)
         self.assertFalse((self.folder / "helen.py").exists())
         self.assertFalse((self.folder / "lock.json").exists())
+        write(self.repo / "scripts/helen.py", "")
+        write(self.repo / "plugins/plug/skills/one/SKILL.md", "x\n")
+        self.fails("this is a checkout of helen", "add", "one")
+        self.assertFalse((self.folder / "lock.json").exists())
+        # sync removes what it copied before.
+        write(self.folder / "lock.json", '{"files": {}}')
+        self.assertIn("synced 0 skill(s)", self.ok("sync"))
+        for name in ("lock.json", "helen.py"):
+            (self.folder / name).unlink()
         # With files of another kind, there is something to copy.
         config = self.folder / "config.toml"
         config.write_text(config.read_text() + "[rules]\nrules = []\n")
