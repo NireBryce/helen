@@ -233,6 +233,7 @@ class Reader:
         self.text, self.position = text, 0
         self.commands, self.command, self.start = [], Command(), 0
         self.heredocs = []      # (command, the word that ends it, tabs allowed, quoted)
+        self.opened, self.closed = [], 0    # where the open groups start, and the last one did
         self.grouped = False    # a `(`, a loop or a condition is somewhere in the text
 
     def read(self):
@@ -278,9 +279,10 @@ class Reader:
             self.commands.append(command)
         command.piped = operator in ("|", "|&")
         if command.piped and not command.words:
-            # The end of a group or a loop, which can be about each command before it.
-            for before in self.commands:
+            # The end of a group or a loop: each command in it can print into the pipe.
+            for before in self.commands[self.closed:]:
                 before.in_piped_group = True
+        self.group(operator)
         self.command = Command()
         self.command.alone = not joined
 
@@ -289,8 +291,18 @@ class Reader:
         if not words and word.sure and word.text in RESERVED:
             self.grouped = True
             self.start = self.position
+            self.group(word.text)
             return
+        if not words and word.sure and word.text in ("for", "case", "select"):
+            self.group(word.text)
         words.append(word)
+
+    def group(self, sign):
+        """Remember where a group or a loop starts and ends."""
+        if sign in ("(", "{", "for", "while", "until", "if", "case", "select"):
+            self.opened.append(len(self.commands))
+        elif sign in (")", "}", "done", "fi", "esac"):
+            self.closed = self.opened.pop() if self.opened else 0
 
     def redirect(self, sign):
         command = self.command
@@ -855,25 +867,38 @@ STARTERS = {"sudo": "CDghpRrTtUu", "doas": "Cu", "env": "Cu", "command": "", "ex
             "nohup": "", "time": "fo", "timeout": "ks", "nice": "n", "ionice": "cnpPu",
             "stdbuf": "eio", "setsid": "", "xargs": "adEILnPs", "builtin": ""}
 EXEC = ("-exec", "-execdir", "-ok", "-okdir")
-# What a git command that can lose something has after `git`.
-CAN_LOSE = re.compile(
-    r"\b(?:reset|restore|clean|checkout|checkout-index|read-tree|update-ref|reflog|filter-\w+)\b"
-    r"|\b(?:push|branch|switch|rm|mv|worktree|gc)\b.*\s(?:-\w*[dDfMC]|--(?:force|del|mirror|prune|"
-    r"discard)|[+:]\w|remove\b)|\bstash\s+(?:drop|clear|pop)\b|\bset-url\b")
+# The subcommands that can lose something, and those that need one of these options for it.
+LOSES = (r"(?:reset|restore|clean|checkout|checkout-index|read-tree|update-ref|reflog|filter-\w+|"
+         r"stash\s+(?:drop|clear|pop)|remote\s+set-url)\b")
+LOSES_WITH = r"(?:push|branch|switch|rm|mv|worktree|gc)\b"
+LOSING = re.compile(r"\s(?:-\w*[DfMC]|--(?:force|del|mirror|prune|discard)|[+:]\w|remove\b)")
+# The same after `git` and its options, in a line that the guard cannot read.
+WRITTEN = re.compile(r"\bgit(?:\s+-\S+(?:\s+(?:'[^']*'|\"[^\"]*\"))?)*\s+(?:(" + LOSES + ")|"
+                     + LOSES_WITH + ")")
+# So much of such a line is looked at.
+MOST_OF_A_LINE = 2000
 TOO_LONG = "found the command too long to check in time"
 NOT_READ = "could not read all of the command"
+
+
+def can_lose(text):
+    """Whether the words of a command have a subcommand that can lose something."""
+    return bool(re.search(r"\b" + LOSES, text)
+                or (re.search(r"\b" + LOSES_WITH, text) and LOSING.search(text)))
 
 
 def needs_reading(text):
     """Whether a line has a git command that can lose something, with a word that is empty or
     has a space, which `read_text` cannot follow."""
     for line in text.replace("\\\n", " ").split("\n"):
-        # `['git', 'commit']` is a list of words, and this cannot tell what they are.
-        found = re.search(r"\bgit\b(?!['\"])", line)
-        rest = line[found.end():] if found else ""
-        words = [word[1:-1] for word in re.findall(r"'[^']*'|\"[^\"]*\"", rest)]
-        if CAN_LOSE.search(rest) and ("\\ " in rest or any(
-                not word or re.search(r"\s", word) for word in words)):
+        # A quote in a text in a text is written as several, such as `'"'"'`.
+        line = re.sub(r"['\"\\]{3,}", "'", line)
+        found = WRITTEN.search(line[:MOST_OF_A_LINE])
+        if not found or not (found[1] or LOSING.search(line, found.start())):
+            continue
+        rest = line[found.start():]
+        if "\\ " in rest or any(not word[1:-1] or re.search(r"\s", word)
+                                for word in re.findall(r"'[^']*'|\"[^\"]*\"", rest)):
             return True
     return False
 
@@ -971,7 +996,7 @@ def steps_of(command, depth=3, printed_runs=False):
         elif re.search(r"\s", word.text) \
                 and substitution_of(word.text) not in command.code:
             texts.append(word.text)
-    if seen > MOST_GITS and CAN_LOSE.search(" ".join(word.text for word in words)):
+    if seen > MOST_GITS and can_lose(" ".join(word.text for word in words)):
         steps.append(("unread", NOT_READ))
     # The caller gives `read_text` what is written, where `\\ngit` looks like one word.
     code += [("text", list(read_text(decoded))) for decoded in command.decoded]
@@ -1042,7 +1067,8 @@ def substitution_of(text):
 def readings(text):
     """What is left of a text without the name of an option, a setting or a variable at its
     start, as in `--exec=git ...`, `alias.x=!cd ...` and `-xgit ...`, and then the text."""
-    if re.match(r"-*(?:message|msg|note|notes|title|body|description|subject|comment|reason)=",
+    if re.match(r"-*(?:message|msg|note|notes|title|body|description|subject|comment|reason|"
+                r"summary|text|desc|details|label|caption|content)=",
                 text, re.I):
         return [text]               # it is for a person
     named = re.match(r"(?:[\w.-]+\+?=)*!?", text).end()

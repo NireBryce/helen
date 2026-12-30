@@ -493,6 +493,8 @@ class GitGuardPreToolUse(GuardCase):
                     f'sudo -n ls . "$(echo "{lost}")"',
                     f'just agent commit --message="{lost}"', f'make NOTE="{lost}"',
                     f'{{ echo "$(echo "{lost}")"; }} | tee log',
+                    f'jira create --summary="{lost}"', f'make DESC="{lost}"',
+                    f'echo "$(echo "{lost}")"; for one in a; do echo $one; done | xargs ls',
                     f'npm run watch -- --note "$(echo "{lost}")"',
                     f'time make bash NOTE="$(echo "{lost}")"',
                     f'make title="$(printf "{lost}")"', f'git grep -ne"FOO {lost}"',
@@ -524,9 +526,20 @@ class GitGuardPreToolUse(GuardCase):
         lines = "// it's `git -C \"$repo\" remote -v`\n" * 200
         page = "Don't worry: `git push origin \"my branch\"` is safe.\n" * 150
         words = "x = 'don\\'t'; run(['git', 'commit', '-m', 'clean up'])"
-        for cmd in (text, f"python3 - <<'EOF'\n{words}\nEOF", f"node <<'EOF'\n{lines}EOF", f"cat > a.md <<'EOF'\n{page}EOF\nmake"):
+        prose = ("It's git, so \"a clean tree\" and clean code\n"
+                 "Don't use git branch -d \"my branch\"")
+        for cmd in (text, f"cat > n.md <<'EOF'\n{prose}\nEOF\nmake", f"python3 - <<'EOF'\n{words}\nEOF", f"node <<'EOF'\n{lines}EOF", f"cat > a.md <<'EOF'\n{page}EOF\nmake"):
             with self.subTest(cmd[:40]):
                 self.assertPass(self.script, cmd)
+
+    def test_a_long_line_that_cannot_be_read(self):
+        top = self.spaced()
+        for word in ("push ", "git ", "git push ", "git -c 'a b' "):
+            with self.subTest(word):
+                start = time.monotonic()
+                self.assertDeny(self.script, f"node <<'EOF'\nit's git {word * 40000}\nEOF\n"
+                                "git checkout -- tracked.txt", "tracked.txt", cwd=top / "my repo")
+                self.assertLess(time.monotonic() - start, 15)
 
     def test_reading_has_a_time_limit(self):
         lines = "x=$(git -C 'a b' checkout ab cd ef gh\n" * 40000
