@@ -428,6 +428,8 @@ class GitGuardPreToolUse(GuardCase):
                 # `$(...)` that quotes keep for another program.
                 f'bash -c "\\$({lost})"', "bash -c '$(git -C \"my repo\" checkout -- tracked.txt)'",
                 "X='$(git -C \"my repo\" checkout -- tracked.txt)' make",
+                f"git commit -m \"$(cat <<EOF\nOn $({lost})\nEOF\n)\"",
+                "sudo " + "git " * 60 + f'sh -c "{lost}"',
                 f'source <(echo "{lost}")', f'. <(echo "{lost}")', f'ssh h "$(echo "{lost}")"',
                 f'sudo -u me A=1 sh -c "$(echo "{lost}")"', f'timeout 5 bash -c "$(echo "{lost}")"',
                 f'find . -exec sh -c "$(echo "{lost}")" \\;',
@@ -455,6 +457,8 @@ class GitGuardPreToolUse(GuardCase):
                     f'MSG="$(echo "{lost}")"; make; git commit -m "$MSG"',
                     f'git commit -m "$(echo "{lost}")" | sed s/a/b/',
                     f'echo "$(echo "{lost}")" | tee log; make',
+                    f'MSG="{lost}"; git commit -m "$MSG"', f'export MSG="{lost}"',
+                    f'git commit -m "$(cat <<EOF\nOn $(date)\n{lost}\nEOF\n)"',
                     f'npm run watch -- --note "$(echo "{lost}")"',
                     f'time make bash NOTE="$(echo "{lost}")"',
                     f'make title="$(printf "{lost}")"', f'git grep -ne"FOO {lost}"',
@@ -464,7 +468,7 @@ class GitGuardPreToolUse(GuardCase):
 
     def test_too_many_commands_to_read(self):
         many = "sudo " + "git " * 60 + "-C 'my repo' checkout -- x"
-        self.assertAsk(self.script, many, "too long to check in time")
+        self.assertAsk(self.script, many, "could not read all")
         self.assertPass(self.script, "make note " + "git " * 60 + "'a b'")
         # What it can read after that still counts.
         self.assertDeny(self.script, f"{many}; sudo git -C 'my repo' checkout -- tracked.txt",
@@ -477,14 +481,15 @@ class GitGuardPreToolUse(GuardCase):
             nested = f"bash -c {shlex.quote(nested)}"
         for cmd in ("bash <<'EOF'\n" + "(( mask = 1 << 2 ))\n" * 200 + f"{lost}\nEOF", nested):
             with self.subTest(cmd[:40]):
-                self.assertAsk(self.script, cmd, "too long to check in time")
+                self.assertAsk(self.script, cmd, "could not read all")
 
     def test_a_text_without_a_space_in_a_word_is_no_reason_to_ask(self):
         text = 'git -C "$repo" remote add origin "$url"'
         for _ in range(6):
             text = f"bash -c {shlex.quote('echo ' + text)}"
         lines = "// it's `git -C \"$repo\" remote -v`\n" * 200
-        for cmd in (text, f"node <<'EOF'\n{lines}EOF"):
+        page = "Don't worry: `git push origin \"my branch\"` is safe.\n" * 150
+        for cmd in (text, f"node <<'EOF'\n{lines}EOF", f"cat > a.md <<'EOF'\n{page}EOF\nmake"):
             with self.subTest(cmd[:40]):
                 self.assertPass(self.script, cmd)
 

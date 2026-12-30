@@ -86,6 +86,7 @@ class Command:
         self.words = []
         self.raw = ""           # its text, with the quotes and without a heredoc
         self.data = []          # what it reads: the text of heredocs and `<<<`
+        self.parts = {}         # {the text of a heredoc in `code`: what the shell runs in it}
         self.code = []          # what the shell runs for it: `$(...)`, `<(...)`
         self.redirected = False
         self.piped = False      # whether the next command reads what it prints
@@ -195,6 +196,28 @@ def after_double_quote(text, position):
     raise Unsure("cannot find where a quote ends")
 
 
+def substitutions(text):
+    """What is in each `$(...)` and pair of backticks of a heredoc. The rest is only text."""
+    found, position = [], 0
+    try:
+        while position < len(text):
+            if text[position] == "\\":
+                position += 2
+            elif text.startswith("$(", position):
+                end = closing(text, position + 2, ")")
+                found.append(text[position + 2:end - 1])
+                position = end
+            elif text[position] == "`":
+                end = text.index("`", position + 1)
+                found.append(text[position + 1:end])
+                position = end + 1
+            else:
+                position += 1
+    except (Unsure, ValueError):
+        return [text]
+    return found
+
+
 class Reader:
     """Splits a text into commands. It raises Unsure when the text has no end where the
     shell would look for one."""
@@ -282,6 +305,7 @@ class Reader:
             # With a plain word at its start, the shell runs what is in `$(...)`.
             if not quoted and re.search(r"\$\(|`", body):
                 command.code.append(body)
+                command.parts[body] = substitutions(body)
         self.heredocs, self.start = [], self.position
 
     def word(self):
@@ -819,9 +843,13 @@ SHELLS = {"sh", "bash", "dash", "ksh", "zsh", "fish", "eval", "source", "su", "s
 STARTERS = {"sudo", "doas", "env", "command", "exec", "nohup", "time", "timeout", "nice", "ionice",
             "stdbuf", "setsid", "xargs", "builtin"}
 EXEC = ("-exec", "-execdir", "-ok", "-okdir")
-CAN_LOSE = re.compile(r"\b(?:reset|checkout|checkout-index|restore|switch|clean|rm|mv|stash|push|"
-                      r"branch|worktree|remote|update-ref|read-tree|reflog|gc)\b")
+# What a git command that can lose something has after `git`.
+CAN_LOSE = re.compile(
+    r"\b(?:reset|restore|clean|checkout|checkout-index|read-tree|update-ref|reflog|filter-\w+)\b"
+    r"|\b(?:push|branch|switch|rm|mv|worktree|gc)\b.*\s(?:-\w*[dDfMC]|--(?:force|del|mirror|prune|"
+    r"discard)|[+:]\w|remove\b)|\bstash\s+(?:drop|clear|pop)\b|\bset-url\b")
 TOO_LONG = "found the command too long to check in time"
+NOT_READ = "could not read all of the command"
 
 
 def needs_reading(text):
@@ -858,6 +886,11 @@ def readable_commands(text):
     return found, not needs_reading(text)
 
 
+def code_of(command):
+    """What the shell runs for a command, without the rest of a heredoc."""
+    return [part for code in command.code for part in command.parts.get(code, [code])]
+
+
 def feeds_a_program(commands, kinds, position):
     """Whether a later command of the same pipe can run what this one prints."""
     while commands[position].piped and position + 1 < len(commands):
@@ -871,7 +904,7 @@ def shell_steps(text, depth=3, printed_runs=False):
     """The `cd` and git commands in a text, read as the shell reads it. None of them is
     certain. `printed_runs` is whether another program can run what the text prints."""
     commands, complete = readable_commands(text)
-    steps = [] if complete else [("unread", TOO_LONG)]
+    steps = [] if complete else [("unread", NOT_READ)]
     kinds = [Line.kind_of(command) for command in commands]
     for position, (command, kind) in enumerate(zip(commands, kinds)):
         runs = printed_runs or feeds_a_program(commands, kinds, position)
@@ -879,7 +912,7 @@ def shell_steps(text, depth=3, printed_runs=False):
         if kind != "data" or runs or "other" in kinds:
             steps += steps_of(command, depth, runs)
         else:
-            steps += steps_of_texts(command.code, depth, runs)
+            steps += steps_of_texts(code_of(command), depth, runs)
     return steps
 
 
@@ -888,7 +921,7 @@ def steps_of(command, depth=3, printed_runs=False):
     empty or has a space, such as `-C 'my repo'`. The others would only be found twice."""
     words, steps, texts = command.words, [], [*command.data]
     # A shell runs the words that `$(...)` prints for it. For another program, they are words.
-    code = steps_of_texts(command.code, depth, Line.kind_of(command) == "data" and printed_runs
+    code = steps_of_texts(code_of(command), depth, Line.kind_of(command) == "data" and printed_runs
                           or starts_a_shell(words))
     if words and words[0].sure and words[0].text == "cd":
         return [*code, ("cd", words[1:])]
@@ -899,16 +932,17 @@ def steps_of(command, depth=3, printed_runs=False):
     ends = [position for position, word in enumerate(words) if found and (
         word.text == ";" or word.text == "+" and words[position - 1].text == "{}")]
     seen = skipped = 0
-    for position, word in enumerate(words):
+    # A command that only sets variables runs nothing.
+    sets = words and (words[0].text in ("export", "declare", "local", "readonly", "typeset")
+                      or all(ASSIGNMENT.match(word.text) for word in words))
+    for position, word in enumerate(words if not sets else ()):
         if position < skipped:
             continue
         if word.sure and re.search(r"(?:^|/)git$", word.text):
-            end = next((end for end in ends if end > position), len(words))
-            if seen == MOST_GITS:
-                if any(CAN_LOSE.fullmatch(after.text) for after in words[position:]):
-                    steps.append(("unread", TOO_LONG))
-                break
             seen += 1
+            if seen > MOST_GITS:
+                continue
+            end = next((end for end in ends if end > position), len(words))
             git = Git(words[position + 1:end], sure=False, quoted=True)
             if any(position < place < end for place in spaced):
                 steps.append(("git", git))
@@ -919,6 +953,8 @@ def steps_of(command, depth=3, printed_runs=False):
         elif re.search(r"\s", word.text) \
                 and substitution_of(word.text) not in command.code:
             texts.append(word.text)
+    if seen > MOST_GITS and CAN_LOSE.search(" ".join(word.text for word in words)):
+        steps.append(("unread", NOT_READ))
     return steps + code + steps_of_texts(texts, depth, printed_runs)
 
 
@@ -927,7 +963,7 @@ def steps_of_texts(texts, depth, printed_runs):
     steps = []
     for text in texts:
         if not depth:
-            steps += [("unread", TOO_LONG)] if needs_reading(text) else []
+            steps += [("unread", NOT_READ)] if needs_reading(text) else []
             continue
         known = []
         for reading in readings(text):
@@ -1047,7 +1083,10 @@ class Line:
                 self.add_git(command, loose)
             for code in command.code if kind != "other" else ():
                 loose.append(code)
-                self.read_shell(code, runs and kind == "data")
+                # `read` comes last, because a `cd` that it finds counts for what follows.
+                self.steps += steps_of_texts(command.parts.get(code, [code]), 4,
+                                             runs and kind == "data")
+                self.read(code)
             if not self.odd and not self.is_certain(command, kind):
                 self.odd = (f"'{command.raw}' is outside the plain 'cd <path>' / 'git [-C "
                             "<path>] <subcommand> <args>' shapes the guard can follow")
@@ -1501,7 +1540,7 @@ def decide(payload):
         or may_discard(line.loose)
     if discards:
         walk.unsure = walk.unsure or line.odd or inherited()
-    elif not walk.unsure.endswith("in time"):
+    elif walk.unsure not in (TOO_LONG, NOT_READ):
         walk.unsure = ""
     moved = next(filter(None, map(moved_branch, gits)), None)
     if moved and not walk.branch and (line.odd or inherited()):
