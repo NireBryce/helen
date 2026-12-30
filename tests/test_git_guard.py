@@ -439,7 +439,9 @@ class GitGuardPreToolUse(GuardCase):
         top = self.spaced()
         lost = "cd 'my repo' && git checkout -- 'my file'"
         for cmd in (f'git -c alias.x="!{lost}" x', f'git rebase --exec="{lost}" main',
-                    f'git rebase -x"{lost}" main', f'bash -c "{lost}"'):
+                    f'git rebase -x"{lost}" main', f'bash -c "{lost}"',
+                    "cd 'my repo' && bash -c \"X=cd /tmp; git checkout -- 'my file'\"",
+                    "bash -c $'git -C \"my repo\" checkout -- \"my file\"\\0 x'"):
             with self.subTest(cmd):
                 self.assertDeny(self.script, cmd, "my file", cwd=top)
 
@@ -463,6 +465,7 @@ class GitGuardPreToolUse(GuardCase):
     def test_too_many_commands_to_read(self):
         many = "sudo " + "git " * 60 + "-C 'my repo' checkout -- x"
         self.assertAsk(self.script, many, "too long to check in time")
+        self.assertPass(self.script, "make note " + "git " * 60 + "'a b'")
         # What it can read after that still counts.
         self.assertDeny(self.script, f"{many}; sudo git -C 'my repo' checkout -- tracked.txt",
                         "tracked.txt", cwd=self.spaced())
@@ -497,13 +500,18 @@ class GitGuardPreToolUse(GuardCase):
         stopped = re.search(r"#: on: PreToolUse Bash (\d+)", (
             ROOT / "hooks/git-guard/git-guard-pretooluse.sh").read_text())[1]
         self.assertLess(int(limit), int(stopped))
-        payload = json.dumps(bash_payload("git status")).encode()
         code = ("import sys, time; sys.path.insert(0, sys.argv[1]); import git_guard; "
                 "git_guard.ANSWER_LIMIT = 1; git_guard.decide = lambda _: time.sleep(30); "
                 "git_guard.main()")
-        done = subprocess.run([sys.executable, "-c", code, str(self.script.parent)],
-                              input=payload, capture_output=True, timeout=60, env=hook_env())
-        self.assertIn("NOT checked", done.stdout.decode(), done.stderr)
+        # Where nobody waits for an ask, only a deny stops the command.
+        for more, decision in (({}, "ask"), ({"hookEventName": "PreToolUse"}, "deny")):
+            done = subprocess.run(
+                [sys.executable, "-c", code, str(self.script.parent)], capture_output=True,
+                input=json.dumps({**bash_payload("git status"), **more}).encode(), timeout=60,
+                env=hook_env())
+            given = json.loads(done.stdout)["hookSpecificOutput"]
+            self.assertEqual(given["permissionDecision"], decision)
+            self.assertIn("NOT checked", given["permissionDecisionReason"])
 
     def test_a_text_with_many_lines_that_cannot_be_read_is_read_in_time(self):
         lines = "// it's git\n" * 5000

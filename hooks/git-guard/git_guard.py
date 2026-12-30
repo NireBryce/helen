@@ -157,7 +157,8 @@ def unescaped(text):
             return chr(ord(control) & 31) if control else ESCAPES.get(
                 other, other if other in "\\'\"?" else match[0])
         return chr(number) if number <= sys.maxunicode else match[0]
-    return ESCAPE.sub(sign, text)
+    # bash ends the text at a NUL.
+    return ESCAPE.sub(sign, text).partition("\0")[0]
 
 
 def closing(text, position, closer):
@@ -904,7 +905,8 @@ def steps_of(command, depth=3, printed_runs=False):
         if word.sure and re.search(r"(?:^|/)git$", word.text):
             end = next((end for end in ends if end > position), len(words))
             if seen == MOST_GITS:
-                steps.append(("unread", TOO_LONG))
+                if any(CAN_LOSE.fullmatch(after.text) for after in words[position:]):
+                    steps.append(("unread", TOO_LONG))
                 break
             seen += 1
             git = Git(words[position + 1:end], sure=False, quoted=True)
@@ -927,11 +929,20 @@ def steps_of_texts(texts, depth, printed_runs):
         if not depth:
             steps += [("unread", TOO_LONG)] if needs_reading(text) else []
             continue
-        found = max((shell_steps(reading, depth - 1, printed_runs)
-                     for reading in readings(text)), key=lambda inner: len(list(gits_in(inner))))
-        if any(kind != "cd" for kind, _ in found):
-            steps.append(("text", found))
+        known = []
+        for reading in readings(text):
+            found = shell_steps(reading, depth - 1, printed_runs)
+            # Nothing says which reading is right, and one can lose what another does not.
+            if any(kind != "cd" for kind, _ in found) and shown(found) not in known:
+                known.append(shown(found))
+                steps.append(("text", found))
     return steps
+
+
+def shown(steps):
+    """The words of some steps, to compare them."""
+    return [shown(step) if kind == "text" else step.shown if kind == "git" else
+            [word.text for word in step] if kind == "cd" else step for kind, step in steps]
 
 
 def starts_a_shell(words):
@@ -1156,6 +1167,8 @@ class Walk:
             raise Unsure(TOO_LONG) from None
         except OSError:
             return None
+        except ValueError:          # a character that no name of a file can have
+            raise Unsure("cannot read the name of a file or a folder") from None
         return None if done.returncode else done.stdout.decode(errors="replace")
 
     def commit(self, folder, name, kind="commit"):
@@ -1526,7 +1539,8 @@ def main():
     except Exception as error:  # An error here must not look like a clean check.
         reason = (f"git-guard stopped with an error ({type(error).__name__}: {error}), so this "
                   "command was NOT checked for destructive git actions. Confirm what it does.")
-        found = answer("ask", f"⚠️  {reason}", reason)
+        waits = not isinstance(payload, dict) or asks_hold(payload)
+        found = answer("ask" if waits else "deny", f"⚠️  {reason}", reason)
     if found:
         sys.stdout.buffer.write((json.dumps(found, ensure_ascii=False) + "\n").encode(
             errors="replace"))
