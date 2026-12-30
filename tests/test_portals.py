@@ -649,11 +649,21 @@ class CompiledSkillTest(PortalsBase):
 
     def test_an_extension_that_would_take_in_the_end_of_the_skill(self):
         self.ok("sync")
-        for text in ("```sh\nx\n", "<!-- /block:one.here -->\n\n<!-- block:q -->\n"):
+        for text in ("```sh\nx\n", "- ```sh\n  x\n  ```\n",
+                     "<!-- /block:one.here -->\n\n<!-- block:q -->\n"):
             with self.subTest(text=text):
                 write(self.extension, text)
-                self.fails("skill one with .helen/skills/extensions/one.md: ", "portals", "sync")
+                self.fails(".helen/skills/extensions/one.md cannot be compiled", "portals", "sync")
                 self.assertFalse((self.folder / "skills/compiled").exists())
+
+    def test_a_portal_with_the_name_skills(self):
+        """Its table of settings is not the list of the skills to compile."""
+        write(self.source / "portals/skills.md", '#: tool = "x"\nUse @tool@.\n')
+        self.commit_on("2026-01-12", self.source)
+        self.table('agents = ["about", "skills"]\n[portals.skills]\ntool = "make"\n')
+        self.sync()
+        self.assertIn("Use make.", self.agents())
+        self.assertFalse((self.folder / "skills/compiled").exists())
 
     def test_the_spaces_of_a_link(self):
         write(self.extension, "[b]:c.md\n\nSee [a]( b.md ) and [d]( <e f.md> ).\n")
@@ -775,15 +785,10 @@ class CompiledSkillTest(PortalsBase):
         for line, listed, message in (
                 ('skills = ["gone"]', ("one",), "gone is not in `skills` at the top"),
                 ('skills = ["two"]', ("one", "two"), "two has no extension here"),
-                ('skills = "one"', ("one",), "wrong type"),
-                ('[portals.skills]\nx = "y"', ("one",), "cannot have the name skills")):
+                ('skills = "one"', ("one",), "wrong type")):
             with self.subTest(message=message):
                 self.configure_skills(line, listed)
                 self.fails(message, "portals", "sync")
-        config = self.folder / "config.toml"
-        config.write_text(config.read_text().split("[portals]")[0]
-                          + '[portals]\nagents = ["skills"]\n')
-        self.fails("cannot have the name skills", "portals", "sync")
         write(self.folder / "skills/extensions/two.md", "x\n")
         self.configure_skills('skills = ["two"]')
         self.fails("does not mark the step that reads the extension", "portals", "sync")

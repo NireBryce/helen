@@ -2451,8 +2451,16 @@ def compiled_skill(target, name, repository):
         f'<!-- block:{name}.here source="{where}" -->', "", f"## {title}", "", *body, "",
         f"<!-- /block:{name}.here -->", "", *lines[end:]]) + "\n"
     # An open block of code, or a marker, in the extension would take in the end of the skill.
-    if f"{name}.here" not in readable_portals(text, f"skill {name} with {where}"):
-        sys.exit(f"skill {name} with {where}: the portal {name}.here is not in it")
+    # The specification of text portals does not count a fence that opens after a list marker,
+    # so each program that reads the markers would take its end for the start of a block.
+    try:
+        found = portals_in(text)
+    except PortalError:
+        found = {}
+    if f"{name}.here" not in found:
+        sys.exit(f"{where} cannot be compiled, because the end of the skill would be inside its "
+                 "text. Close each block of code, open it on a line of its own and not after a "
+                 "list marker, and take out markers of portals")
     return text
 
 
@@ -2567,16 +2575,12 @@ class ManagedPortals(Managed):
                      "one does not know. Run sync --update")
 
     def read(self):
-        table = self.table if isinstance(self.table, dict) else {}
-        agents = table.get("agents")
-        if (isinstance(agents, list) and "skills" in agents) \
-                or isinstance(table.get("skills"), dict):
-            sys.exit("a portal cannot have the name skills: that is the list of the skills to "
-                     "compile in [portals]")
         super().read()
         if self.source not in ("helen", HERE):
             sys.exit(f"[portals] source is \"helen\" or \"{HERE}\", and not {self.source!r}")
-        self.skills = self.table.get("skills", [])
+        # As a table, `skills` has the settings of a portal with that name.
+        skills = self.table.get("skills", [])
+        self.skills = skills if isinstance(skills, list) else []
         for name in self.skills:
             if name not in self.target.skills:
                 sys.exit(f"[portals] skills: {name} is not in `skills` at the top of config.toml")
