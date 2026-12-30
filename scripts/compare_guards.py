@@ -121,7 +121,7 @@ WRAPPERS = ("%s", "%s", "bash -c '%s'", 'bash -c "%s"', "bash <<EOF\n%s\nEOF",
             "(%s)", "{ %s; }", "%s &", "%s > f", "for one in 1; do %s; done", "! %s",
             # In these, another program is the one that expands `$(...)`.
             "bash -c '$(%s)'", 'bash -c "\\$(%s)"', "X='$(%s)' make", 'echo "$(%s)" | tee log',
-            "find . -exec %s \\;",
+            "find . -exec %s \\;", 'X="cd .; %s"; eval "$X"', 'export X="true; %s"; make',
             # For shell_vars.py and heredoc_data.py.
             "t={dirty}\n%s", "t={clean}; %s", "bash <<'EOF'\n%s\nEOF",
             "git commit -F - <<'EOF'\n%s\nEOF", "just agent commit -- f <<'EOF'\n%s\nEOF")

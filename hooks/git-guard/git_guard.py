@@ -839,9 +839,11 @@ MOST_STARTS = 100
 READ_LIMIT = 6
 # They run what they get as a word.
 SHELLS = {"sh", "bash", "dash", "ksh", "zsh", "fish", "eval", "source", "su", "ssh", "watch"}
-# They start the program that comes after them and their options.
-STARTERS = {"sudo", "doas", "env", "command", "exec", "nohup", "time", "timeout", "nice", "ionice",
-            "stdbuf", "setsid", "xargs", "builtin"}
+# They start the program that comes after them and their options. The letters are the options
+# with a value in the next word.
+STARTERS = {"sudo": "CDghpRrTtUu", "doas": "Cu", "env": "Cu", "command": "", "exec": "a",
+            "nohup": "", "time": "fo", "timeout": "ks", "nice": "n", "ionice": "cnpPu",
+            "stdbuf": "eio", "setsid": "", "xargs": "adEILnPs", "builtin": ""}
 EXEC = ("-exec", "-execdir", "-ok", "-okdir")
 # What a git command that can lose something has after `git`.
 CAN_LOSE = re.compile(
@@ -932,10 +934,11 @@ def steps_of(command, depth=3, printed_runs=False):
     ends = [position for position, word in enumerate(words) if found and (
         word.text == ";" or word.text == "+" and words[position - 1].text == "{}")]
     seen = skipped = 0
-    # A command that only sets variables runs nothing.
+    # A command that only sets variables runs nothing by itself. Its words are read with the
+    # names, so `X=cd a; git ...` is a command, and the message in `X=git ...` is not.
     sets = words and (words[0].text in ("export", "declare", "local", "readonly", "typeset")
                       or all(ASSIGNMENT.match(word.text) for word in words))
-    for position, word in enumerate(words if not sets else ()):
+    for position, word in enumerate(words):
         if position < skipped:
             continue
         if word.sure and re.search(r"(?:^|/)git$", word.text):
@@ -955,18 +958,19 @@ def steps_of(command, depth=3, printed_runs=False):
             texts.append(word.text)
     if seen > MOST_GITS and CAN_LOSE.search(" ".join(word.text for word in words)):
         steps.append(("unread", NOT_READ))
-    return steps + code + steps_of_texts(texts, depth, printed_runs)
+    return steps + code + steps_of_texts(texts, depth, printed_runs, named=not sets)
 
 
-def steps_of_texts(texts, depth, printed_runs):
-    """The steps of each text that a program gets, if there is a git command in it."""
+def steps_of_texts(texts, depth, printed_runs, named=True):
+    """The steps of each text that a program gets, if there is a git command in it. `named` is
+    whether what comes after a name such as `--exec=` is a text too."""
     steps = []
     for text in texts:
         if not depth:
             steps += [("unread", NOT_READ)] if needs_reading(text) else []
             continue
         known = []
-        for reading in readings(text):
+        for reading in readings(text) if named else [re.sub(r"^[\w.-]+=!", "", text)]:
             found = shell_steps(reading, depth - 1, printed_runs)
             # Nothing says which reading is right, and one can lose what another does not.
             if any(kind != "cd" for kind, _ in found) and shown(found) not in known:
@@ -988,18 +992,19 @@ def starts_a_shell(words):
     if any(before in EXEC and text.split("/")[-1] in SHELLS
            for before, text in zip(texts, texts[1:])):
         return True
-    after_option = False
+    with_value, is_value = "", False
     for text in texts:
         name = text.split("/")[-1]
-        if name in SHELLS or text == ".":
+        if is_value:
+            is_value = False
+        elif name in SHELLS or text == ".":
             return True
-        if text.startswith("-"):
-            after_option = True
-        elif after_option or name in STARTERS or ASSIGNMENT.match(text) \
-                or re.fullmatch(r"[\d.]+[smhd]?", text):
-            after_option = False        # the value of an option, or the time of `timeout`
-        else:
-            return False
+        elif text.startswith("-"):
+            is_value = len(text) == 2 and text[1] in with_value
+        elif name in STARTERS:
+            with_value = STARTERS[name]
+        elif not ASSIGNMENT.match(text) and not re.fullmatch(r"[\d.]+[smhd]?", text):
+            return False                # and not the time of `timeout`
     return False
 
 
@@ -1568,6 +1573,12 @@ def stop_reading(*_):
     raise OutOfTime(TOO_LONG)
 
 
+def stop_the_clock():
+    """An answer that is there must not be lost."""
+    if hasattr(signal, "SIGALRM"):
+        signal.alarm(0)
+
+
 def main():
     if hasattr(signal, "SIGALRM"):
         signal.signal(signal.SIGALRM, stop_reading)
@@ -1575,7 +1586,9 @@ def main():
     payload = json.loads(sys.stdin.buffer.read().decode(errors="replace"))
     try:
         found = decide(payload) if isinstance(payload, dict) else None
+        stop_the_clock()
     except Exception as error:  # An error here must not look like a clean check.
+        stop_the_clock()
         reason = (f"git-guard stopped with an error ({type(error).__name__}: {error}), so this "
                   "command was NOT checked for destructive git actions. Confirm what it does.")
         waits = not isinstance(payload, dict) or asks_hold(payload)
