@@ -408,6 +408,7 @@ class GitGuardPreToolUse(GuardCase):
         top = self.spaced()
         lost = "git -C 'my repo' checkout -- tracked.txt"
         for cmd in (f'echo "{lost}"', f'grep -rn "{lost}" docs', f'git commit -m "docs: {lost}"',
+                    f'git -c user.name=a commit -m "docs: {lost}"',
                     f'sudo git commit -m "docs: {lost}"', "sudo git -C 'my repo' status",
                     f'bash -c "echo {lost}"', f"make a  # {lost}",
                     "sudo git -C 'my repo' log --grep 'git reset x'"):

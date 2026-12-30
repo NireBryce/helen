@@ -896,7 +896,11 @@ class Line:
             for word in command.words:
                 if re.search(r"\s", word.text):
                     loose.append(word.text)
-                    self.read_shell(word.text)
+                    # After `commit`, a word is a message, also when git has options.
+                    if git.name not in GIT_DATA or any(word is option for option in git.options):
+                        self.read_shell(word.text)
+                    else:
+                        self.read(word.text)
 
     @staticmethod
     def is_certain(command, kind):
