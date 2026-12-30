@@ -81,7 +81,7 @@ def load(path, name=None):
 SUBCOMMANDS = (
     "reset --hard", "reset --hard HEAD~1", "reset --hard x", "reset --merge", "checkout .",
     "checkout -f main", "checkout -f x", "checkout -- f", "checkout HEAD f", "checkout x -- f",
-    "checkout x -- new", "checkout -- 'my file'", "checkout --theirs f",
+    "checkout x -- new", "checkout -- 'my file'", "checkout -- + f", "checkout --theirs f",
     "checkout --pathspec-from-file=list",    "checkout -B x", "checkout-index -f -a", "switch -C x", "switch -f main",
     "switch --discard-changes main", "switch --force-create x", "clean -f", "clean -fd", "clean -fdx",
     "clean -fx ignored", "clean -fX", "clean -fd -e a", "restore f",
@@ -110,7 +110,8 @@ MENTIONS = ('git commit -m "docs: x; git remote set-url y $name"',
             'git --git-dir="{dirty}/.git" remote set-url origin "$url"')
 RUN_BY_GIT = ("git submodule foreach '%s'", "git -C . submodule foreach '%s'",
               "git rebase --exec '%s' main", "git -c alias.z='!%s' z",
-              "git -c core.sshCommand='%s' remote update")
+              "git -c core.sshCommand='%s' remote update",
+              "git -c alias.z=\"!cd '{spaced}' && %s\" z", "git rebase --exec=\"%s\" main")
 OTHERS = ("cd {dirty}", "cd {clean}", "cd '{spaced}'", "echo a", "make a", "rm -rf build", "rm -f x",
           "mv -f a b", "# the git url")
 JOINTS = ("\n", " && ", " || ", "; ", " | ", " \\\n  && ", " \\\n  || ", " \\\n ; ", " \\\n",
@@ -118,6 +119,9 @@ JOINTS = ("\n", " && ", " || ", "; ", " | ", " \\\n  && ", " \\\n  || ", " \\\n 
 WRAPPERS = ("%s", "%s", "bash -c '%s'", 'bash -c "%s"', "bash <<EOF\n%s\nEOF",
             "python3 -c '%s'", "sudo %s", "xargs %s", "echo $(%s)",
             "(%s)", "{ %s; }", "%s &", "%s > f", "for one in 1; do %s; done", "! %s",
+            # In these, another program is the one that expands `$(...)`.
+            "bash -c '$(%s)'", 'bash -c "\\$(%s)"', "X='$(%s)' make", 'echo "$(%s)" | tee log',
+            "find . -exec %s \\;",
             # For shell_vars.py and heredoc_data.py.
             "t={dirty}\n%s", "t={clean}; %s", "bash <<'EOF'\n%s\nEOF",
             "git commit -F - <<'EOF'\n%s\nEOF", "just agent commit -- f <<'EOF'\n%s\nEOF")

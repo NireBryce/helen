@@ -4,6 +4,7 @@ import ast
 import json
 import os
 import pathlib
+import re
 import shlex
 import shutil
 import subprocess
@@ -423,9 +424,22 @@ class GitGuardPreToolUse(GuardCase):
                 f'bash -c "echo \\"{lost}\\"" | sh', f'sh -c "$(echo "{lost}")"',
                 "bash -c $'git -C \\'my repo\\' checkout -- tracked.txt'",
                 "bash -c $'cd /tmp\\ngit -C \\x27" + f"{top}/my repo" + "\\x27 checkout .'",
-                f'bash -c $"{lost}"'):
+                f'bash -c $"{lost}"',
+                # `$(...)` that quotes keep for another program.
+                f'bash -c "\\$({lost})"', "bash -c '$(git -C \"my repo\" checkout -- tracked.txt)'",
+                "X='$(git -C \"my repo\" checkout -- tracked.txt)' make",
+                f'source <(echo "{lost}")', f'. <(echo "{lost}")', f'ssh h "$(echo "{lost}")"',
+                "sudo git -C 'my repo' checkout + -- tracked.txt"):
             with self.subTest(cmd):
                 self.assertDeny(self.script, cmd, "tracked.txt", cwd=top)
+
+    def test_a_text_that_goes_to_a_folder_first(self):
+        top = self.spaced()
+        lost = "cd 'my repo' && git checkout -- 'my file'"
+        for cmd in (f'git -c alias.x="!{lost}" x', f'git rebase --exec="{lost}" main',
+                    f'git rebase -x"{lost}" main', f'bash -c "{lost}"'):
+            with self.subTest(cmd):
+                self.assertDeny(self.script, cmd, "my file", cwd=top)
 
     def test_a_text_that_only_mentions_a_folder_with_a_space(self):
         top = self.spaced()
@@ -436,6 +450,7 @@ class GitGuardPreToolUse(GuardCase):
                     f'time git commit -m "$(echo "{lost}")"', f'X="$(echo "{lost}")"',
                     f'MSG="$(echo "{lost}")"; make; git commit -m "$MSG"',
                     f'git commit -m "$(echo "{lost}")" | sed s/a/b/',
+                    f'echo "$(echo "{lost}")" | tee log; make',
                     f'make title="$(printf "{lost}")"', f'git grep -ne"FOO {lost}"',
                     f'echo "it\'s"\necho "{lost}"'):
             with self.subTest(cmd):
@@ -471,6 +486,19 @@ class GitGuardPreToolUse(GuardCase):
         start = time.monotonic()
         self.assertAsk(self.script, f"python3 - <<'EOF'\n{lines}EOF")
         self.assertLess(time.monotonic() - start, 20)
+
+    def test_it_answers_before_it_is_stopped(self):
+        limit = re.search(r"^ANSWER_LIMIT = (\d+)$",
+                          (self.script.parent / "git_guard.py").read_text(), re.M)[1]
+        stopped = re.search(r"#: on: PreToolUse Bash (\d+)", (
+            ROOT / "hooks/git-guard/git-guard-pretooluse.sh").read_text())[1]
+        self.assertLess(int(limit), int(stopped))
+        payload = json.dumps(bash_payload("git status " * 60000)).encode()
+        code = ("import sys; sys.path.insert(0, sys.argv[1]); import git_guard; "
+                "git_guard.ANSWER_LIMIT = 1; git_guard.main()")
+        done = subprocess.run([sys.executable, "-c", code, str(self.script.parent)],
+                              input=payload, capture_output=True, timeout=60, env=hook_env())
+        self.assertIn("NOT checked", done.stdout.decode(), done.stderr)
 
     def test_a_text_with_many_lines_that_cannot_be_read_is_read_in_time(self):
         lines = "// it's git\n" * 5000

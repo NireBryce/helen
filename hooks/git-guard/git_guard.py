@@ -48,6 +48,7 @@ checks nothing.
 import json
 import os
 import re
+import signal
 import subprocess
 import sys
 import time
@@ -56,6 +57,9 @@ TRUNKS = "@trunks@".split()
 # Claude Code stops the hook after the seconds in its settings, and then runs the command
 # without a check. So ask before that (§23 in helen's lessons).
 TIME_LIMIT = 20
+# Seconds until the hook has to answer. The program that runs it stops it after 30, and then
+# runs the command without an answer.
+ANSWER_LIMIT = 25
 SHOWN = 20
 # git acts on the repository that these name, and not on the one of the folder.
 REPOSITORY_VARIABLES = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE")
@@ -806,11 +810,10 @@ def text_words(text):
 MOST_GITS = 50
 # So often the guard goes on after a line that it cannot read. Each time reads the rest.
 MOST_STARTS = 100
-# Seconds to read the command. Together with TIME_LIMIT it is less than the time that the
-# hook has.
+# Seconds after which the guard does not start to read a text again.
 READ_LIMIT = 6
 # They run what they get as a word.
-SHELLS = {"sh", "bash", "dash", "ksh", "zsh", "eval"}
+SHELLS = {"sh", "bash", "dash", "ksh", "zsh", "fish", "eval", "source", "su", "ssh", "watch"}
 CAN_LOSE = re.compile(r"\b(?:reset|checkout|checkout-index|restore|switch|clean|rm|mv|stash|push|"
                       r"branch|worktree|remote|update-ref|read-tree|reflog|gc)\b")
 TOO_LONG = "found the command too long to check in time"
@@ -850,6 +853,15 @@ def readable_commands(text):
     return found, not needs_reading(text)
 
 
+def feeds_a_program(commands, kinds, position):
+    """Whether a later command of the same pipe can run what this one prints."""
+    while commands[position].piped and position + 1 < len(commands):
+        position += 1
+        if kinds[position] == "other":
+            return True
+    return False
+
+
 def shell_steps(text, depth=3, printed_runs=False):
     """The `cd` and git commands in a text, read as the shell reads it. None of them is
     certain. `printed_runs` is whether another program can run what the text prints."""
@@ -857,7 +869,7 @@ def shell_steps(text, depth=3, printed_runs=False):
     steps = [] if complete else [("unread", TOO_LONG)]
     kinds = [Line.kind_of(command) for command in commands]
     for position, (command, kind) in enumerate(zip(commands, kinds)):
-        runs = printed_runs or (command.piped and "other" in kinds[position + 1:])
+        runs = printed_runs or feeds_a_program(commands, kinds, position)
         # What only prints or searches runs nothing, unless something could read it.
         if kind != "data" or runs or "other" in kinds:
             steps += steps_of(command, depth, runs)
@@ -872,13 +884,16 @@ def steps_of(command, depth=3, printed_runs=False):
     words, steps, texts = command.words, [], [*command.data]
     # A shell runs the words that `$(...)` prints for it. For another program, they are words.
     code = steps_of_texts(command.code, depth, Line.kind_of(command) == "data" and printed_runs
+                          or bool(words) and words[0].text == "."
                           or any(word.text.split("/")[-1] in SHELLS for word in words))
     if words and words[0].sure and words[0].text == "cd":
         return [*code, ("cd", words[1:])]
     spaced = [position for position, word in enumerate(words)
               if not word.text or re.search(r"\s", word.text)]
-    # `find` can have several commands, and each one ends at one of these.
-    ends = [position for position, word in enumerate(words) if word.text in (";", "+")]
+    # `find` can have several commands, and each one ends at `;` or `{} +`.
+    found = any(word.text in ("-exec", "-execdir", "-ok", "-okdir") for word in words)
+    ends = [position for position, word in enumerate(words) if found and (
+        word.text == ";" or word.text == "+" and words[position - 1].text == "{}")]
     seen = skipped = 0
     for position, word in enumerate(words):
         if position < skipped:
@@ -896,7 +911,8 @@ def steps_of(command, depth=3, printed_runs=False):
                 # The rest is a message, a pattern or a name.
                 texts += programs_of(git)
                 skipped = end
-        elif re.search(r"\s", word.text) and not is_substitution(word.text):
+        elif re.search(r"\s", word.text) \
+                and substitution_of(word.text) not in command.code:
             texts.append(word.text)
     return steps + code + steps_of_texts(texts, depth, printed_runs)
 
@@ -915,22 +931,22 @@ def steps_of_texts(texts, depth, printed_runs):
     return steps
 
 
-def is_substitution(text):
-    """Whether a word is only `$(...)`, also after the name of a variable. The code in it is
-    in `code` of the command."""
+def substitution_of(text):
+    """The code of a word that is only `$(...)`, also after the name of a variable, or None.
+    `code` of the command has it too, unless quotes keep it for another program."""
     text = re.sub(r"^\w+\+?=", "", text)
     try:
-        return text.startswith("$(") and closing(text, 2, ")") == len(text)
+        return text[2:-1] if text.startswith("$(") and closing(text, 2, ")") == len(text) else None
     except Unsure:
-        return False
+        return None
 
 
 def readings(text):
-    """A text, and what is left of it without the name of an option, a setting or a variable
-    at its start, as in `--exec=git ...`, `alias.x=!git ...` and `-xgit ...`."""
+    """What is left of a text without the name of an option, a setting or a variable at its
+    start, as in `--exec=git ...`, `alias.x=!cd ...` and `-xgit ...`, and then the text."""
     named = re.match(r"(?:[\w.-]+\+?=)*!?", text).end()
-    return [text, *([text[named:]] if named else []),
-            *([text[2:]] if re.match(r"-[A-Za-z]\S", text) else [])]
+    return [*([text[named:]] if named else []),
+            *([text[2:]] if re.match(r"-[A-Za-z]\S", text) else []), text]
 
 
 # The options of a command in GIT_DATA that start a program. git takes the start of a long name
@@ -983,7 +999,7 @@ class Line:
         runs_data = "other" in kinds
         loose = []
         for position, (command, kind) in enumerate(zip(commands, kinds)):
-            runs = command.piped and "other" in kinds[position + 1:]
+            runs = feeds_a_program(commands, kinds, position)
             if kind == "other" or (kind == "data" and runs_data):
                 text = "\n".join([command.raw, *command.data])
                 loose.append(text)
@@ -1466,7 +1482,18 @@ def decide(payload):
     return answer(decision, f"⚠️  DESTRUCTIVE GIT COMMAND: {reason}", reason)
 
 
+class OutOfTime(Exception):
+    """The guard has to answer now, because the hook is stopped soon."""
+
+
+def stop_reading(*_):
+    raise OutOfTime(TOO_LONG)
+
+
 def main():
+    if hasattr(signal, "SIGALRM"):
+        signal.signal(signal.SIGALRM, stop_reading)
+        signal.alarm(ANSWER_LIMIT)
     payload = json.loads(sys.stdin.buffer.read().decode(errors="replace"))
     try:
         found = decide(payload) if isinstance(payload, dict) else None
