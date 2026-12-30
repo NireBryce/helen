@@ -420,6 +420,18 @@ class HereTest(PortalsBase):
         self.check()
         self.assertNotIn("wrote", self.sync("--update"))
 
+    def test_sync_makes_no_copy_of_helen_in_helen(self):
+        self.sync()
+        self.ok("check")
+        for args in ((), ("--all",), ("--update", "--force")):
+            self.fails("nothing to copy. Run portals sync", "sync", *args)
+        self.assertFalse((self.folder / "helen.py").exists())
+        self.assertFalse((self.folder / "lock.json").exists())
+        # With files of another kind, there is something to copy.
+        config = self.folder / "config.toml"
+        config.write_text(config.read_text() + "[rules]\nrules = []\n")
+        self.fails("no lock.json; run sync", "check")
+
     def test_a_shared_portal_that_changed_without_a_sync(self):
         self.sync()
         write(self.repo / "portals/style.md", STYLE.replace("Work lands", "All work lands"))

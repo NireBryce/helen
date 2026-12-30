@@ -520,8 +520,19 @@ def write_links(target):
         print("linked .claude/skills")
 
 
+def shares_only(target):
+    """Whether the repository compiles its own portals and takes nothing else, as helen does."""
+    tables = read_toml(target.folder / "config.toml", "config.toml")
+    portals = tables.get("portals")
+    return not target.skills and isinstance(portals, dict) and portals.get("source") == HERE \
+        and not any(name in tables for name in KINDS if name != "portals")
+
+
 def cmd_sync(args):
     target = Target(args.repo)
+    if shares_only(target):
+        sys.exit("this repository takes no skills, and its portals are its own, so there is "
+                 "nothing to copy. Run portals sync")
     status = sync(target, args)
     return sync_kinds(target, args) if args.all and not status else status
 
@@ -816,7 +827,7 @@ def cmd_add(args):
 def copy_problems(target):
     """What is wrong with the copies of the skills and with their extensions."""
     if not target.lock:
-        return ["no lock.json; run sync"]
+        return [] if shares_only(target) else ["no lock.json; run sync"]
     problems = target.edited()
     if not target.lock.get("commit"):
         problems.append("synced from uncommitted edits; land them in helen "

@@ -140,7 +140,8 @@ agents = ["guide", "write-plainly"]
 With `source = "here"`, the shared portals are the files in `portals/` at the top of the same
 repository. `sync` makes no copies of them, and the lock file names no commit, because it cannot
 name the one that it is in. `check` fails when a file in `portals/` changed and nobody ran
-`portals sync` afterwards. The default is `source = "helen"`.
+`portals sync` afterwards. The default is `source = "helen"`. When the repository takes nothing
+from helen, `sync` refuses, and you run `portals sync`.
 
 ## `write-plainly`
 
