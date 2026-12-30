@@ -526,7 +526,8 @@ def shares_only(target):
     portals = tables.get("portals")
     # With a lock file, `sync` still has to remove what it copied before.
     return not target.skills and not target.lock and isinstance(portals, dict) \
-        and portals.get("source") == HERE and not any(name in tables for name in KINDS if name != "portals")
+        and portals.get("source") == HERE \
+        and not any(name in tables for name in KINDS if name != "portals")
 
 
 def cmd_sync(args):
