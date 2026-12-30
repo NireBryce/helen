@@ -868,7 +868,8 @@ def needs_reading(text):
     """Whether a line has a git command that can lose something, with a word that is empty or
     has a space, which `read_text` cannot follow."""
     for line in text.replace("\\\n", " ").split("\n"):
-        found = re.search(r"\bgit\b", line)
+        # `['git', 'commit']` is a list of words, and this cannot tell what they are.
+        found = re.search(r"\bgit\b(?!['\"])", line)
         rest = line[found.end():] if found else ""
         words = [word[1:-1] for word in re.findall(r"'[^']*'|\"[^\"]*\"", rest)]
         if CAN_LOSE.search(rest) and ("\\ " in rest or any(
@@ -972,6 +973,8 @@ def steps_of(command, depth=3, printed_runs=False):
             texts.append(word.text)
     if seen > MOST_GITS and CAN_LOSE.search(" ".join(word.text for word in words)):
         steps.append(("unread", NOT_READ))
+    # The caller gives `read_text` what is written, where `\\ngit` looks like one word.
+    code += [("text", list(read_text(decoded))) for decoded in command.decoded]
     return steps + code + steps_of_texts(texts, depth, printed_runs, named=not sets)
 
 
@@ -1103,9 +1106,8 @@ class Line:
                 loose.append(text)
                 self.steps += steps_of(command, printed_runs=runs)
                 self.read(text)
-                for decoded in command.decoded:
-                    loose.append(decoded)
-                    self.read(decoded)
+                loose += command.decoded
+                self.texts += command.decoded
             elif kind == "cd":
                 self.steps.append(("cd", command.words[1:]))
             elif kind == "git":

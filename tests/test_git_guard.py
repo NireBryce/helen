@@ -464,7 +464,9 @@ class GitGuardPreToolUse(GuardCase):
 
     def test_a_command_after_an_escape(self):
         for cmd in ("bash -c $'echo hi\\ngit restore tracked.txt'",
-                    "bash -c $'git checkout --\\ttracked.txt'"):
+                    "bash -c $'git checkout --\\ttracked.txt'",
+                    "echo $(bash -c $'echo hi\\ngit restore tracked.txt')",
+                    "bash -c $'cd /tmp\\nmake'; git checkout -- tracked.txt"):
             with self.subTest(cmd):
                 self.assertDeny(self.script, cmd, "tracked.txt", cwd=self.spaced() / "my repo")
 
@@ -521,7 +523,8 @@ class GitGuardPreToolUse(GuardCase):
             text = f"bash -c {shlex.quote('echo ' + text)}"
         lines = "// it's `git -C \"$repo\" remote -v`\n" * 200
         page = "Don't worry: `git push origin \"my branch\"` is safe.\n" * 150
-        for cmd in (text, f"node <<'EOF'\n{lines}EOF", f"cat > a.md <<'EOF'\n{page}EOF\nmake"):
+        words = "x = 'don\\'t'; run(['git', 'commit', '-m', 'clean up'])"
+        for cmd in (text, f"python3 - <<'EOF'\n{words}\nEOF", f"node <<'EOF'\n{lines}EOF", f"cat > a.md <<'EOF'\n{page}EOF\nmake"):
             with self.subTest(cmd[:40]):
                 self.assertPass(self.script, cmd)
 
