@@ -38,8 +38,7 @@ needs costs attention.
 
 ## When an answer is weaker on purpose
 
-A new rule can take the place of another reason, because the guard gives only one, apart from
-the one about a URL. Some corrections make the guard ask less, for example when it asked about a command without git.
+Some corrections make the guard ask less, for example when it asked about a command without git.
 Read the commands that the script prints. If each weaker answer is right, say why in a commit
 message, with the key that the script prints:
 
