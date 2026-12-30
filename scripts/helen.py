@@ -2273,10 +2273,10 @@ SKILL_STEP = """\
 Find the top directory of the target repository with `git rev-parse --show-toplevel`, run in
 the repository that you are changing. It can differ from the one that this file is in.
 
-- **It is `{repository}`:** follow the last section of this file, where it differs from the rest:
-  "{title}".
-- **It is another repository:** ignore the last section of this file. Read whichever of these
-  exists, and follow it where it differs from this file:
+- **It is `{repository}`:** follow the text from the heading "{title}" to the end of this file,
+  where it differs from the rest.
+- **It is another repository:** ignore everything from that heading to the end of this file, also
+  what is under other headings. Read whichever of these exists, and follow it where it differs from this file:
   - `<top>/.helen/skills/extensions/{name}.md`
   - `<top>/.agents/.helen/skills/extensions/{name}.md`
 
