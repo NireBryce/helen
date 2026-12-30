@@ -1,4 +1,4 @@
-# Handoff: promote 0.2.16, and try a compiled skill
+# Handoff: correct 0.2.16, promote it, and try a compiled skill
 
 _Last modified: 2026-12-30_
 
@@ -18,7 +18,7 @@ As of 2026-12-30:
   waits in either repository, apart from the one that adds this file.
 - The branches and worktrees of the merged pull requests are deleted.
 
-These pull requests are on `experimental` and wait for a promotion:
+These pull requests are on `experimental`, and not on `main`:
 
 | Pull request | What it brings |
 | --- | --- |
@@ -28,39 +28,64 @@ These pull requests are on `experimental` and wait for a promotion:
 | [#108](https://github.com/NireBryce/helen/pull/108) | `[portals] skills = [...]` compiles a skill together with the repository's extension. |
 | [#109](https://github.com/NireBryce/helen/pull/109) | `git-guard` reads more forms of such a text, asks about a part that it cannot read, and answers before the hook is stopped. `compare_guards.py` generates more commands. |
 
+## Two corrections before a promotion
+
+`experimental` at 0.2.16 fails `just preflight` in `nixos-configs`. A trial in a throwaway clone found
+this on 2026-12-30. helen's own CI passes, because it runs neither of these checks:
+
+1. **An unused variable in `scripts/helen.py`.** The first lines of `write_links` set
+   `real_directory`, and nothing reads it since #108. The check `py_style.py` of `nixos-configs`
+   refuses it. Delete the line.
+2. **A name in `hooks/git-guard/git_guard.py` that `nixos-configs` uses too.** #109 gave the class
+   `Reader` the attribute `opened`, which is a list. In `nixos-configs`, `CallReader` in
+   `.agents/hooks/shell_calls.py` inherits from `Reader` and has a number with that name. The
+   reader stops with an error, and two tests of `WorkflowGuard` in `just guards-test` fail. Rename
+   `opened` to `open_groups`, and `closed` to `last_group`.
+
+With both corrections made by hand in the clone, `just preflight` passed all 63 steps.
+
+A repository can inherit from `Reader`, so a new attribute of it can break its guards. Say so in a
+comment at the class, and add a test with a subclass that has attributes of its own, such as
+`opened` and `groups`.
+
 ## What comes next
 
 Do these steps in this order. The user confirms each merge.
 
-1. **Ask the user whether to promote.** They were asked at the end of the last session and did not
-   answer that question. `AGENTS.md` allows a promotion only when they ask for it.
+1. **Make the two corrections** in one pull request to `experimental`, with
+   `python3 scripts/stamp.py update`.
 
-2. **Try `experimental` in a throwaway clone of `nixos-configs`.** The steps are in "Bring
-   `experimental` to `main`" in [developing.md](../wiki/internals/developing.md): set `ref =
-   "experimental"` in `.helen/config.toml`, run `python3 .helen/helen.py sync --all --update`, and
-   run `just preflight` and `just wiki-lint`. Look at these in the result:
+2. **Repeat the trial in a new clone of `nixos-configs`.** In `.helen/config.toml`, add the line
+   `ref = "experimental"` above `skills = [...]`. The file has no such line, and without it the sync
+   takes `main` and reports no problem. Then run:
 
-   - The hooks. `git-guard` and `remote-path` both changed, and `nixos-configs` lists both.
-   - The findings that start with `REVIEW`. They come from a portal whose text changed (skill
-     `sort-portals`).
+   ```sh
+   python3 .helen/helen.py sync --all --update
+   python3 .helen/helen.py check
+   just preflight
+   ```
 
-3. **Open the promotion pull request** with `ship.py open --promote`, review it, and ask before the
-   merge. "Promoting one branch to another" in the skill `ship` has the details.
+   The sync has to print the new version, as in `helen: version 0.2.11 -> <new version>`. `just
+   preflight` includes `just wiki-lint`, and took about 90 seconds.
+
+3. **Ask the user whether to promote.** They were asked at the end of the last session and did not
+   answer that question. `AGENTS.md` allows a promotion only when they ask for it. Then open the pull
+   request with `ship.py open --promote`, review it, and ask before the merge. "Promoting one branch
+   to another" in the skill `ship` has the details.
 
 4. **Sync `nixos-configs` to the new version**, in a worktree and a pull request there. Follow that
-   repository's `AGENTS.md`: it has its own commands for worktrees, commits and pull requests.
+   repository's `AGENTS.md`: it has its own commands for worktrees, commits and pull requests. Read
+   the diff of `git_guard.py` and `remote-path-stop.py`, because they run on the user's computer.
 
-5. **Try the first compiled skill there.** This is the last part of
+5. **Use the first compiled skill there.** This is the last part of
    [#84](https://github.com/NireBryce/helen/issues/84). Add `skills = ["boyscouting"]` to
-   `[portals]` in its `config.toml`, and run `portals sync`. Read the compiled
-   `.helen/skills/compiled/boyscouting/SKILL.md` from start to end, because that is what an agent
-   gets. A trial in a clone passed that repository's checks on 2026-12-29, with an earlier version
-   of #108. Nobody has repeated it since.
+   `[portals]` in its `config.toml`, and run `portals sync`. In the clone, 0.2.16 compiled the skill
+   with the real extension, `check` and `just wiki-lint` passed, and the text read well from start to
+   end. The whole `just preflight` has not run with a compiled skill.
 
 6. **Mark the step in the other skills**, if the user likes the result. A skill can be compiled only
    when its step that reads the extension is between `<!-- block:<skill>.extension -->` markers.
-   Only `boyscouting` has them. As of 2026-12-30, `nixos-configs` has 25 extensions, and
-   `portals sync` can read the text of each one.
+   Only `boyscouting` has them. As of 2026-12-30, `nixos-configs` has 25 extensions.
 
 ## What the user decided
 
@@ -86,6 +111,10 @@ rounds of review. Three things caused this:
 
 A finding is a reason to hold a merge when the pull request causes it. When `experimental` has the
 same problem, put it on a list for the user.
+
+**The trial came too late.** Five pull requests were merged before anybody synced `experimental`
+into `nixos-configs`. When a change touches `scripts/helen.py` or a hook, run the trial before the
+merge.
 
 ## Small things that are open
 
