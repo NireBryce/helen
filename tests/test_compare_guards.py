@@ -194,6 +194,11 @@ class CompareTest(unittest.TestCase):
         keys = {self.tool.key_of(rows) for rows in (
             [row], [other], [row, other], [(*row[:2], ("deny", "This permanently"), ("", ""))])}
         self.assertEqual(len(keys), 4)
+        # Nor does it excuse the loss of one more reason.
+        first, second, third = (letter * 40 for letter in "abc")
+        every = ("ask", "\n\nAlso: ".join([first, second, third]))
+        self.assertNotEqual(*(self.tool.key_of([(*row[:2], every, ("ask", now))])
+                              for now in (f"{first}\n\nAlso: {second}", first)))
 
     def test_the_paths_have_no_word_of_the_guard(self):
         """In a text, the guard took the folder `clean` for the word of `git clean`."""

@@ -314,8 +314,10 @@ def scripts_here(repo):
 
 def key_of(rows):
     """Names these weaker answers, without the parts of a reason that can differ."""
-    parts = sorted([command, where, before[0], after[0], before[1][:REASON_START],
-                    after[1][:REASON_START]] for command, where, before, after in rows)
+    def starts(reason):
+        return [part[:REASON_START] for part in reason.split("\n\nAlso: ")]
+    parts = sorted([command, where, before[0], after[0], starts(before[1]), starts(after[1])]
+                   for command, where, before, after in rows)
     return hashlib.sha256(json.dumps(parts).encode()).hexdigest()[:10]
 
 
