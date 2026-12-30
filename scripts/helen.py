@@ -2926,7 +2926,9 @@ class PortalPlan:
                           if folder.is_relative_to(target.compiled)
                           and (folder.is_symlink() or folder.is_file() and folder not in gone)}
                 if path.is_dir() and not path.is_symlink() and any(
-                        inside not in gone | emptied and CACHE not in inside.parts
+                        inside not in emptied and CACHE not in inside.parts
+                        and (inside not in gone
+                             or inside.is_dir() and not inside.is_symlink())
                         for inside in [path, *path.rglob("*")]):
                     found.add(path)
         return sorted(str(path.relative_to(target.top)) for path in found)

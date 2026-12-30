@@ -154,6 +154,11 @@ The key `skills` is optional, and so is `agents`. The skill has to be in the lis
 top of the file, and it needs an extension. helen refuses a skill that does not mark the
 step that reads it. So far, only `boyscouting` does.
 
+The compiled skill is in another folder than the extension, so `portals sync` changes the relative
+links of the extension. It changes `[text](path)` on one line, and `[label]: path` on a line of
+its own. It leaves other forms as they are, such as a link over two lines, `[label]: path` in a
+list or a quote, and HTML, so do not use a relative path in those.
+
 ## Share portals from your own repository
 
 helen compiles its own `AGENTS.md` too, and a fork of helen can do the same:

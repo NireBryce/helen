@@ -732,6 +732,18 @@ class CompiledSkillTest(PortalsBase):
         self.sync()
         self.assertEqual(compiled.read_text(), text)
 
+    def test_an_empty_folder_in_place_of_a_file_to_remove(self):
+        self.ok("sync", "--all")
+        place = self.folder / "skills/compiled/one/SKILL.md"
+        place.unlink()
+        place.mkdir()
+        self.configure_skills("")
+        self.fails("so sync does not touch it", "portals", "sync", "--force")
+        self.assertTrue((self.folder / "skills/compiled/one/scripts/run.py").is_file())
+        place.rmdir()
+        self.sync("--force")
+        self.assertFalse((self.folder / "skills/compiled/one").exists())
+
     def test_a_file_in_place_of_a_folder(self):
         self.ok("sync")
         write(self.folder / "skills/compiled/one", "mine\n")
