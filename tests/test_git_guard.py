@@ -429,6 +429,8 @@ class GitGuardPreToolUse(GuardCase):
                 f'bash -c "\\$({lost})"', "bash -c '$(git -C \"my repo\" checkout -- tracked.txt)'",
                 "X='$(git -C \"my repo\" checkout -- tracked.txt)' make",
                 f'source <(echo "{lost}")', f'. <(echo "{lost}")', f'ssh h "$(echo "{lost}")"',
+                f'sudo -u me A=1 sh -c "$(echo "{lost}")"', f'timeout 5 bash -c "$(echo "{lost}")"',
+                f'find . -exec sh -c "$(echo "{lost}")" \\;',
                 "sudo git -C 'my repo' checkout + -- tracked.txt"):
             with self.subTest(cmd):
                 self.assertDeny(self.script, cmd, "tracked.txt", cwd=top)
@@ -451,6 +453,8 @@ class GitGuardPreToolUse(GuardCase):
                     f'MSG="$(echo "{lost}")"; make; git commit -m "$MSG"',
                     f'git commit -m "$(echo "{lost}")" | sed s/a/b/',
                     f'echo "$(echo "{lost}")" | tee log; make',
+                    f'npm run watch -- --note "$(echo "{lost}")"',
+                    f'time make bash NOTE="$(echo "{lost}")"',
                     f'make title="$(printf "{lost}")"', f'git grep -ne"FOO {lost}"',
                     f'echo "it\'s"\necho "{lost}"'):
             with self.subTest(cmd):
@@ -493,9 +497,10 @@ class GitGuardPreToolUse(GuardCase):
         stopped = re.search(r"#: on: PreToolUse Bash (\d+)", (
             ROOT / "hooks/git-guard/git-guard-pretooluse.sh").read_text())[1]
         self.assertLess(int(limit), int(stopped))
-        payload = json.dumps(bash_payload("git status " * 60000)).encode()
-        code = ("import sys; sys.path.insert(0, sys.argv[1]); import git_guard; "
-                "git_guard.ANSWER_LIMIT = 1; git_guard.main()")
+        payload = json.dumps(bash_payload("git status")).encode()
+        code = ("import sys, time; sys.path.insert(0, sys.argv[1]); import git_guard; "
+                "git_guard.ANSWER_LIMIT = 1; git_guard.decide = lambda _: time.sleep(30); "
+                "git_guard.main()")
         done = subprocess.run([sys.executable, "-c", code, str(self.script.parent)],
                               input=payload, capture_output=True, timeout=60, env=hook_env())
         self.assertIn("NOT checked", done.stdout.decode(), done.stderr)

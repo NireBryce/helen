@@ -814,6 +814,10 @@ MOST_STARTS = 100
 READ_LIMIT = 6
 # They run what they get as a word.
 SHELLS = {"sh", "bash", "dash", "ksh", "zsh", "fish", "eval", "source", "su", "ssh", "watch"}
+# They start the program that comes after them and their options.
+STARTERS = {"sudo", "doas", "env", "command", "exec", "nohup", "time", "timeout", "nice", "ionice",
+            "stdbuf", "setsid", "xargs", "builtin"}
+EXEC = ("-exec", "-execdir", "-ok", "-okdir")
 CAN_LOSE = re.compile(r"\b(?:reset|checkout|checkout-index|restore|switch|clean|rm|mv|stash|push|"
                       r"branch|worktree|remote|update-ref|read-tree|reflog|gc)\b")
 TOO_LONG = "found the command too long to check in time"
@@ -884,14 +888,13 @@ def steps_of(command, depth=3, printed_runs=False):
     words, steps, texts = command.words, [], [*command.data]
     # A shell runs the words that `$(...)` prints for it. For another program, they are words.
     code = steps_of_texts(command.code, depth, Line.kind_of(command) == "data" and printed_runs
-                          or bool(words) and words[0].text == "."
-                          or any(word.text.split("/")[-1] in SHELLS for word in words))
+                          or starts_a_shell(words))
     if words and words[0].sure and words[0].text == "cd":
         return [*code, ("cd", words[1:])]
     spaced = [position for position, word in enumerate(words)
               if not word.text or re.search(r"\s", word.text)]
     # `find` can have several commands, and each one ends at `;` or `{} +`.
-    found = any(word.text in ("-exec", "-execdir", "-ok", "-okdir") for word in words)
+    found = any(word.text in EXEC for word in words)
     ends = [position for position, word in enumerate(words) if found and (
         word.text == ";" or word.text == "+" and words[position - 1].text == "{}")]
     seen = skipped = 0
@@ -929,6 +932,28 @@ def steps_of_texts(texts, depth, printed_runs):
         if any(kind != "cd" for kind, _ in found):
             steps.append(("text", found))
     return steps
+
+
+def starts_a_shell(words):
+    """Whether one of SHELLS is where the name of a program goes: at the start, after a
+    program such as `sudo` with its options, or after `-exec`."""
+    texts = [word.text for word in words]
+    if any(before in EXEC and text.split("/")[-1] in SHELLS
+           for before, text in zip(texts, texts[1:])):
+        return True
+    after_option = False
+    for text in texts:
+        name = text.split("/")[-1]
+        if name in SHELLS or text == ".":
+            return True
+        if text.startswith("-"):
+            after_option = True
+        elif after_option or name in STARTERS or ASSIGNMENT.match(text) \
+                or re.fullmatch(r"[\d.]+[smhd]?", text):
+            after_option = False        # the value of an option, or the time of `timeout`
+        else:
+            return False
+    return False
 
 
 def substitution_of(text):
@@ -1094,9 +1119,9 @@ def may_discard(text):
 class Walk:
     """Goes through the git commands in their order, and asks git what each would lose."""
 
-    def __init__(self, folder):
+    def __init__(self, folder, started):
         self.folder = folder    # None when it is not known
-        self.started = time.monotonic()
+        self.started = started  # when the hook started, because reading takes time too
         self.lost = []          # (folder, the lines about it)
         self.unsure = ""        # why a command that discards could not be checked
         self.branch = ""        # why a branch that is moved could lose commits
@@ -1442,7 +1467,8 @@ def decide(payload):
             r"git|reset|checkout|switch|clean|\brm\b|\bmv\b|push|branch|stash|restore|"
             r"worktree|reflog|filter-repo|update-ref|read-tree|\bgc\b", command):
         return None
-    Reader.until = time.monotonic() + READ_LIMIT
+    started = time.monotonic()
+    Reader.until = started + READ_LIMIT
     line = Line(resolved(command))
     gits = list(gits_in(line.steps))
     # `read_text` cannot say where a word ends, so its own gits do not count here.
@@ -1454,7 +1480,7 @@ def decide(payload):
     if unnamed and certain:
         return answer("deny", message, UNNAMED)
     folder = payload.get("cwd") or os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()
-    walk = Walk(folder)
+    walk = Walk(folder, started)
     walk.go(line.steps)
     if walk.lost:
         return deny_dirty(walk.lost)
