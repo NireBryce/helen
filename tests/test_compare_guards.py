@@ -35,7 +35,7 @@ PLANTED = {
     "a program that does not wait": (
         'return "hookEventName" not in payload and "transcriptPath" not in payload',
         "return True"),
-    "a step that is not routine": ("line.count == 1 and is_routine(git)", "True"),
+    "a step that is not routine": ("line.count == 1 and bool(git) and all(", "True or all("),
     "the deletion of a trunk": ("in TRUNKS for arg in git.args)", "in () for arg in git.args)"),
     "--pathspec-from-file": ('any(arg.startswith("--pathspec-from-file") for arg in git.args)', "False"),
 }

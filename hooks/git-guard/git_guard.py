@@ -48,6 +48,7 @@ checks nothing.
 import json
 import os
 import re
+import signal
 import subprocess
 import sys
 import time
@@ -56,6 +57,9 @@ TRUNKS = "@trunks@".split()
 # Claude Code stops the hook after the seconds in its settings, and then runs the command
 # without a check. So ask before that (§23 in helen's lessons).
 TIME_LIMIT = 20
+# Seconds until the hook has to answer. The program that runs it stops it after 30, and then
+# runs the command without an answer.
+ANSWER_LIMIT = 25
 SHOWN = 20
 # git acts on the repository that these name, and not on the one of the folder.
 REPOSITORY_VARIABLES = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE")
@@ -82,8 +86,12 @@ class Command:
         self.words = []
         self.raw = ""           # its text, with the quotes and without a heredoc
         self.data = []          # what it reads: the text of heredocs and `<<<`
+        self.parts = {}         # {the text of a heredoc in `code`: what the shell runs in it}
         self.code = []          # what the shell runs for it: `$(...)`, `<(...)`
+        self.decoded = []       # the texts in `$'...'`, without the escapes
         self.redirected = False
+        self.in_piped_group = False     # `{ ...; } | sh`
+        self.piped = False      # whether the next command reads what it prints
         self.alone = True       # false in a pipe, a group, a loop or the background
 
 
@@ -137,6 +145,28 @@ def after_single_quote(text, position):
     raise Unsure("cannot find where a quote ends")
 
 
+ESCAPES = {"a": "\a", "b": "\b", "e": "\x1b", "E": "\x1b", "f": "\f", "n": "\n", "r": "\r",
+           "t": "\t", "v": "\v"}
+ESCAPE = re.compile(r"\\(?:([0-7]{1,3})|x([0-9a-fA-F]{1,2})|u([0-9a-fA-F]{1,4})"
+                    r"|U([0-9a-fA-F]{1,8})|c(.)|(.))", re.S)
+
+
+def unescaped(text):
+    """What `$'...'` stands for, as "ANSI-C Quoting" in the manual of bash says."""
+    def sign(match):
+        octal, control, other = match[1], match[5], match[6]
+        number = int(octal, 8) & 255 if octal else int(match[2] or match[3] or match[4] or "0", 16)
+        if control or other:
+            return chr(ord(control) & 31) if control else ESCAPES.get(
+                other, other if other in "\\'\"?" else match[0])
+        if (octal or match[2]) and number > 127:
+            return chr(0xDC00 + number)     # one byte, as Python keeps it in a name of a file
+        return chr(number) if number <= sys.maxunicode and not 0xD800 <= number < 0xE000 else "?"
+    # Several bytes can be one character, and bash ends the text at a NUL.
+    return ESCAPE.sub(sign, text).partition("\0")[0].encode(
+        errors="surrogateescape").decode(errors="surrogateescape")
+
+
 def closing(text, position, closer):
     """The place after the `)` or `}` that closes what is open at `position`."""
     opener = {")": "(", "}": "{"}[closer]
@@ -171,14 +201,39 @@ def after_double_quote(text, position):
     raise Unsure("cannot find where a quote ends")
 
 
+def substitutions(text):
+    """What is in each `$(...)` and pair of backticks of a heredoc. The rest is only text."""
+    found, position = [], 0
+    try:
+        while position < len(text):
+            if text[position] == "\\":
+                position += 2
+            elif text.startswith("$(", position):
+                end = closing(text, position + 2, ")")
+                found.append(text[position + 2:end - 1])
+                position = end
+            elif text[position] == "`":
+                end = text.index("`", position + 1)
+                found.append(text[position + 1:end])
+                position = end + 1
+            else:
+                position += 1
+    except (Unsure, ValueError):
+        return [text]
+    return found
+
+
 class Reader:
     """Splits a text into commands. It raises Unsure when the text has no end where the
     shell would look for one."""
+
+    until = float("inf")        # when the guard stops to read texts again; `decide` sets it
 
     def __init__(self, text):
         self.text, self.position = text, 0
         self.commands, self.command, self.start = [], Command(), 0
         self.heredocs = []      # (command, the word that ends it, tabs allowed, quoted)
+        self.opened, self.closed = [], 0    # where the open groups start, and the last one did
         self.grouped = False    # a `(`, a loop or a condition is somewhere in the text
 
     def read(self):
@@ -222,6 +277,12 @@ class Reader:
         if command.words or command.redirected:
             command.alone = command.alone and not joined
             self.commands.append(command)
+        command.piped = operator in ("|", "|&")
+        if command.piped and not command.words:
+            # The end of a group or a loop: each command in it can print into the pipe.
+            for before in self.commands[self.closed:]:
+                before.in_piped_group = True
+        self.group(operator)
         self.command = Command()
         self.command.alone = not joined
 
@@ -230,8 +291,18 @@ class Reader:
         if not words and word.sure and word.text in RESERVED:
             self.grouped = True
             self.start = self.position
+            self.group(word.text)
             return
+        if not words and word.sure and word.text in ("for", "case", "select"):
+            self.group(word.text)
         words.append(word)
+
+    def group(self, sign):
+        """Remember where a group or a loop starts and ends."""
+        if sign in ("(", "{", "for", "while", "until", "if", "case", "select"):
+            self.opened.append(len(self.commands))
+        elif sign in (")", "}", "done", "fi", "esac"):
+            self.closed = self.opened.pop() if self.opened else 0
 
     def redirect(self, sign):
         command = self.command
@@ -255,6 +326,7 @@ class Reader:
             # With a plain word at its start, the shell runs what is in `$(...)`.
             if not quoted and re.search(r"\$\(|`", body):
                 command.code.append(body)
+                command.parts[body] = substitutions(body)
         self.heredocs, self.start = [], self.position
 
     def word(self):
@@ -281,6 +353,15 @@ class Reader:
                 found.append(text[self.position + 1:end - 1])
                 bare.append("_")
                 self.position = end
+            elif text.startswith("$'", self.position):
+                end = after_single_quote(text, self.position + 2)
+                found.append(unescaped(text[self.position + 2:end - 1]))
+                self.command.decoded.append(found[-1])
+                bare.append("_")
+                self.position, sure = end, False
+            elif text.startswith('$"', self.position):
+                # The same text in the language of the user.
+                self.position, sure = self.position + 1, False
             elif sign == '"':
                 part, certain = self.double_quoted()
                 found.append(part)
@@ -774,49 +855,245 @@ def text_words(text):
 
 # So many words `git` in one command are looked at. Each one reads the rest of the command.
 MOST_GITS = 50
+# So often the guard goes on after a line that it cannot read. Each time reads the rest.
+MOST_STARTS = 100
+# Seconds after which the guard does not start to read a text again.
+READ_LIMIT = 6
+# They run what they get as a word.
+SHELLS = {"sh", "bash", "dash", "ksh", "zsh", "fish", "eval", "source", "su", "ssh", "watch"}
+# They start the program that comes after them and their options. The letters are the options
+# with a value in the next word.
+STARTERS = {"sudo": "CDghpRrTtUu", "doas": "Cu", "env": "Cu", "command": "", "exec": "a",
+            "nohup": "", "time": "fo", "timeout": "ks", "nice": "n", "ionice": "cnpPu",
+            "stdbuf": "eio", "setsid": "", "xargs": "adEILnPs", "builtin": ""}
+EXEC = ("-exec", "-execdir", "-ok", "-okdir")
+# The subcommands that can lose something, and those that need one of these options for it.
+LOSES = (r"(?:reset|restore|clean|checkout|checkout-index|read-tree|update-ref|reflog|filter-\w+|"
+         r"stash\s+(?:drop|clear|pop)|remote\s+set-url)\b")
+LOSES_WITH = r"(?:push|branch|switch|rm|mv|worktree|gc)\b"
+LOSING = re.compile(r"\s(?:-\w*[DfMC]|--(?:force|del|mirror|prune|discard)|[+:]\w|remove\b)")
+# The same after `git` and its options, in a line that the guard cannot read.
+WRITTEN = re.compile(r"\bgit(?:\s+-\S+(?:\s+(?:'[^']*'|\"[^\"]*\"))?)*\s+(?:(" + LOSES + ")|"
+                     + LOSES_WITH + ")")
+# So much of such a line is looked at.
+MOST_OF_A_LINE = 2000
+TOO_LONG = "found the command too long to check in time"
+NOT_READ = "could not read all of the command"
 
 
-def shell_steps(text, depth=3):
-    """The `cd` and git commands in a text, read as the shell reads it. [] when it is no shell
-    command. None of them is certain."""
-    try:
-        commands = read_commands(text)
-    except Unsure:
-        return []
+def can_lose(text):
+    """Whether the words of a command have a subcommand that can lose something."""
+    return bool(re.search(r"\b" + LOSES, text)
+                or (re.search(r"\b" + LOSES_WITH, text) and LOSING.search(text)))
+
+
+def needs_reading(text):
+    """Whether a line has a git command that can lose something, with a word that is empty or
+    has a space, which `read_text` cannot follow."""
+    for line in text.replace("\\\n", " ").split("\n"):
+        # A quote in a text in a text is written as several, such as `'"'"'`.
+        line = re.sub(r"['\"\\]{3,}", "'", line)
+        found = WRITTEN.search(line[:MOST_OF_A_LINE])
+        if not found or not (found[1] or LOSING.search(line, found.start())):
+            continue
+        rest = line[found.start():]
+        if "\\ " in rest or any(not word[1:-1] or re.search(r"\s", word)
+                                for word in re.findall(r"'[^']*'|\"[^\"]*\"", rest)):
+            return True
+    return False
+
+
+def readable_commands(text):
+    """(the commands in a text that can be read, whether the guard got to its end). A shell
+    runs the lines before the one that it cannot read, and a text can be code of another
+    language, so this goes on after such a line."""
+    found, complete = [], True
+    for _ in range(MOST_STARTS):
+        if time.monotonic() > Reader.until:
+            break
+        reader = Reader(text)
+        try:
+            return found + reader.read(), complete
+        except Unsure:
+            found += reader.commands
+        # At the start of the text is the command that cannot be read.
+        start = reader.start or text.find("\n") + 1 or len(text)
+        if not reader.start:
+            complete = complete and not needs_reading(text[:start])
+        text = text[start:]
+        if not text:
+            return found, complete
+    return found, complete and not needs_reading(text)
+
+
+def code_of(command):
+    """What the shell runs for a command, without the rest of a heredoc."""
+    return [part for code in command.code for part in command.parts.get(code, [code])]
+
+
+def feeds_a_program(commands, kinds, position):
+    """Whether a later command of the same pipe can run what this one prints."""
+    if commands[position].in_piped_group and "other" in kinds[position + 1:]:
+        return True
+    while commands[position].piped and position + 1 < len(commands):
+        position += 1
+        if kinds[position] == "other":
+            return True
+    return False
+
+
+def shell_steps(text, depth=3, printed_runs=False):
+    """The `cd` and git commands in a text, read as the shell reads it. None of them is
+    certain. `printed_runs` is whether another program can run what the text prints."""
+    commands, complete = readable_commands(text)
+    steps = [] if complete else [("unread", NOT_READ)]
     kinds = [Line.kind_of(command) for command in commands]
-    return [step for command, kind in zip(commands, kinds)
-            # What only prints or searches runs nothing, unless something could read it.
-            if kind != "data" or "other" in kinds for step in steps_of(command, depth)]
+    for position, (command, kind) in enumerate(zip(commands, kinds)):
+        runs = printed_runs or feeds_a_program(commands, kinds, position)
+        # What only prints or searches runs nothing, unless something could read it.
+        if kind != "data" or runs or "other" in kinds:
+            steps += steps_of(command, depth, runs)
+        else:
+            steps += steps_of_texts(code_of(command), depth, runs)
+    return steps
 
 
-def steps_of(command, depth=3):
+def steps_of(command, depth=3, printed_runs=False):
     """The `cd` commands, and the git commands that `read_text` cannot read because a word is
     empty or has a space, such as `-C 'my repo'`. The others would only be found twice."""
-    words, steps, texts = command.words, [], [*command.data, *command.code]
+    words, steps, texts = command.words, [], [*command.data]
+    # A shell runs the words that `$(...)` prints for it. For another program, they are words.
+    code = steps_of_texts(code_of(command), depth, Line.kind_of(command) == "data" and printed_runs
+                          or starts_a_shell(words))
     if words and words[0].sure and words[0].text == "cd":
-        return [("cd", words[1:])]
-    last = max((position for position, word in enumerate(words)
-                if not word.text or re.search(r"\s", word.text)), default=-1)
-    seen = 0
+        return [*code, ("cd", words[1:])]
+    spaced = [position for position, word in enumerate(words)
+              if not word.text or re.search(r"\s", word.text)]
+    # `find` can have several commands, and each one ends at `;` or `{} +`.
+    found = any(word.text in EXEC for word in words)
+    ends = [position for position, word in enumerate(words) if found and (
+        word.text == ";" or word.text == "+" and words[position - 1].text == "{}")]
+    seen = skipped = 0
+    # A command that only sets variables runs nothing by itself. Its words are read with the
+    # names, so `X=cd a; git ...` is a command, and the message in `X=git ...` is not.
+    sets = words and (words[0].text in ("export", "declare", "local", "readonly", "typeset")
+                      or all(ASSIGNMENT.match(word.text) for word in words))
     for position, word in enumerate(words):
-        if word.sure and re.search(r"(?:^|/)git$", word.text) and seen < MOST_GITS:
+        if position < skipped:
+            continue
+        if word.sure and re.search(r"(?:^|/)git$", word.text):
             seen += 1
-            git = Git(words[position + 1:], sure=False, quoted=True)
-            if last > position:
+            if seen > MOST_GITS:
+                continue
+            end = next((end for end in ends if end > position), len(words))
+            git = Git(words[position + 1:end], sure=False, quoted=True)
+            if any(position < place < end for place in spaced):
                 steps.append(("git", git))
             if git.name in GIT_DATA:
-                # The rest is a message, a pattern or a name. A value of an option is not.
-                texts += [re.sub(r"^[\w.-]+=!", "", option.text) for option in git.options
-                          if re.search(r"\s", option.text)]
-                break
-        elif re.search(r"\s", word.text):
-            # An alias is one word, such as `alias.x=!git ...`.
-            texts.append(re.sub(r"^[\w.-]+=!", "", word.text))
-    for text in texts if depth else ():
-        inner = shell_steps(text, depth - 1)
-        if any(True for _ in gits_in(inner)):
-            steps.append(("text", inner))
+                # The rest is a message, a pattern or a name.
+                texts += programs_of(git)
+                skipped = end
+        elif re.search(r"\s", word.text) \
+                and substitution_of(word.text) not in command.code:
+            texts.append(word.text)
+    if seen > MOST_GITS and can_lose(" ".join(word.text for word in words)):
+        steps.append(("unread", NOT_READ))
+    # The caller gives `read_text` what is written, where `\\ngit` looks like one word.
+    code += [("text", list(read_text(decoded))) for decoded in command.decoded]
+    return steps + code + steps_of_texts(texts, depth, printed_runs, named=not sets)
+
+
+def steps_of_texts(texts, depth, printed_runs, named=True):
+    """The steps of each text that a program gets, if there is a git command in it. `named` is
+    whether what comes after a name such as `--exec=` is a text too."""
+    steps = []
+    for text in texts:
+        if not depth:
+            steps += [("unread", NOT_READ)] if needs_reading(text) else []
+            continue
+        known = []
+        for reading in readings(text) if named else [re.sub(r"^[\w.-]+=!", "", text)]:
+            found = shell_steps(reading, depth - 1, printed_runs)
+            # Nothing says which reading is right, and one can lose what another does not.
+            if any(kind != "cd" for kind, _ in found) and shown(found) not in known:
+                known.append(shown(found))
+                steps.append(("text", found))
     return steps
+
+
+def shown(steps):
+    """The words of some steps, to compare them."""
+    return [shown(step) if kind == "text" else step.shown if kind == "git" else
+            [word.text for word in step] if kind == "cd" else step for kind, step in steps]
+
+
+def starts_a_shell(words):
+    """Whether one of SHELLS is where the name of a program goes: at the start, after a
+    program such as `sudo` with its options, or after `-exec`."""
+    texts = [word.text for word in words]
+    if any(before in EXEC and text.split("/")[-1] in SHELLS
+           for before, text in zip(texts, texts[1:])):
+        return True
+    # `flock f sh -c`, and `"$SHELL" -c`.
+    if any((name.split("/")[-1] in SHELLS or not word.sure) and re.fullmatch(r"-[a-z]*c", after)
+           for name, word, after in zip(texts, words, texts[1:])):
+        return True
+    with_value, is_value = "", False
+    for text in texts:
+        name = text.split("/")[-1]
+        if is_value:
+            is_value = False
+        elif name in SHELLS or text == ".":
+            return True
+        elif text.startswith("-"):
+            is_value = len(text) == 2 and text[1] in with_value
+        elif name in STARTERS:
+            with_value = STARTERS[name]
+        elif not ASSIGNMENT.match(text) and not re.fullmatch(r"[\d.]+[smhd]?", text):
+            return False                # and not the time of `timeout`
+    return False
+
+
+def substitution_of(text):
+    """The code of a word that is only `$(...)`, also after the name of a variable, or None.
+    `code` of the command has it too, unless quotes keep it for another program."""
+    text = re.sub(r"^\w+\+?=", "", text)
+    try:
+        return text[2:-1] if text.startswith("$(") and closing(text, 2, ")") == len(text) else None
+    except Unsure:
+        return None
+
+
+def readings(text):
+    """What is left of a text without the name of an option, a setting or a variable at its
+    start, as in `--exec=git ...`, `alias.x=!cd ...` and `-xgit ...`, and then the text."""
+    if re.match(r"-*(?:message|msg|note|notes|title|body|description|subject|comment|reason|"
+                r"summary|text|desc|details|label|caption|content)=",
+                text, re.I):
+        return [text]               # it is for a person
+    named = re.match(r"(?:[\w.-]+\+?=)*!?", text).end()
+    return [*([text[named:]] if named else []),
+            *([text[2:]] if re.match(r"-[A-Za-z]\S", text) else []), text]
+
+
+# The options of a command in GIT_DATA that start a program. git takes the start of a long name
+# too, if no other option has it.
+PROGRAMS = {"push": r"--(?:e|rece)[a-z-]*", "fetch": r"--upl[a-z-]*", "grep": r"--op[a-z-]*"}
+
+
+def programs_of(git):
+    """The texts with a space that a git command of GIT_DATA can run: the values of git's own
+    options, and of the options in PROGRAMS."""
+    found, name = [option.text for option in git.options], PROGRAMS.get(git.name)
+    for word, following in zip(git.words, [*git.words[1:], None]) if name else ():
+        value = re.match(name + "=(.*)", word.text, re.S)
+        # In a group such as `-nO`, a letter that takes a value itself ends the group.
+        pager = git.name == "grep" and re.match(r"-[^\WABCefm]*O(.+)", word.text, re.S)
+        if value or pager:
+            found.append((value or pager)[1])
+        elif following and re.fullmatch(name, word.text):
+            found.append(following.text)
+    return [text for text in found if re.search(r"\s", text)]
 
 
 def gits_in(steps):
@@ -841,26 +1118,32 @@ class Line:
             commands = read_commands(text)
         except Unsure as why:
             self.odd, self.loose = f"{why}", text
-            self.read(text)
+            self.read_shell(text)
             self.count = 2
             return
         self.count = len(commands)
         kinds = [self.kind_of(command) for command in commands]
         runs_data = "other" in kinds
         loose = []
-        for command, kind in zip(commands, kinds):
+        for position, (command, kind) in enumerate(zip(commands, kinds)):
+            runs = feeds_a_program(commands, kinds, position)
             if kind == "other" or (kind == "data" and runs_data):
                 text = "\n".join([command.raw, *command.data])
                 loose.append(text)
-                self.steps += steps_of(command)
+                self.steps += steps_of(command, printed_runs=runs)
                 self.read(text)
+                loose += command.decoded
+                self.texts += command.decoded
             elif kind == "cd":
                 self.steps.append(("cd", command.words[1:]))
             elif kind == "git":
                 self.add_git(command, loose)
             for code in command.code if kind != "other" else ():
                 loose.append(code)
-                self.read_shell(code)
+                # `read` comes last, because a `cd` that it finds counts for what follows.
+                self.steps += steps_of_texts(command.parts.get(code, [code]), 4,
+                                             runs and kind == "data")
+                self.read(code)
             if not self.odd and not self.is_certain(command, kind):
                 self.odd = (f"'{command.raw}' is outside the plain 'cd <path>' / 'git [-C "
                             "<path>] <subcommand> <args>' shapes the guard can follow")
@@ -870,11 +1153,9 @@ class Line:
         self.texts.append(text)
         self.steps += read_text(text)
 
-    def read_shell(self, text):
-        """A text that a shell can get. An alias is one word, such as `alias.x=!git ...`."""
-        inner = shell_steps(re.sub(r"^[\w.-]+=!", "", text))
-        if any(True for _ in gits_in(inner)):
-            self.steps.append(("text", inner))
+    def read_shell(self, text, printed_runs=False):
+        """A text that a shell can get."""
+        self.steps += steps_of_texts([text], 4, printed_runs)
         self.read(text)
 
     @staticmethod
@@ -895,15 +1176,16 @@ class Line:
         for text in command.data:
             loose.append(text)
             self.read_shell(text)
-        if git.options or git.name not in GIT_DATA:
-            for word in command.words:
-                if re.search(r"\s", word.text):
-                    loose.append(word.text)
-                    # After `commit`, a word is a message, also when git has options.
-                    if git.name not in GIT_DATA or any(word is option for option in git.options):
-                        self.read_shell(word.text)
-                    else:
-                        self.read(word.text)
+        # After `commit`, a word is a message, also when git has options.
+        programs = [word.text for word in command.words if re.search(r"\s", word.text)] \
+            if git.name not in GIT_DATA else programs_of(git)
+        for text in programs:
+            loose.append(text)
+            self.read_shell(text)
+        for word in git.words if git.options and git.name in GIT_DATA else ():
+            if re.search(r"\s", word.text):
+                loose.append(word.text)
+                self.read(word.text)
 
     @staticmethod
     def is_certain(command, kind):
@@ -944,9 +1226,9 @@ def may_discard(text):
 class Walk:
     """Goes through the git commands in their order, and asks git what each would lose."""
 
-    def __init__(self, folder):
+    def __init__(self, folder, started):
         self.folder = folder    # None when it is not known
-        self.started = time.monotonic()
+        self.started = started  # when the hook started, because reading takes time too
         self.lost = []          # (folder, the lines about it)
         self.unsure = ""        # why a command that discards could not be checked
         self.branch = ""        # why a branch that is moved could lose commits
@@ -968,7 +1250,7 @@ class Walk:
         names, and takes no lock."""
         left = TIME_LIMIT - (time.monotonic() - self.started)
         if left <= 0:
-            raise Unsure("found the command too long to check in time")
+            raise Unsure(TOO_LONG)
         environment = {name: value for name, value in os.environ.items()
                        if name not in REPOSITORY_VARIABLES}
         try:
@@ -978,9 +1260,11 @@ class Walk:
                 stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL,
                 env=environment, timeout=left)
         except subprocess.TimeoutExpired:
-            raise Unsure("found the command too long to check in time") from None
+            raise Unsure(TOO_LONG) from None
         except OSError:
             return None
+        except ValueError:          # a character that no name of a file can have
+            raise Unsure("cannot read the name of a file or a folder") from None
         return None if done.returncode else done.stdout.decode(errors="replace")
 
     def commit(self, folder, name, kind="commit"):
@@ -995,6 +1279,9 @@ class Walk:
                 return          # enough to deny it
             if kind == "cd":
                 self.change_folder(step)
+                continue
+            if kind == "unread":
+                self.unsure = step
                 continue
             if kind == "text":
                 folder = self.folder
@@ -1242,8 +1529,8 @@ def reasons_to_ask(line, walk):
         if git or (line.loose and all(re.search(pattern, line.loose, re.M)
                                      for pattern in patterns)):
             # In a text, it is not certain that this is all that runs.
-            routine = not reasons and line.count == 1 and is_routine(git) \
-                and not (git and git.quoted)
+            routine = not reasons and line.count == 1 and bool(git) and all(
+                is_routine(other) and not other.quoted for other in gits if fits(other))
             reasons.append(reason)
     return reasons, routine and len(reasons) == 1
 
@@ -1289,6 +1576,8 @@ def decide(payload):
             r"git|reset|checkout|switch|clean|\brm\b|\bmv\b|push|branch|stash|restore|"
             r"worktree|reflog|filter-repo|update-ref|read-tree|\bgc\b", command):
         return None
+    started = time.monotonic()
+    Reader.until = started + READ_LIMIT
     line = Line(resolved(command))
     gits = list(gits_in(line.steps))
     # `read_text` cannot say where a word ends, so its own gits do not count here.
@@ -1300,7 +1589,7 @@ def decide(payload):
     if unnamed and certain:
         return answer("deny", message, UNNAMED)
     folder = payload.get("cwd") or os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()
-    walk = Walk(folder)
+    walk = Walk(folder, started)
     walk.go(line.steps)
     if walk.lost:
         return deny_dirty(walk.lost)
@@ -1308,7 +1597,7 @@ def decide(payload):
         or may_discard(line.loose)
     if discards:
         walk.unsure = walk.unsure or line.odd or inherited()
-    elif not walk.unsure.endswith("in time"):
+    elif walk.unsure not in (TOO_LONG, NOT_READ):
         walk.unsure = ""
     moved = next(filter(None, map(moved_branch, gits)), None)
     if moved and not walk.branch and (line.odd or inherited()):
@@ -1328,14 +1617,34 @@ def decide(payload):
     return answer(decision, f"⚠️  DESTRUCTIVE GIT COMMAND: {reason}", reason)
 
 
+class OutOfTime(Exception):
+    """The guard has to answer now, because the hook is stopped soon."""
+
+
+def stop_reading(*_):
+    raise OutOfTime(TOO_LONG)
+
+
+def stop_the_clock():
+    """An answer that is there must not be lost."""
+    if hasattr(signal, "SIGALRM"):
+        signal.alarm(0)
+
+
 def main():
+    if hasattr(signal, "SIGALRM"):
+        signal.signal(signal.SIGALRM, stop_reading)
+        signal.alarm(ANSWER_LIMIT)
     payload = json.loads(sys.stdin.buffer.read().decode(errors="replace"))
     try:
         found = decide(payload) if isinstance(payload, dict) else None
+        stop_the_clock()
     except Exception as error:  # An error here must not look like a clean check.
+        stop_the_clock()
         reason = (f"git-guard stopped with an error ({type(error).__name__}: {error}), so this "
                   "command was NOT checked for destructive git actions. Confirm what it does.")
-        found = answer("ask", f"⚠️  {reason}", reason)
+        waits = not isinstance(payload, dict) or asks_hold(payload)
+        found = answer("ask" if waits else "deny", f"⚠️  {reason}", reason)
     if found:
         sys.stdout.buffer.write((json.dumps(found, ensure_ascii=False) + "\n").encode(
             errors="replace"))
