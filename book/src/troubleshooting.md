@@ -19,6 +19,8 @@ helen prints these messages about skills:
 | Message | Cause | What to do |
 | --- | --- | --- |
 | `needs exactly one of` | there is no `config.toml`, or both `.helen/` and `.agents/.helen/` have one | write one, or delete one of the two |
+| `so there is nothing to copy` | the repository has `source = "here"` in `[portals]`, and takes nothing from helen | run `portals sync` |
+| `this is a checkout of helen` | `add` would copy a skill of helen into helen | edit the skill in `plugins/`, or name another repository with `--repo` |
 | `no lock.json; run sync` | nobody has run `sync` in this repository | run `sync` from a helen checkout |
 | `refusing to overwrite:` | somebody edited a file that `sync` wrote | run `git diff` to read the edit. To keep it, move it to an extension, a setting or [helen](../../wiki/guides/changing-a-shared-file.md). Then run `sync --force` |
 | `refusing to replace what can be newer:` | `sync` would write an older version, or `add` would replace a skill of yours that is not older than helen's | compare the two. Put what helen lacks in an extension or in [helen](../../wiki/guides/changing-a-shared-file.md), then use `--force`. See [Versions](how-it-works.md#versions) |
@@ -66,7 +68,7 @@ helen prints these messages about workflows, templates, hooks, rules and checks:
 | `REVIEW …` | your text and helen's differ, and helen cannot tell which one should stay | this is no error. Settle it with [`portals decide`](portals.md#when-your-text-and-helens-differ) |
 | `portal …: edit …` | somebody edited the portal in `AGENTS.md` | make the change in the file that the message names. Then run `portals sync --force`, which replaces the edit |
 | `the edit is outside every portal` | somebody added text to `AGENTS.md` between or after the portals | put the text in a local portal |
-| `changed since the last sync: portal …` | somebody changed, added or deleted a local portal | run `portals sync` |
+| `changed since the last sync: portal …` | somebody changed, added or deleted a local portal, or a shared one in the repository that has it | run `portals sync` |
 | `there is no portal named …` | the list `agents` has a name that neither helen nor `portals/local/` has | correct the name, or write the local portal |
 | `is in no file: list …` | there is a local portal that no list has, so its text would be missing | add it to `agents` or `after`, or delete it |
 | `helen's portal has no rule …` | `drop` or `after` names a rule that helen does not have, or does not have any more | choose one of the rules in the message |

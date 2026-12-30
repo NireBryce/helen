@@ -20,9 +20,11 @@ send a change, and what happens to it afterwards.
    [`AGENTS.md`](AGENTS.md) has the rules for every change.
 3. If you changed a file that helen shares, such as a skill, run `python3 scripts/stamp.py
    update`.
-4. Open a pull request to `experimental`. Say what was wrong or missing, what you changed, and
+4. If you change `AGENTS.md`, edit the files in `.helen/portals/local/` or `portals/` that it is
+   compiled from, and run `python3 scripts/helen.py portals sync`.
+5. Open a pull request to `experimental`. Say what was wrong or missing, what you changed, and
    how you tested it. If an agent wrote the change, say so in the first line.
-5. Leave "Allow edits from maintainers" on. The maintainer can then add a fix to your branch,
+6. Leave "Allow edits from maintainers" on. The maintainer can then add a fix to your branch,
    and you do not have to make it.
 
 helen is public, so keep host names, account names, addresses and secrets out of your change.

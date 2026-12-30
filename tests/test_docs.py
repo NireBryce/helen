@@ -157,10 +157,12 @@ class BookTest(unittest.TestCase):
         sources = section(text, "## Sources")
         for kind in self.helen.KINDS.values():
             self.assertRegex(text, rf"\| `\[{kind.name}\]` \| `{kind.listing}` \|")
-            # A kind without `find` comes only from helen, and has no key for a source.
+            # A kind without `find` comes only from helen, or from the repository itself.
             self.assertEqual(set(kind.defaults) - {kind.listing, "pins"},
-                             first_cells(sources) & set(kind.defaults) if kind.find else set())
+                             first_cells(sources) & set(kind.defaults) if kind.find
+                             else {"source"})
             self.assertEqual(wrong_defaults(sources, kind.defaults), [])
+        self.assertIn('source = "here"', self.chapters["portals.md"])
         self.assertLessEqual({"skills", "source", "ref"},
                              first_cells(section(text, "## `config.toml`")))
 

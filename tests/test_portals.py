@@ -134,7 +134,7 @@ class CompileTest(PortalsBase):
                 ('agents = ["about", "about", "style"]\n', {}, "portal about starts twice"),
                 ('agents = ["about", "style"]\n[portals.about]\nx = "y"\n', {},
                  "is for a portal that helen does not have"),
-                ('agents = ["about"]\nsource = "me/mine"\n', {}, "takes only agents")):
+                ('agents = ["about"]\nref = "main"\n', {}, "takes only agents, source")):
             with self.subTest(message=message):
                 self.table(table)
                 for name, text in extra.items():
@@ -399,6 +399,89 @@ class DecideTest(PortalsBase):
         self.fails("run portals check", "portals", "decide", "style.dates", "local")
 
 
+class HereTest(PortalsBase):
+    """helen itself, whose shared portals are in the same repository."""
+
+    def setUp(self):
+        super().setUp()
+        write(self.repo / "portals/style.md", STYLE)
+        write(self.repo / "portals/other.md", STYLE.replace("style", "other"))
+        self.table('source = "here"\nagents = ["about", "style"]\n')
+
+    def test_it_needs_no_commit_and_makes_no_copy(self):
+        self.assertIn("2 portal(s) from this repository", self.sync())
+        self.assertIn('<!-- block:style source="portals/style.md" -->', self.agents())
+        self.assertIn("Work lands on main.", self.agents())
+        self.assertFalse((self.folder / "portals/shared").exists())
+        lock = self.lock()
+        self.assertNotIn("commit", lock)
+        self.assertEqual(list(lock["shared"]), ["style"])
+        os.rename(self.source, self.tmp / "gone")
+        self.check()
+        self.assertNotIn("wrote", self.sync("--update"))
+
+    def test_sync_makes_no_copy_of_helen_in_helen(self):
+        self.sync()
+        self.ok("check")
+        for args in ((), ("--all",), ("--update", "--force")):
+            self.fails("nothing to copy. Run portals sync", "sync", *args)
+        self.assertFalse((self.folder / "helen.py").exists())
+        self.assertFalse((self.folder / "lock.json").exists())
+        write(self.repo / "scripts/helen.py", "")
+        write(self.repo / "plugins/plug/skills/one/SKILL.md", "x\n")
+        self.fails("this is a checkout of helen", "add", "one")
+        self.assertFalse((self.folder / "lock.json").exists())
+        # sync removes what it copied before.
+        write(self.folder / "lock.json", '{"files": {}}')
+        self.assertIn("synced 0 skill(s)", self.ok("sync"))
+        for name in ("lock.json", "helen.py"):
+            (self.folder / name).unlink()
+        # With files of another kind, there is something to copy.
+        config = self.folder / "config.toml"
+        config.write_text(config.read_text() + "[rules]\nrules = []\n")
+        self.fails("no lock.json; run sync", "check")
+
+    def test_a_shared_portal_that_changed_without_a_sync(self):
+        self.sync()
+        write(self.repo / "portals/style.md", STYLE.replace("Work lands", "All work lands"))
+        self.fails("changed since the last sync: portal style in portals; run portals sync",
+                   "portals", "check")
+        self.sync()
+        self.assertIn("All work lands", self.agents())
+        self.check()
+        # Nobody uses this one here.
+        write(self.repo / "portals/other.md", "x\n")
+        self.check()
+
+    def test_an_edit_names_the_file_in_portals(self):
+        self.sync()
+        write(self.repo / "AGENTS.md", self.agents().replace("Work lands", "It lands"))
+        self.fails("edit .helen/portals/local/style.md, or portals/style.md", "portals", "check")
+
+    def test_a_rule_that_is_replaced_and_changes(self):
+        self.local("style.dates", OWN_DATES)
+        self.sync()
+        write(self.repo / "portals/style.md", STYLE.replace(DATES, "- Write dates.\n"))
+        self.assertIn("REVIEW  style.dates", self.sync())
+        self.assertIn(OWN_DATES, self.agents())
+
+    def test_a_change_to_helen_as_the_source(self):
+        self.sync()
+        self.table('agents = ["about", "style"]\n')
+        self.assertIn("from helen", self.sync())
+        lock = self.lock()
+        self.assertTrue(lock["commit"])
+        self.assertIn("updated", lock)
+        self.assertNotIn("shared", lock)
+        self.check()
+
+    def test_what_does_not_fit(self):
+        self.fails("--from is for a source that is a repository", "portals", "sync", "--from",
+                   str(self.source))
+        self.table('source = "me/mine"\nagents = ["about", "style"]\n')
+        self.fails('source is "helen" or "here"', "portals", "sync")
+
+
 class SharedPortalsTest(unittest.TestCase):
     """The files in portals/."""
 
@@ -422,17 +505,11 @@ class SharedPortalsTest(unittest.TestCase):
                                        for rule in rules)]
                 self.assertEqual(outside, [])
 
-    def test_helens_own_agents_md_has_the_same_rules(self):
-        """helen's AGENTS.md is not compiled yet, so its rules could differ from the portal."""
-        helen = load(HELEN)
-        text = (ROOT / "portals/write-plainly.md").read_text()
-        own = set(helen.passages((ROOT / "AGENTS.md").read_text()))
-        for name, portal in helen.portals_in(text).items():
-            if name == "write-plainly.intro":
-                # helen's own text names files of helen here.
-                continue
-            with self.subTest(rule=name):
-                self.assertLessEqual(set(helen.passages(helen.text_in(text, portal))), own)
+    def test_helens_own_agents_md_is_compiled(self):
+        """After a change to portals/ or .helen/portals/local/, run `helen.py portals sync`."""
+        done = subprocess.run(["python3", str(HELEN), "portals", "check", "--repo", str(ROOT)],
+                              capture_output=True, text=True)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
 
 
 if __name__ == "__main__":

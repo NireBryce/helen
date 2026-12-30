@@ -83,7 +83,9 @@ on GitHub, or from files in your own repository. Choose with these keys in `[act
 | `ref` | `"main"` | the branch or tag of the other repository. When `source` is `"helen"`, the `ref` at the top of `config.toml` is used |
 | `trusted` | `[]` | repositories of other owners that you accept files from, as `owner/name` |
 
-Portals come only from helen, so `[portals]` has none of these keys.
+Portals come only from helen, so `[portals]` has neither `ref` nor `trusted`. Its `source` is
+`"helen"`, or [`"here"`](portals.md#share-portals-from-your-own-repository) in helen itself and
+in a fork.
 
 `[actions]` also has the key [`pins`](workflows.md#versions-of-actions).
 
