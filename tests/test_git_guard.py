@@ -85,6 +85,8 @@ def make_repo(prefix="guard-repo-"):
     """A throwaway git repo with one commit; caller removes it."""
     repo = pathlib.Path(tempfile.mkdtemp(prefix=prefix))
     git(repo, "-c", "init.defaultBranch=main", "init", "-q")
+    # git tidies up in the background after a commit, and a copy of the folder fails then.
+    git(repo, "config", "maintenance.auto", "false")
     (repo / "tracked.txt").write_text("a\n")
     git(repo, "add", "tracked.txt")
     git(repo, "-c", "user.email=t@t", "-c", "user.name=t", "commit",
