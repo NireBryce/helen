@@ -2460,7 +2460,7 @@ def moved_text(text, old, new):
     lines, fenced, title = [], fence_lines(text), True
 
     def moved(before, path, after):
-        if re.match(r"[a-z][a-z0-9+.-]*:|[#/]", path):
+        if re.match(r"[A-Za-z][A-Za-z0-9+.-]*:|[#/]", path):
             return before + path + after
         path, mark, part = path.partition("#")
         return before + os.path.relpath(old / path, new) + mark + part + after
@@ -2503,15 +2503,19 @@ def with_code(line, change):
 def fence_lines(text):
     """The numbers of the lines in blocks of code, also in a list or a quote, for the text
     without blank lines at its edges."""
-    found, fence = set(), ""
-    for number, line in enumerate(bare(text), 1):
-        line = re.sub(r"^(?:[ \t>]|[-*+] |\d+[.)] )*", "", line)
+    found, fence, quoted = set(), "", False
+    for number, whole in enumerate(bare(text), 1):
+        before = re.match(r"(?:[ \t>]|[-*+] |\d+[.)] )*", whole)[0]
+        if quoted and ">" not in before:
+            # A block of code ends with its quote, also without a closing fence.
+            fence = ""
+        line = whole.lstrip(" \t") if fence and not quoted else whole[len(before):]
         if fence:
             found.add(number)
             if re.fullmatch(rf" {{0,3}}{re.escape(fence[0])}{{{len(fence)},}}[ \t]*", line):
                 fence = ""
         elif opened := FENCE.match(line):
-            fence = opened[1]
+            fence, quoted = opened[1], ">" in before
             found.add(number)
     return found
 
@@ -2543,6 +2547,10 @@ def agents_file(top):
     return str(place.relative_to(os.path.realpath(top)))
 
 
+def can_run(path):
+    return bool(path.stat().st_mode & 0o100)
+
+
 class ManagedPortals(Managed):
     """[portals], whose files are helen's copies of the shared portals and AGENTS.md."""
 
@@ -2567,6 +2575,10 @@ class ManagedPortals(Managed):
             if name not in self.target.skills:
                 sys.exit(f"[portals] skills: {name} is not in `skills` at the top of config.toml")
         self.repository = self.lock.get("repository") or repository_name(self.target)
+
+    def source_of(self, shown):
+        """The file in skills/remote/ from which sync makes this file of a compiled skill."""
+        return self.target.remote / (self.target.top / shown).relative_to(self.target.compiled)
 
     def skill_files(self):
         """{path from the top: bytes} of the compiled skills, from what is in the repository."""
@@ -2864,7 +2876,8 @@ class PortalPlan:
         top = self.managed.target.top
         return {shown: content for shown, content in self.skills.items()
                 if (top / shown).is_symlink() or not (top / shown).is_file()
-                or (top / shown).read_bytes() != content}
+                or (top / shown).read_bytes() != content
+                or can_run(top / shown) != can_run(self.managed.source_of(shown))}
 
     def given_up_skills(self):
         """The names of the skills that sync compiled before, and does not any more."""
@@ -3024,7 +3037,7 @@ def cmd_portals_sync(args):
         (top / shown).unlink(missing_ok=True)
         print(f"removed {shown}, which is not listed any more")
         for folder in (top / shown).parents:
-            if folder == managed.target.folder:
+            if folder == managed.target.folder or folder.is_symlink():
                 break
             if folder.is_dir():
                 if any(path.name != CACHE for path in folder.iterdir()):
@@ -3037,8 +3050,8 @@ def cmd_portals_sync(args):
             # Writing through it would change the file that it leads to (§21).
             path.unlink()
         path.write_bytes(content)
-        if content.startswith(b"#!"):
-            path.chmod(path.stat().st_mode | 0o111)
+        mode = path.stat().st_mode & ~0o111
+        path.chmod(mode | 0o111 if can_run(managed.source_of(shown)) else mode)
         print(f"wrote {shown}")
     for name, text in plan.adopted.items():
         write_changed(top, plan.portals.path_of("local", name), text)

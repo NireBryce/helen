@@ -584,6 +584,7 @@ class CompiledSkillTest(PortalsBase):
                  "[a](<../../../my docs/d.md>)": "my docs/d.md"}
         same = ["[^1]: See the page.", "[Note]: See the page first.", "Run `x`: [n]: y.md",
                 "- Text:\n\n    ```md\n    [a](b.md)\n    ```", "> ```md\n> [a](b.md)\n> ```",
+                "```\n> ```\n[b](b.md)\n```", "[C](HTTPS://example.invalid/z)",
                 "`[x](y.md)` and ``[x](`y`.md)``", "[h](#part)", "[m](mailto:x@example.invalid)"]
         write(self.extension, "\n\n".join([*lines, *same]) + "\n")
         self.ok("sync", "--all")
@@ -644,6 +645,33 @@ class CompiledSkillTest(PortalsBase):
         (self.folder / "skills/compiled/one/SKILL.md").mkdir(parents=True)
         self.fails("so sync does not touch it", "portals", "sync", "--force")
         self.assertFalse((self.repo / "AGENTS.md").exists())
+
+    def test_a_quote_ends_its_block_of_code(self):
+        write(self.extension, "> ```\n> x\n\n# After [k](k.md)\n")
+        self.ok("sync", "--all")
+        self.assertIn("\n## After [k](../../extensions/k.md)\n", self.skill())
+
+    def test_a_script_keeps_its_right_to_run(self):
+        """git and `sync` keep it too, also for a file without `#!`."""
+        self.ok("sync")
+        remote = self.folder / "skills/remote/one/scripts/run.py"
+        script = self.folder / "skills/compiled/one/scripts/run.py"
+        for mode in (0o755, 0o644):
+            remote.chmod(mode)
+            self.assertIn("wrote .helen/skills/compiled/one/scripts/run.py", self.sync())
+            self.assertEqual(script.stat().st_mode & 0o111, mode & 0o111)
+            self.assertNotIn("wrote", self.sync())
+
+    def test_shared_portals_behind_a_link(self):
+        self.ok("sync", "--all")
+        shared = self.folder / "portals/shared"
+        shared.rename(self.repo / "elsewhere")
+        shared.symlink_to("../../elsewhere")
+        config = self.folder / "config.toml"
+        config.write_text(config.read_text().split("[portals]")[0] + "[portals]\nagents = []\n")
+        self.sync("--force")
+        self.assertTrue(shared.is_symlink())
+        self.assertEqual(list((self.repo / "elsewhere").iterdir()), [])
 
     def test_a_file_in_place_of_a_folder(self):
         self.ok("sync")
