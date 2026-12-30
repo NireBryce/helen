@@ -382,7 +382,8 @@ class GitGuardPreToolUse(GuardCase):
         lost = "git -C 'my repo' checkout -- tracked.txt"
         for cmd in (f"sudo {lost}", f'bash -c "{lost}"', f"bash <<'EOF'\n{lost}\nEOF",
                     f"echo $({lost})", f'git submodule foreach "{lost}"',
-                    f'git -c alias.x="!{lost}" x', "sudo git -C my\\ repo restore tracked.txt",
+                    f'git -c alias.x="!{lost}" x', f'sudo git -c alias.x="!{lost}" x',
+                    f'sudo git -c alias.x="!{lost}" status', "sudo git -C my\\ repo restore tracked.txt",
                     'bash -c "git -C \'my repo\' clean -fd; ' + lost + '"',
                     'sudo bash -c "bash -c \\"' + lost + '\\""',
                     "bash -c \"cd /tmp; git -C '" + f"{top}/my repo' reset --hard\"",
@@ -409,6 +410,8 @@ class GitGuardPreToolUse(GuardCase):
         lost = "git -C 'my repo' checkout -- tracked.txt"
         for cmd in (f'echo "{lost}"', f'grep -rn "{lost}" docs', f'git commit -m "docs: {lost}"',
                     f'git -c user.name=a commit -m "docs: {lost}"',
+                    f'sudo git -c user.name=a commit -m "docs: {lost}"',
+                    f'env A=1 git --no-pager log --grep "{lost}"',
                     f'sudo git commit -m "docs: {lost}"', "sudo git -C 'my repo' status",
                     f'bash -c "echo {lost}"', f"make a  # {lost}",
                     "sudo git -C 'my repo' log --grep 'git reset x'"):

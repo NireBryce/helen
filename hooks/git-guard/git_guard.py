@@ -804,8 +804,11 @@ def steps_of(command, depth=3):
             git = Git(words[position + 1:], sure=False, quoted=True)
             if last > position:
                 steps.append(("git", git))
-            if not git.options and git.name in GIT_DATA:
-                break               # the rest is a message, a pattern or a name
+            if git.name in GIT_DATA:
+                # The rest is a message, a pattern or a name. A value of an option is not.
+                texts += [re.sub(r"^[\w.-]+=!", "", option.text) for option in git.options
+                          if re.search(r"\s", option.text)]
+                break
         elif re.search(r"\s", word.text):
             # An alias is one word, such as `alias.x=!git ...`.
             texts.append(re.sub(r"^[\w.-]+=!", "", word.text))
