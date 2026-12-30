@@ -157,7 +157,9 @@ step that reads it. So far, only `boyscouting` does.
 The compiled skill is in another folder than the extension, so `portals sync` changes the relative
 links of the extension. It changes `[text](path)` on one line, and `[label]: path` on a line of
 its own. It leaves other forms as they are, such as a link over two lines, `[label]: path` in a
-list or a quote, and HTML, so do not use a relative path in those.
+list or a quote, and HTML, so do not use a relative path in those. It changes no block of code
+between fences, and no code between backticks on one line. Put an example of a link in one of
+these, because it also changes a link in code that is only indented.
 
 ## Share portals from your own repository
 

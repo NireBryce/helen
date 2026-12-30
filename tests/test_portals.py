@@ -741,6 +741,14 @@ class CompiledSkillTest(PortalsBase):
         self.sync()
         self.assertEqual(compiled.read_text(), text)
 
+    def test_a_file_that_the_skill_does_not_have_any_more(self):
+        self.ok("sync", "--all")
+        (self.folder / "skills/remote/one/scripts/run.py").unlink()
+        self.fails("changed since the last sync: skill one", "portals", "check")
+        self.sync()
+        self.assertFalse((self.folder / "skills/compiled/one/scripts").exists())
+        self.ok("portals", "check")
+
     def test_an_empty_folder_in_place_of_a_file_to_remove(self):
         self.ok("sync", "--all")
         place = self.folder / "skills/compiled/one/SKILL.md"

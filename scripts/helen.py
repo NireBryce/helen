@@ -2277,7 +2277,8 @@ the repository that you are changing. It can differ from the one that this file 
 - **It is `{repository}`:** follow the text from the heading "{title}" to the end of this file,
   where it differs from the rest.
 - **It is another repository:** ignore everything from that heading to the end of this file, also
-  what is under other headings. Read whichever of these exists, and follow it where it differs from this file:
+  what is under other headings. Read whichever of these exists, and follow it where it differs
+  from this file:
   - `<top>/.helen/skills/extensions/{name}.md`
   - `<top>/.agents/.helen/skills/extensions/{name}.md`
 
@@ -2688,6 +2689,9 @@ class ManagedPortals(Managed):
                  if files.get(shown) != hashlib.sha256(content).hexdigest()
                  or ((self.target.top / shown).is_file()
                      and can_run(self.target.top / shown) != can_run(self.source_of(shown)))}
+        # A file that the skill does not have any more, and sync would remove.
+        stale |= {Path(shown).relative_to(compiled).parts[0] for shown in files
+                  if shown not in wanted and Path(shown).is_relative_to(compiled)}
         found += [f"changed since the last sync: skill {name} or its extension; run portals sync"
                   for name in sorted(stale)]
         # An agent reads these through the link of the skill.
