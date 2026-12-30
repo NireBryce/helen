@@ -395,6 +395,71 @@ class GitGuardPreToolUse(GuardCase):
         self.assertAsk(self.script, "bash -c \"cd 'my repo' && git checkout -- tracked.txt\"",
                        cwd=top)
 
+    def test_where_a_text_can_hold_a_folder_with_a_space(self):
+        top = self.spaced()
+        lost = "git -C 'my repo' checkout -- tracked.txt"
+        for cmd in (
+                # What the shell runs for a command that only prints, or for `cd`.
+                f'bash -c "echo \\$({lost})"', f"echo $(echo $({lost}))",
+                f'bash -c "cd \\$({lost})"', f"bash <<'EOF'\ncat \"$({lost})\"\nEOF",
+                # After the name of an option, a setting or a variable.
+                f'git rebase --exec="{lost}" main', f'git rebase -x"{lost}" main',
+                f'git -c core.pager="{lost}" log', f'git -c core.sshCommand="{lost}" fetch',
+                f'X="{lost}" make', f'su -c"{lost}"', f'su --command="{lost}"',
+                f'GIT_EDITOR="{lost}" git commit', f'bash -c "X=echo {lost}"',
+                # A program that `push` and `fetch` start.
+                f'git fetch --upload-pack "{lost}" origin', f'git push --exec="{lost}" origin',
+                f'sudo git push --receive-pack="{lost}" origin', f'git grep -O"{lost}" x',
+                # The second command of `find`.
+                f"find . -exec git add 'a b' \\; -exec {lost} \\;",
+                f"find . -exec git add {{}} + -exec {lost} \\;",
+                # After a line that the guard cannot read.
+                f"bash <<'EOF'\n(( mask = 1 << 2 ))\n{lost}\nEOF",
+                f"(( mask = 1 << 2 ))\n{lost}", f'bash -c "{lost}\necho it\'s"',
+                f"node <<'EOF'\n// don't\nexecSync(\"{lost}\")\nEOF",
+                # What is printed for a shell, and a text with escapes.
+                f'bash -c "echo \\"{lost}\\"" | sh', f'sh -c "$(echo "{lost}")"',
+                "bash -c $'git -C \\'my repo\\' checkout -- tracked.txt'",
+                "bash -c $'cd /tmp\\ngit -C \\x27" + f"{top}/my repo" + "\\x27 checkout .'",
+                f'bash -c $"{lost}"'):
+            with self.subTest(cmd):
+                self.assertDeny(self.script, cmd, "tracked.txt", cwd=top)
+
+    def test_a_text_that_only_mentions_a_folder_with_a_space(self):
+        top = self.spaced()
+        lost = "git -C 'my repo' checkout -- tracked.txt"
+        for cmd in (f'git push -o "{lost}" origin', f'git log --grep="{lost}"',
+                    f'bash -c "echo \\"{lost}\\"" | tee log', f'gh pr create --title="{lost}"',
+                    f'find . -exec git commit -m "{lost}" \\;',
+                    f'echo "it\'s"\necho "{lost}"'):
+            with self.subTest(cmd):
+                self.assertPass(self.script, cmd, cwd=top)
+
+    def test_too_many_commands_to_read(self):
+        many = "sudo " + "git " * 60 + "-C 'my repo' checkout -- x"
+        self.assertAsk(self.script, many, "too long to check in time")
+        # What it can read after that still counts.
+        self.assertDeny(self.script, f"{many}; sudo git -C 'my repo' checkout -- tracked.txt",
+                        "tracked.txt", cwd=self.spaced())
+
+    def test_a_text_with_many_lines_that_cannot_be_read_is_read_in_time(self):
+        lines = "// it's git\n" * 5000
+        start = time.monotonic()
+        self.assertPass(self.script, f"node <<'EOF'\n{lines}EOF")
+        self.assertAsk(self.script, f"node <<'EOF'\n{lines}git reset --hard\nEOF")
+        self.assertLess(time.monotonic() - start, 10)
+
+    def test_a_trunk_after_another_branch_that_is_deleted(self):
+        """Where nobody waits for an ask, only a routine step may ask."""
+        for cmd, decision in (("git push origin --delete x", "ask"),
+                              ("bash -c 'git push origin --delete x'", "ask"),
+                              ("bash -c 'git push origin --delete x; "
+                               "git push origin --delete main'", "deny")):
+            with self.subTest(cmd):
+                payload = {**bash_payload(cmd), "hookEventName": "PreToolUse"}
+                given = run_guard(self.script, payload)
+                self.assertEqual(given["hookSpecificOutput"]["permissionDecision"], decision)
+
     def test_what_was_done_in_a_repository_before_another_one(self):
         """The stash comes back, and the last command would discard what was in it."""
         repo, other = self.repo(), self.repo()
