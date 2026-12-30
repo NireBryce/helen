@@ -2904,15 +2904,19 @@ class PortalPlan:
     def blocked(self):
         """What sync never writes to or deletes from: a folder of a compiled skill that is a
         link, because its files are those of another folder, a folder in place of a file, and
-        a file in place of a folder."""
+        a file in place of a folder. A file that sync removes first is in nobody's way."""
         target, found = self.managed.target, set()
+        gone = {target.top / shown for shown in self.removed}
+        emptied = {folder for path in gone for folder in path.parents}
         for shown in [*self.skills, *self.removed]:
             path = target.top / shown
             if path.is_relative_to(target.compiled):
                 found |= {folder for folder in path.parents
                           if folder.is_relative_to(target.compiled)
-                          and (folder.is_symlink() or folder.is_file())}
-                if path.is_dir() and not path.is_symlink():
+                          and (folder.is_symlink() or folder.is_file() and folder not in gone)}
+                if path.is_dir() and not path.is_symlink() and any(
+                        inside not in gone | emptied and CACHE not in inside.parts
+                        for inside in [path, *path.rglob("*")]):
                     found.add(path)
         return sorted(str(path.relative_to(target.top)) for path in found)
 
@@ -2920,7 +2924,7 @@ class PortalPlan:
         """The files at the places of compiled skills that sync did not write."""
         top, owned = self.managed.target.top, self.managed.lock.get("files", {})
         return [shown for shown in self.changed_skills() if shown not in owned
-                and ((top / shown).is_symlink() or (top / shown).exists())]
+                and ((top / shown).is_symlink() or (top / shown).is_file())]
 
     def left_out(self):
         """The passages of the old file that the new one does not have."""

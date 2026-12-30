@@ -645,7 +645,10 @@ class CompiledSkillTest(PortalsBase):
 
     def test_a_folder_in_place_of_a_file(self):
         self.ok("sync")
-        (self.folder / "skills/compiled/one/SKILL.md").mkdir(parents=True)
+        place = self.folder / "skills/compiled/one/SKILL.md"
+        place.mkdir(parents=True)
+        self.fails("so sync does not touch it", "portals", "sync", "--force")
+        write(place / "mine.md", "mine\n")
         self.fails("so sync does not touch it", "portals", "sync", "--force")
         self.assertFalse((self.repo / "AGENTS.md").exists())
 
@@ -701,6 +704,21 @@ class CompiledSkillTest(PortalsBase):
         self.sync("--force")
         self.assertTrue(shared.is_symlink())
         self.assertEqual(list((self.repo / "elsewhere").iterdir()), [])
+
+    def test_a_file_of_a_skill_that_becomes_a_folder(self):
+        """sync wrote the old one, so it can replace it, in both directions."""
+        self.ok("sync", "--all")
+        remote = self.folder / "skills/remote/one/scripts/run.py"
+        compiled = self.folder / "skills/compiled/one/scripts/run.py"
+        text = remote.read_text()
+        remote.unlink()
+        write(remote / "part.py", text)
+        self.sync()
+        self.assertEqual((compiled / "part.py").read_text(), text)
+        shutil.rmtree(remote)
+        write(remote, text)
+        self.sync()
+        self.assertEqual(compiled.read_text(), text)
 
     def test_a_file_in_place_of_a_folder(self):
         self.ok("sync")

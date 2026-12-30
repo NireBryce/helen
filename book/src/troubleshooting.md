@@ -24,7 +24,7 @@ helen prints these messages about skills:
 | `refusing to replace what can be newer:` | `sync` would write an older version, or `add` would replace a skill of yours that is not older than helen's | compare the two. Put what helen lacks in an extension or in [helen](../../wiki/guides/changing-a-shared-file.md), then use `--force`. See [Versions](how-it-works.md#versions) |
 | `edited: …` | somebody edited a file that `sync` wrote | do the same as for `refusing to overwrite:` |
 | `missing: …` | somebody deleted a file that `sync` wrote | run `sync --force`, which writes it again |
-| `not from helen: …` | there is a file in `skills/remote/` that `sync` did not write | move it out of the folder if you need it, because `sync --force` deletes it |
+| `not from helen: …` | there is a file in `skills/remote/` or `skills/compiled/` that `sync` did not write | move it out of the folder if you need it. `sync --force` deletes the ones in `skills/remote/`. Delete one in `skills/compiled/` by hand |
 | `already there and not made by sync:` | your repository has a skill with the same name | run `add <skill>` to replace it. To keep it, move it to `skills/local/` and rename it |
 | `both shared and local: …` | the skill is in the list `skills` and also in `skills/local/` | delete one of the two |
 | `helen has no skill named …` | the name is wrong, or helen got the skill after the commit in your lock file | check the name in [The skills](skills.md), then run `sync --update` |
