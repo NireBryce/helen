@@ -2517,19 +2517,23 @@ def with_code(line, change):
 def fence_lines(text):
     """The numbers of the lines in blocks of code, also in a list or a quote, for the text
     without blank lines at its edges."""
-    found, fence, quoted = set(), "", False
+    found, fence, quoted, most = set(), "", False, 3
     for number, whole in enumerate(bare(text), 1):
         before = re.match(r"(?:[ \t>]|[-*+] |\d+[.)] )*", whole)[0]
         if quoted and ">" not in before:
             # A block of code ends with its quote, also without a closing fence.
             fence = ""
-        line = whole.lstrip(" \t") if fence and not quoted else whole[len(before):]
+        inside = whole[before.rfind(">") + 1:] if quoted else whole
         if fence:
             found.add(number)
-            if re.fullmatch(rf" {{0,3}}{re.escape(fence[0])}{{{len(fence)},}}[ \t]*", line):
+            if re.fullmatch(rf"[ \t]{{0,{most}}}{re.escape(fence[0])}{{{len(fence)},}}[ \t]*",
+                            inside):
                 fence = ""
-        elif opened := FENCE.match(line):
+        elif opened := FENCE.match(whole[len(before):]):
             fence, quoted = opened[1], ">" in before
+            # The end of the block has at most 3 spaces more than the text around the block.
+            around = len(before) - before.rfind(">") - 1
+            most = around + 3 if around > 3 or before.strip(" \t>") else 4 if quoted else 3
             found.add(number)
     return found
 
@@ -2666,7 +2670,9 @@ class ManagedPortals(Managed):
             return [*found, str(stop.code)]
         compiled = self.target.compiled.relative_to(self.target.top)
         stale = {Path(shown).relative_to(compiled).parts[0] for shown, content in wanted.items()
-                 if files.get(shown) != hashlib.sha256(content).hexdigest()}
+                 if files.get(shown) != hashlib.sha256(content).hexdigest()
+                 or ((self.target.top / shown).is_file()
+                     and can_run(self.target.top / shown) != can_run(self.source_of(shown)))}
         found += [f"changed since the last sync: skill {name} or its extension; run portals sync"
                   for name in sorted(stale)]
         # An agent reads these through the link of the skill.
@@ -3015,13 +3021,14 @@ def write_portals_lock(managed, origin, portals, rules, files):
 def cmd_portals_sync(args):
     managed = managed_for(Target(args.repo), args.kind)
     managed.read()
-    if args.force:
-        managed.repository = repository_name(managed.target)
     top, edits = managed.target.top, managed.edited()
     if edits and not args.force:
         sys.exit("refusing to overwrite:\n  " + "\n  ".join(edits)
                  + "\nPut the change in the file that is named, then run portals sync with "
                  "--force")
+    if args.force:
+        # After `edited`, which reads the settings and the lock file again.
+        managed.repository = repository_name(managed.target)
     plan = PortalPlan(managed, args)
     check_not_older(managed, plan.setup, args.force)
     if plan.key() and args.seen != plan.key():

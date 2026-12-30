@@ -586,6 +586,8 @@ class CompiledSkillTest(PortalsBase):
         same = ["[^1]: See the page.", "[Note]: See the page first.", "Run `x`: [n]: y.md",
                 "- Text:\n\n    ```md\n    [a](b.md)\n    ```", "> ```md\n> [a](b.md)\n> ```",
                 "```\n> ```\n[b](b.md)\n```", "[C](HTTPS://example.invalid/z)",
+                "```md\n    ```\n[i](a.md)\n# h\n```",
+                "> ```md\n>     ```\n> [i](a.md)\n> ```",
                 "`[x](y.md)` and ``[x](`y`.md)``", "[h](#part)", "[m](mailto:x@example.invalid)"]
         write(self.extension, "\n\n".join([*lines, *same]) + "\n")
         self.ok("sync", "--all")
@@ -679,11 +681,12 @@ class CompiledSkillTest(PortalsBase):
 
     def test_a_script_keeps_its_right_to_run(self):
         """git and `sync` keep it too, also for a file without `#!`."""
-        self.ok("sync")
+        self.ok("sync", "--all")
         remote = self.folder / "skills/remote/one/scripts/run.py"
         script = self.folder / "skills/compiled/one/scripts/run.py"
         for mode in (0o755, 0o644):
             remote.chmod(mode)
+            self.fails("changed since the last sync: skill one", "check")
             self.assertIn("wrote .helen/skills/compiled/one/scripts/run.py", self.sync())
             self.assertEqual(script.stat().st_mode & 0o111, mode & 0o111)
             self.assertNotIn("wrote", self.sync())
@@ -779,6 +782,11 @@ class CompiledSkillTest(PortalsBase):
         self.assertNotIn("wrote", self.sync())
         self.sync("--force")
         self.assertIn("It is `you/fork`", self.skill())
+        # Also when --force replaces an edit.
+        git(self.repo, "remote", "set-url", "origin", "https://example.com/they/fork")
+        write(self.repo / "AGENTS.md", self.agents().replace("make test", "make check"))
+        self.sync("--force")
+        self.assertIn("It is `they/fork`", self.skill())
 
     def test_what_cannot_be_compiled(self):
         self.ok("sync")
