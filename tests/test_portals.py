@@ -582,7 +582,9 @@ class CompiledSkillTest(PortalsBase):
         lines = {'[a](../../../docs/a.md "T")': "docs/a.md", "[r]: ../../../docs/b.md": "docs/b.md",
                  "[c](c.md#x)": ".helen/skills/extensions/c.md",
                  "[a](<../../../my docs/d.md>)": "my docs/d.md"}
-        same = ["[^1]: See the page.", "`[x](y.md)` and ``[x](`y`.md)``", "[h](#part)", "[m](mailto:x@example.invalid)"]
+        same = ["[^1]: See the page.", "[Note]: See the page first.", "Run `x`: [n]: y.md",
+                "- Text:\n\n    ```md\n    [a](b.md)\n    ```", "> ```md\n> [a](b.md)\n> ```",
+                "`[x](y.md)` and ``[x](`y`.md)``", "[h](#part)", "[m](mailto:x@example.invalid)"]
         write(self.extension, "\n\n".join([*lines, *same]) + "\n")
         self.ok("sync", "--all")
         text = self.skill()
@@ -617,15 +619,54 @@ class CompiledSkillTest(PortalsBase):
         self.assertIn("Do it twice.", self.skill())
 
     def test_a_folder_that_is_a_link(self):
+        """--force does not go through it, neither to write nor to delete."""
         self.ok("sync")
-        place = self.folder / "skills/compiled/one"
+        place, remote = self.folder / "skills/compiled/one", self.folder / "skills/remote/one"
         place.parent.mkdir()
         place.symlink_to("../remote/one")
-        self.fails("already there and not made by sync", "portals", "sync")
+        for args in ((), ("--force",)):
+            self.fails("so sync does not touch it:\n  .helen/skills/compiled/one\n",
+                       "portals", "sync", *args)
+        place.unlink()
+        self.sync()
+        shutil.rmtree(place)
+        place.symlink_to("../remote/one")
+        self.configure_skills("")
+        self.fails("so sync does not touch it", "portals", "sync", "--force")
+        self.assertEqual((remote / "SKILL.md").read_text(), SKILL)
+        self.assertTrue((remote / "scripts/run.py").is_file())
+        place.unlink()
         self.sync("--force")
+        self.ok("check")
+
+    def test_a_folder_in_place_of_a_file(self):
+        self.ok("sync")
+        (self.folder / "skills/compiled/one/SKILL.md").mkdir(parents=True)
+        self.fails("so sync does not touch it", "portals", "sync", "--force")
+        self.assertFalse((self.repo / "AGENTS.md").exists())
+
+    def test_a_file_in_place_of_a_folder(self):
+        self.ok("sync")
+        write(self.folder / "skills/compiled/one", "mine\n")
+        self.fails("so sync does not touch it", "portals", "sync", "--force")
+        self.assertEqual((self.folder / "skills/compiled/one").read_text(), "mine\n")
+
+    def test_a_folder_of_skills_that_is_a_link(self):
+        """The user made that link, and the copies are behind it."""
+        self.ok("sync")
+        (self.folder / "skills").rename(self.repo / "shared-skills")
+        (self.folder / "skills").symlink_to("../shared-skills")
+        self.sync()
+        self.assertTrue((self.folder / "skills").is_symlink())
         self.assertEqual((self.folder / "skills/remote/one/SKILL.md").read_text(), SKILL)
         self.assertIn("Do it twice.", self.skill())
+
+    def test_a_file_that_sync_did_not_write(self):
+        self.ok("sync", "--all")
+        write(self.folder / "skills/compiled/one/__pycache__/x.pyc", "x")
         self.ok("check")
+        write(self.folder / "skills/compiled/one/extra.md", "x\n")
+        self.fails("not from helen: .helen/skills/compiled/one/extra.md", "check")
 
     def test_the_name_of_a_repository_without_a_remote(self):
         git(self.repo, "remote", "remove", "origin")
@@ -690,10 +731,15 @@ class CompiledSkillTest(PortalsBase):
         for line, listed, message in (
                 ('skills = ["gone"]', ("one",), "gone is not in `skills` at the top"),
                 ('skills = ["two"]', ("one", "two"), "two has no extension here"),
-                ('skills = "one"', ("one",), "wrong type")):
+                ('skills = "one"', ("one",), "wrong type"),
+                ('[portals.skills]\nx = "y"', ("one",), "cannot have the name skills")):
             with self.subTest(message=message):
                 self.configure_skills(line, listed)
                 self.fails(message, "portals", "sync")
+        config = self.folder / "config.toml"
+        config.write_text(config.read_text().split("[portals]")[0]
+                          + '[portals]\nagents = ["skills"]\n')
+        self.fails("cannot have the name skills", "portals", "sync")
         write(self.folder / "skills/extensions/two.md", "x\n")
         self.configure_skills('skills = ["two"]')
         self.fails("does not mark the step that reads the extension", "portals", "sync")

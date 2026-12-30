@@ -2459,27 +2459,33 @@ def moved_text(text, old, new):
     level lower, and with the relative links of a file in another folder."""
     lines, fenced, title = [], fence_lines(text), True
 
-    def link(match):
-        path = match[2]
+    def moved(before, path, after):
         if re.match(r"[a-z][a-z0-9+.-]*:|[#/]", path):
-            return match[0]
+            return before + path + after
         path, mark, part = path.partition("#")
-        return match[1] + os.path.relpath(old / path, new) + mark + part + match[3]
+        return before + os.path.relpath(old / path, new) + mark + part + after
+
+    def link(match):
+        return moved(*match.groups())
 
     def with_links(part):
-        # `](path)`, also with a title, `](<my path>)`, and `[label]: path`, which is no
-        # footnote.
+        # `](path)`, also with a title, and `](<my path>)`.
         part = re.sub(r"(\]\()([^)<\s]+)((?:\s+[\"'(][^)]*)?\))", link, part)
-        part = re.sub(r"(\]\(<)([^>\n]+)(>)", link, part)
-        part = re.sub(r"^( {0,3}\[(?!\^)[^\]]+\]:[ \t]+)([^<\s]+)(.*)$", link, part)
-        return re.sub(r"^( {0,3}\[(?!\^)[^\]]+\]:[ \t]+<)([^>\n]+)(>.*)$", link, part)
+        return re.sub(r"(\]\(<)([^>\n]+)(>)", link, part)
     for number, line in enumerate(bare(text), 1):
         if number not in fenced:
             if line.startswith("# ") and title:
                 title = False
                 continue
             line = re.sub(r"^(#{1,5}) ", r"#\1 ", line)
-            line = with_code(line, with_links)
+            # `[label]: path` is the whole line, apart from a title. `[^1]: ` is a footnote.
+            defined = re.fullmatch(r"( {0,3}\[(?!\^)[^\]]+\]:[ \t]+)(?:([^<\s]+)|<([^>]+)>)"
+                                   r"([ \t]+(?:\"[^\"]*\"|'[^']*'|\([^)]*\)))?", line)
+            if defined:
+                line = moved(defined[1] + ("<" if defined[3] else ""), defined[2] or defined[3],
+                             (">" if defined[3] else "") + (defined[4] or ""))
+            else:
+                line = with_code(line, with_links)
         title = title and not line
         lines.append(line)
     return bare("\n".join(lines))
@@ -2495,10 +2501,11 @@ def with_code(line, change):
 
 
 def fence_lines(text):
-    """The numbers of the lines in blocks of code, for the text without blank lines at its
-    edges."""
+    """The numbers of the lines in blocks of code, also in a list or a quote, for the text
+    without blank lines at its edges."""
     found, fence = set(), ""
     for number, line in enumerate(bare(text), 1):
+        line = re.sub(r"^(?:[ \t>]|[-*+] |\d+[.)] )*", "", line)
         if fence:
             found.add(number)
             if re.fullmatch(rf" {{0,3}}{re.escape(fence[0])}{{{len(fence)},}}[ \t]*", line):
@@ -2546,6 +2553,12 @@ class ManagedPortals(Managed):
                      "one does not know. Run sync --update")
 
     def read(self):
+        table = self.table if isinstance(self.table, dict) else {}
+        agents = table.get("agents")
+        if (isinstance(agents, list) and "skills" in agents) \
+                or isinstance(table.get("skills"), dict):
+            sys.exit("a portal cannot have the name skills: that is the list of the skills to "
+                     "compile in [portals]")
         super().read()
         if self.source not in ("helen", HERE):
             sys.exit(f"[portals] source is \"helen\" or \"{HERE}\", and not {self.source!r}")
@@ -2632,8 +2645,13 @@ class ManagedPortals(Managed):
         compiled = self.target.compiled.relative_to(self.target.top)
         stale = {Path(shown).relative_to(compiled).parts[0] for shown, content in wanted.items()
                  if files.get(shown) != hashlib.sha256(content).hexdigest()}
-        return found + [f"changed since the last sync: skill {name} or its extension; run "
-                        "portals sync" for name in sorted(stale)]
+        found += [f"changed since the last sync: skill {name} or its extension; run portals sync"
+                  for name in sorted(stale)]
+        # An agent reads these through the link of the skill.
+        return found + [f"not from helen: {path.relative_to(self.target.top)}"
+                        for path in sorted(self.target.compiled.rglob("*"))
+                        if (path.is_file() or path.is_symlink()) and CACHE not in path.parts
+                        and str(path.relative_to(self.target.top)) not in files]
 
     def findings(self):
         """The findings that nobody has decided. They are no problems."""
@@ -2854,19 +2872,26 @@ class PortalPlan:
         return {Path(shown).relative_to(folder).parts[0] for shown in self.removed
                 if Path(shown).is_relative_to(folder)}
 
-    def links_above(self, shown):
-        """The folders of a compiled skill that are links. Its files would be written to
-        another folder through one, such as the copies in `skills/remote/`."""
-        target = self.managed.target
-        return [folder for folder in (target.top / shown).parents
-                if folder.is_relative_to(target.folder / "skills") and folder.is_symlink()]
+    def blocked(self):
+        """What sync never writes to or deletes from: a folder of a compiled skill that is a
+        link, because its files are those of another folder, a folder in place of a file, and
+        a file in place of a folder."""
+        target, found = self.managed.target, set()
+        for shown in [*self.skills, *self.removed]:
+            path = target.top / shown
+            if path.is_relative_to(target.compiled):
+                found |= {folder for folder in path.parents
+                          if folder.is_relative_to(target.compiled)
+                          and (folder.is_symlink() or folder.is_file())}
+                if path.is_dir() and not path.is_symlink():
+                    found.add(path)
+        return sorted(str(path.relative_to(target.top)) for path in found)
 
     def in_the_way(self):
         """The files at the places of compiled skills that sync did not write."""
         top, owned = self.managed.target.top, self.managed.lock.get("files", {})
-        return [shown for shown in self.skills if self.links_above(shown)
-                or (shown in self.changed_skills() and shown not in owned
-                    and ((top / shown).is_symlink() or (top / shown).exists()))]
+        return [shown for shown in self.changed_skills() if shown not in owned
+                and ((top / shown).is_symlink() or (top / shown).exists())]
 
     def left_out(self):
         """The passages of the old file that the new one does not have."""
@@ -2983,6 +3008,10 @@ def cmd_portals_sync(args):
     if plan.key() and not_in_git(plan.path):
         sys.exit(f"refusing to replace {plan.place}: the last commit does not hold it as "
                  "it is")
+    if plan.blocked():
+        sys.exit("this is a link, or a file or folder in place of the other, so sync does not "
+                 "touch it:\n  "
+                 + "\n  ".join(plan.blocked()) + "\nRemove it, and run portals sync again")
     if plan.in_the_way() and not args.force:
         sys.exit("already there and not made by sync:\n  " + "\n  ".join(plan.in_the_way())
                  + "\nMove what you need out of them. Then run portals sync with --force")
@@ -3001,9 +3030,6 @@ def cmd_portals_sync(args):
                 if any(path.name != CACHE for path in folder.iterdir()):
                     break
                 shutil.rmtree(folder)
-    for shown in plan.skills:
-        for folder in plan.links_above(shown):
-            folder.unlink()
     for shown, content in plan.changed_skills().items():
         path = top / shown
         path.parent.mkdir(parents=True, exist_ok=True)
