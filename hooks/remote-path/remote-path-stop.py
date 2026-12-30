@@ -34,21 +34,25 @@ COMMAND = re.compile(
     + r"(?:[ \t]+(?!-|remote[ \t]+set-url\b)" + WORD + r")?)*)"
     r"[ \t]+remote[ \t]+set-url(?:[ \t]+--?[a-z]+)*[ \t]+['\"]?\w[\w./-]*['\"]?[ \t]+"
     r"(?=" + WORD + r")['\"]?(?:(?P<variable>\$)|[^\s`'\"]*[:/])")
-# `<` is for a placeholder, as in `-C <repo>`.
+# `<` is for a placeholder, as in `-C <repo>`. Another variable than HOME can be empty, and git
+# then takes the folder of the terminal.
 FULL_PATH = re.compile(
-    r"""(?:^|\s)(?:-C[ \t]+|--git-dir[= \t]+)['"]?(?:/|~/|\$HOME/|\$\{HOME\}/|<)""")
-# In a script, both the path and the URL can be variables. Nobody pastes such a line alone.
-# `$PWD` and `$(pwd)` are the folder of the terminal, and name no repository.
-PATH_IN_VARIABLE = re.compile(
-    r"""(?:^|\s)(?:-C[ \t]+|--git-dir[= \t]+)['"]?\$\{?(?!(?:OLD)?PWD\b)[A-Za-z_]""")
+    r"""(?:^|\s)(?:-C[ \t]+|--git-dir[= \t]+)['"]?"""
+    r"(?:/|~(?=/|\s|$)|(?:\$HOME|\$\{HOME\})(?=['\"]?(?:/|\s|$))"
+    r"|<)")
+# The shell stops at `${repo:?}` when the variable is empty. This is for a line of a script, where
+# the URL is a variable too. A terminal can still have the variable from earlier work.
+CHECKED_VARIABLE = re.compile(
+    r"""(?:^|\s)(?:-C[ \t]+|--git-dir[= \t]+)['"]?\$\{(?!(?:OLD)?PWD\b)\w+:\?""")
 # Claude Code writes the message of a hook that stops a turn as an entry of the user.
 FEEDBACK = "Stop hook feedback:"
 REMINDER = (
     "Your reply has a 'git remote set-url' that does not say which repository it changes. If "
     "the user pastes it into the wrong terminal, it changes another repository. Give the "
     "command again with the full path, and say that it replaces the first one: git -C "
-    "/full/path remote set-url <name> <url>. If the text only quotes a command that somebody "
-    "ran before, finish again unchanged.")
+    "/full/path remote set-url <name> <url>. In a script, use ${repo:?}, which cannot be "
+    "empty, and set it to a full path. If the text only quotes a command that somebody ran "
+    "before, finish again unchanged.")
 
 
 def load_entries(path):
@@ -86,7 +90,7 @@ def last_turn(entries):
 def lacks_path(text):
     # A backslash at the end of a line joins it to the next one.
     return any(not FULL_PATH.search(match["options"])
-               and not (match["variable"] and PATH_IN_VARIABLE.search(match["options"]))
+               and not (match["variable"] and CHECKED_VARIABLE.search(match["options"]))
                for match in COMMAND.finditer(text.replace("\\\n", " ")))
 
 
