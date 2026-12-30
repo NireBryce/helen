@@ -4,6 +4,7 @@ import ast
 import json
 import os
 import pathlib
+import shlex
 import shutil
 import subprocess
 import sys
@@ -410,6 +411,7 @@ class GitGuardPreToolUse(GuardCase):
                 # A program that `push` and `fetch` start.
                 f'git fetch --upload-pack "{lost}" origin', f'git push --exec="{lost}" origin',
                 f'sudo git push --receive-pack="{lost}" origin', f'git grep -O"{lost}" x',
+                f'git push --ex="{lost}" origin', f'git grep -nO"{lost}" x',
                 # The second command of `find`.
                 f"find . -exec git add 'a b' \\; -exec {lost} \\;",
                 f"find . -exec git add {{}} + -exec {lost} \\;",
@@ -431,6 +433,10 @@ class GitGuardPreToolUse(GuardCase):
         for cmd in (f'git push -o "{lost}" origin', f'git log --grep="{lost}"',
                     f'bash -c "echo \\"{lost}\\"" | tee log', f'gh pr create --title="{lost}"',
                     f'find . -exec git commit -m "{lost}" \\;',
+                    f'time git commit -m "$(echo "{lost}")"', f'X="$(echo "{lost}")"',
+                    f'MSG="$(echo "{lost}")"; make; git commit -m "$MSG"',
+                    f'git commit -m "$(echo "{lost}")" | sed s/a/b/',
+                    f'make title="$(printf "{lost}")"', f'git grep -ne"FOO {lost}"',
                     f'echo "it\'s"\necho "{lost}"'):
             with self.subTest(cmd):
                 self.assertPass(self.script, cmd, cwd=top)
@@ -441,6 +447,30 @@ class GitGuardPreToolUse(GuardCase):
         # What it can read after that still counts.
         self.assertDeny(self.script, f"{many}; sudo git -C 'my repo' checkout -- tracked.txt",
                         "tracked.txt", cwd=self.spaced())
+
+    def test_a_text_that_is_not_read_to_its_end(self):
+        lost = "git -C 'my repo' checkout -- tracked.txt"
+        nested = lost
+        for _ in range(6):
+            nested = f"bash -c {shlex.quote(nested)}"
+        for cmd in ("bash <<'EOF'\n" + "(( mask = 1 << 2 ))\n" * 200 + f"{lost}\nEOF", nested):
+            with self.subTest(cmd[:40]):
+                self.assertAsk(self.script, cmd, "too long to check in time")
+
+    def test_a_text_without_a_space_in_a_word_is_no_reason_to_ask(self):
+        text = 'git -C "$repo" remote add origin "$url"'
+        for _ in range(6):
+            text = f"bash -c {shlex.quote('echo ' + text)}"
+        lines = "// it's `git -C \"$repo\" remote -v`\n" * 200
+        for cmd in (text, f"node <<'EOF'\n{lines}EOF"):
+            with self.subTest(cmd[:40]):
+                self.assertPass(self.script, cmd)
+
+    def test_reading_has_a_time_limit(self):
+        lines = "x=$(git -C 'a b' checkout ab cd ef gh\n" * 40000
+        start = time.monotonic()
+        self.assertAsk(self.script, f"python3 - <<'EOF'\n{lines}EOF")
+        self.assertLess(time.monotonic() - start, 20)
 
     def test_a_text_with_many_lines_that_cannot_be_read_is_read_in_time(self):
         lines = "// it's git\n" * 5000

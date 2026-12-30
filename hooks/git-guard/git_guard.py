@@ -194,6 +194,8 @@ class Reader:
     """Splits a text into commands. It raises Unsure when the text has no end where the
     shell would look for one."""
 
+    until = float("inf")        # when the guard stops to read texts again; `decide` sets it
+
     def __init__(self, text):
         self.text, self.position = text, 0
         self.commands, self.command, self.start = [], Command(), 0
@@ -804,7 +806,27 @@ def text_words(text):
 MOST_GITS = 50
 # So often the guard goes on after a line that it cannot read. Each time reads the rest.
 MOST_STARTS = 100
+# Seconds to read the command. Together with TIME_LIMIT it is less than the time that the
+# hook has.
+READ_LIMIT = 6
+# They run what they get as a word.
+SHELLS = {"sh", "bash", "dash", "ksh", "zsh", "eval"}
+CAN_LOSE = re.compile(r"\b(?:reset|checkout|checkout-index|restore|switch|clean|rm|mv|stash|push|"
+                      r"branch|worktree|remote|update-ref|read-tree|reflog|gc)\b")
 TOO_LONG = "found the command too long to check in time"
+
+
+def needs_reading(text):
+    """Whether a line has a git command that can lose something, with a word that is empty or
+    has a space, which `read_text` cannot follow."""
+    for line in text.replace("\\\n", " ").split("\n"):
+        found = re.search(r"\bgit\b", line)
+        rest = line[found.end():] if found else ""
+        words = [word[1:-1] for word in re.findall(r"'[^']*'|\"[^\"]*\"", rest)]
+        if CAN_LOSE.search(rest) and ("\\ " in rest or any(
+                not word or re.search(r"\s", word) for word in words)):
+            return True
+    return False
 
 
 def readable_commands(text):
@@ -813,6 +835,8 @@ def readable_commands(text):
     language, so this goes on after such a line."""
     found = []
     for _ in range(MOST_STARTS):
+        if time.monotonic() > Reader.until:
+            break
         reader = Reader(text)
         try:
             return found + reader.read(), True
@@ -823,14 +847,14 @@ def readable_commands(text):
         if not start:
             return found, True
         text = text[start:]
-    return found, False
+    return found, not needs_reading(text)
 
 
 def shell_steps(text, depth=3, printed_runs=False):
     """The `cd` and git commands in a text, read as the shell reads it. None of them is
     certain. `printed_runs` is whether another program can run what the text prints."""
     commands, complete = readable_commands(text)
-    steps = [] if complete or not may_discard(text) else [("unread", TOO_LONG)]
+    steps = [] if complete else [("unread", TOO_LONG)]
     kinds = [Line.kind_of(command) for command in commands]
     for position, (command, kind) in enumerate(zip(commands, kinds)):
         runs = printed_runs or (command.piped and "other" in kinds[position + 1:])
@@ -846,9 +870,9 @@ def steps_of(command, depth=3, printed_runs=False):
     """The `cd` commands, and the git commands that `read_text` cannot read because a word is
     empty or has a space, such as `-C 'my repo'`. The others would only be found twice."""
     words, steps, texts = command.words, [], [*command.data]
-    # A program can run the words that `$(...)` prints for it. A variable does not.
-    code = steps_of_texts(command.code, depth, printed_runs or not (
-        ASSIGNMENT.match(command.raw) or Line.kind_of(command) != "other"))
+    # A shell runs the words that `$(...)` prints for it. For another program, they are words.
+    code = steps_of_texts(command.code, depth, Line.kind_of(command) == "data" and printed_runs
+                          or any(word.text.split("/")[-1] in SHELLS for word in words))
     if words and words[0].sure and words[0].text == "cd":
         return [*code, ("cd", words[1:])]
     spaced = [position for position, word in enumerate(words)
@@ -870,9 +894,9 @@ def steps_of(command, depth=3, printed_runs=False):
                 steps.append(("git", git))
             if git.name in GIT_DATA:
                 # The rest is a message, a pattern or a name.
-                texts += [part.text for part in programs_of(git) if re.search(r"\s", part.text)]
+                texts += programs_of(git)
                 skipped = end
-        elif re.search(r"\s", word.text):
+        elif re.search(r"\s", word.text) and not is_substitution(word.text):
             texts.append(word.text)
     return steps + code + steps_of_texts(texts, depth, printed_runs)
 
@@ -882,14 +906,23 @@ def steps_of_texts(texts, depth, printed_runs):
     steps = []
     for text in texts:
         if not depth:
-            steps += [("unread", TOO_LONG)] if re.search(r"\bgit\b", text) \
-                and may_discard(text) else []
+            steps += [("unread", TOO_LONG)] if needs_reading(text) else []
             continue
         found = max((shell_steps(reading, depth - 1, printed_runs)
                      for reading in readings(text)), key=lambda inner: len(list(gits_in(inner))))
         if any(kind != "cd" for kind, _ in found):
             steps.append(("text", found))
     return steps
+
+
+def is_substitution(text):
+    """Whether a word is only `$(...)`, also after the name of a variable. The code in it is
+    in `code` of the command."""
+    text = re.sub(r"^\w+\+?=", "", text)
+    try:
+        return text.startswith("$(") and closing(text, 2, ")") == len(text)
+    except Unsure:
+        return False
 
 
 def readings(text):
@@ -900,18 +933,24 @@ def readings(text):
             *([text[2:]] if re.match(r"-[A-Za-z]\S", text) else [])]
 
 
+# The options of a command in GIT_DATA that start a program. git takes the start of a long name
+# too, if no other option has it.
+PROGRAMS = {"push": r"--(?:e|rece)[a-z-]*", "fetch": r"--upl[a-z-]*", "grep": r"--op[a-z-]*"}
+
+
 def programs_of(git):
-    """The words of a git command of GIT_DATA that can be the text of a program: the values of
-    git's own options, and what `push`, `fetch` and `grep` start. git takes the start of a
-    long name too."""
-    found = [*git.options]
-    if git.name in ("push", "fetch", "grep"):
-        for word, following in zip(git.words, [*git.words[1:], None]):
-            if re.match(r"--(?:exe|rece|upl|op)[a-z-]*=|-O.", word.text):
-                found.append(word)
-            elif following and re.fullmatch(r"--(?:exe|rece|upl)[a-z-]*", word.text):
-                found.append(following)
-    return found
+    """The texts with a space that a git command of GIT_DATA can run: the values of git's own
+    options, and of the options in PROGRAMS."""
+    found, name = [option.text for option in git.options], PROGRAMS.get(git.name)
+    for word, following in zip(git.words, [*git.words[1:], None]) if name else ():
+        value = re.match(name + "=(.*)", word.text, re.S)
+        # In a group such as `-nO`, a letter that takes a value itself ends the group.
+        pager = git.name == "grep" and re.match(r"-[^\WABCefm]*O(.+)", word.text, re.S)
+        if value or pager:
+            found.append((value or pager)[1])
+        elif following and re.fullmatch(name, word.text):
+            found.append(following.text)
+    return [text for text in found if re.search(r"\s", text)]
 
 
 def gits_in(steps):
@@ -956,7 +995,7 @@ class Line:
                 self.add_git(command, loose)
             for code in command.code if kind != "other" else ():
                 loose.append(code)
-                self.read_shell(code, runs)
+                self.read_shell(code, runs and kind == "data")
             if not self.odd and not self.is_certain(command, kind):
                 self.odd = (f"'{command.raw}' is outside the plain 'cd <path>' / 'git [-C "
                             "<path>] <subcommand> <args>' shapes the guard can follow")
@@ -989,16 +1028,16 @@ class Line:
         for text in command.data:
             loose.append(text)
             self.read_shell(text)
-        programs = programs_of(git)
-        if programs or git.name not in GIT_DATA:
-            for word in command.words:
-                if re.search(r"\s", word.text):
-                    loose.append(word.text)
-                    # After `commit`, a word is a message, also when git has options.
-                    if git.name not in GIT_DATA or any(word is part for part in programs):
-                        self.read_shell(word.text)
-                    else:
-                        self.read(word.text)
+        # After `commit`, a word is a message, also when git has options.
+        programs = [word.text for word in command.words if re.search(r"\s", word.text)] \
+            if git.name not in GIT_DATA else programs_of(git)
+        for text in programs:
+            loose.append(text)
+            self.read_shell(text)
+        for word in git.words if git.options and git.name in GIT_DATA else ():
+            if re.search(r"\s", word.text):
+                loose.append(word.text)
+                self.read(word.text)
 
     @staticmethod
     def is_certain(command, kind):
@@ -1387,6 +1426,7 @@ def decide(payload):
             r"git|reset|checkout|switch|clean|\brm\b|\bmv\b|push|branch|stash|restore|"
             r"worktree|reflog|filter-repo|update-ref|read-tree|\bgc\b", command):
         return None
+    Reader.until = time.monotonic() + READ_LIMIT
     line = Line(resolved(command))
     gits = list(gits_in(line.steps))
     # `read_text` cannot say where a word ends, so its own gits do not count here.
