@@ -56,8 +56,9 @@ prints the words between them as separate events.
 
 ## A rewrapped passage counts as new
 
-`portals sync` finds the day of a passage with `git blame`, which reports the commit that wrapped
-the lines differently as their last change. If that happened in helen, helen's text can look
+`portals` takes two texts that differ only in their wrapping for the same text. When two texts
+differ in their words, it finds the day of each with `git blame`, which reports the commit that
+wrapped the lines differently as their last change. If that happened in helen, helen's text can look
 newer than it is, and the first `portals sync` in a repository takes it.
 
 **Workaround:** read the lines `helen's text is from … and would replace the one here` that

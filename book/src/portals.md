@@ -103,7 +103,8 @@ text and writes everything else. There are four cases:
 
 If helen's version is newer than the one in your old file, `sync` takes helen's, and `compare`
 says so before. The day of a text is that of the newest commit that changed its lines. A line
-that somebody only wrapped differently counts as changed.
+that somebody only wrapped differently counts as changed. Two texts that differ only in their
+wrapping are the same text, and a new wrapping opens no finding and ends no decision.
 
 A finding names both files, the last change of each text, and the difference:
 

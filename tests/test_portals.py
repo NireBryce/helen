@@ -336,6 +336,55 @@ class FindingsTest(PortalsBase):
         self.assertNotIn("REVIEW", self.sync())
 
 
+class ParagraphTest(PortalsBase):
+    """A new wrapping is no new text."""
+
+    def rewrap(self, text):
+        return text.replace("dates as day", "dates\n  as day").replace(
+            "dates in every", "dates\n  in every")
+
+    def test_what_is_the_same(self):
+        helen = load(HELEN)
+        for one, other in (("a b c\n", "a\nb  c\n"), ("- a b\n- c\n", "- a\n  b\n- c\n"),
+                           ("## A\ntext here\n", "## A\n\ntext\nhere\n")):
+            with self.subTest(one=one):
+                self.assertTrue(helen.same_words(one, other))
+        for one, other in (("a b\n", "a c\n"), ("a\n\nb\n", "a b\n"), ("- a\n- b\n", "- a - b\n"),
+                           ("- a\n  - b\n", "- a\n- b\n"), ("## A b\n", "## A\nb\n"),
+                           ("```\na\nb\n```\n", "```\na b\n```\n"),
+                           ("```\n  a\n```\n", "```\na\n```\n"), ("x\n\n    a\n    b\n", "x\n\n    a b\n")):
+            with self.subTest(one=one):
+                self.assertFalse(helen.same_words(one, other))
+
+    def test_a_decision_survives_a_rewrap_here(self):
+        self.replaced()
+        self.change_style(DATES, "- Write absolute dates, with the zone.\n")
+        self.sync("--update")
+        self.ok("portals", "decide", "style.dates", "local")
+        self.local("style.dates", self.rewrap(OWN_DATES))
+        self.assertNotIn("REVIEW", self.sync())
+
+    def test_a_rewrap_in_helen_opens_no_finding(self):
+        self.replaced()
+        self.change_style(DATES, self.rewrap(DATES))
+        self.assertNotIn("REVIEW", self.sync("--update"))
+        self.change_style("every", "each")
+        self.assertIn("REVIEW  style.dates", self.sync("--update"))
+
+    def test_a_lock_file_with_digests_of_lines(self):
+        self.replaced()
+        helen, lock = load(HELEN), self.lock()
+        lock["rules"]["style.dates"].update(helen=helen.text_digest(DATES.rstrip()),
+                                            here=helen.text_digest(OWN_DATES),
+                                            decision="local")
+        write(self.folder / "portals-lock.json", json.dumps(lock))
+        self.assertNotIn("REVIEW", self.sync())
+
+    def test_a_rewrapped_copy_of_helens_text_is_not_needed(self):
+        self.local("style.dates", self.rewrap(DATES))
+        self.assertIn("is the same as helen's text now", self.sync())
+
+
 class DecideTest(PortalsBase):
     def setUp(self):
         super().setUp()

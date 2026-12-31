@@ -26,6 +26,7 @@ mechanism before you change it. The commit in parentheses introduced the decisio
 - [Functions are copied between scripts](#functions-are-copied-between-scripts)
 - [`ship` asks one question](#ship-asks-one-question)
 - [`git-guard` has its own reader of shell commands](#git-guard-has-its-own-reader-of-shell-commands)
+- [`portals` compares paragraphs](#portals-compares-paragraphs)
 
 ## Skills are copied into each repository
 
@@ -113,6 +114,12 @@ of these, because it must not treat a word as final when the shell would still c
 other repositories name it, and it can say that nothing was checked when Python is missing.
 `shell_vars.py` and `heredoc_data.py` stay separate files, because other repositories test
 them.
+
+## `portals` compares paragraphs
+
+Two texts of a rule are compared paragraph by paragraph, so that a new wrapping does not open a
+decision again. The hashes of the files stay hashes of the lines, because a new wrapping changes
+what `sync` writes, and `check` has to report that (2026-12-31).
 
 See also: [lessons-learned.md](lessons-learned.md) · [known-limits.md](known-limits.md)
 · [changing helen](00-INDEX.md)
