@@ -141,7 +141,7 @@ class SkillTest(unittest.TestCase):
     def test_marketplace_lists_every_plugin(self):
         listed = json.loads(
             (ROOT / ".claude-plugin/marketplace.json").read_text())["plugins"]
-        folders = sorted(path.name for path in (ROOT / "plugins").iterdir())
+        folders = sorted(path.name for path in (ROOT / "plugins").iterdir() if path.is_dir())
         self.assertEqual(sorted(entry["name"] for entry in listed), folders)
         for entry in listed:
             manifest = ROOT / entry["source"] / ".claude-plugin/plugin.json"

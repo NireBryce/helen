@@ -102,7 +102,7 @@ class BookTest(unittest.TestCase):
         self.assertEqual(sorted(listed), sorted(set(self.chapters) - {"SUMMARY.md"}))
 
     def test_the_skills_chapter_has_each_skill_under_its_plugin(self):
-        for plugin in sorted((ROOT / "plugins").iterdir()):
+        for plugin in sorted((ROOT / "plugins").glob("*/")):
             with self.subTest(plugin=plugin.name):
                 part = section(self.chapters["skills.md"], f"## {plugin.name}")
                 rows = {match[1]: match[2] for match in re.finditer(
@@ -322,13 +322,14 @@ class ReadmeTest(unittest.TestCase):
 
 
 class NoticeTest(unittest.TestCase):
-    """The README, CONTRIBUTING.md, each chapter and each wiki page say near the top that an
+    """The README, CONTRIBUTING.md, plugins/README.md, each chapter and each wiki page say near the top that an
     LLM wrote them.
     factcheck's check `portals` compares the text with `.agents/blocks/`."""
 
     def pages(self):
         yield "llm-notice-full", ROOT / "README.md"
         yield "llm-notice", ROOT / "CONTRIBUTING.md"
+        yield "llm-notice", ROOT / "plugins/README.md"
         for page in sorted([*(ROOT / "book/src").rglob("*.md"),
                             *(ROOT / "wiki").rglob("*.md")]):
             if page.name != "SUMMARY.md" and not page.is_symlink():
