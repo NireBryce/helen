@@ -29,12 +29,12 @@
     "write-plainly": "739ee9bab7ea9596ac537eb0fa73c0e5dcbf5cf5171b88f259818ef69fb114e6"
   },
   "local": {
-    "chat-and-checks": "4fb8290949c14bb3337d2d2fd9651896f14bfc9519cdfcd1df59f19409174742",
-    "guide": "c5a94eb860a52055c21bb74ad9d67a51f53a31a8c74642a776fafdb9add428ef",
+    "chat-and-checks": "9f98dbb9e868e2928dfb5fd7dfdc5e4cdc6c7eda120e58512725d5163701b5a2",
+    "guide": "b4c4f252d65cd0c26f82c6e274e0067d963fc5fa114643eb4d92b04d0d1a6c5a",
     "old-wording": "64eddb7300fee05207294c31a3978655e178060a08582bf9d42992f617d2d460",
     "write-plainly.intro": "91e526d4e41c2b1b695a3a9941327b622cdb1aae4220ae86142769158e987d3a"
   },
   "files": {
-    "AGENTS.md": "52a1b168d1efb7a9cfe6d60b613bdbc9732100a34fd9d1d9ff0b682f443fa6f3"
+    "AGENTS.md": "448864057de1b9d010d2f3608ceeb15fb2c93c5f0e7dc8652929a3d4d7394c3b"
   }
 }

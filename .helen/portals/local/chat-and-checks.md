@@ -84,5 +84,6 @@ who use helen. `wiki/` has guides, and pages for changing helen.
 - When somebody committed a mistake that a rule would have prevented, add it to
   `wiki/internals/lessons-learned.md` before you end the task (skill `record-a-lesson`).
 - Give the date with each claim about the state of the repo. The book has no dates.
-- Run `factcheck check`, as CI does. If factcheck is not installed, say in your report that
-  you did not run it.
+- Run `scripts/factcheck.sh`, which runs `factcheck check` as CI does and needs no install
+  where there is `nix`, `uvx` or `pipx`. If it exits with 75, say in your report that you did
+  not run factcheck.

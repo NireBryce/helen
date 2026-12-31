@@ -56,7 +56,9 @@ The pilot in `nixos-configs` is merged, and helen compiles its own `AGENTS.md` w
 - **Moving the sections of an existing `AGENTS.md`.** Its position matters little to an agent
   that reads the whole file, and other files cite the headings.
 - **factcheck as a dependency or a flake input of helen.** Either one leaves out some way to
-  install helen. The comment on #75 has the copy that replaces both ideas.
+  install helen. The comment on #75 has the copy that replaces both ideas. This is about
+  what a person who installs helen gets. `nix/flake.nix` has factcheck as an input since
+  2026-12-31, only to check helen itself (the user).
 - **Plugins of factcheck that call it as a command.** factcheck loads them and calls their
   functions. helen itself runs factcheck only as a command.
 

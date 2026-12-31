@@ -51,6 +51,7 @@ below are for changes to helen.
 | `managed-files/portals/` | the shared passages of an `AGENTS.md`, which `helen.py portals sync` compiles with those of a repository |
 | `managed-files/templates/` | the templates for pull requests and issues that `helen.py templates sync` writes |
 | `managed-files/actions/` | the GitHub Actions workflows that `helen.py actions sync` writes, as templates, and `pins.toml`, the version of each action |
+| `nix/`, `scripts/factcheck.sh` | factcheck for checking helen, without an install |
 | `scripts/stamp.py` | sets the version and the date of each skill that changed, and the version of helen |
 | `scripts/compare_guards.py` | compares the answers of `git-guard` with those of the base branch, on generated commands |
 | `scripts/update_pins.py` | finds newer versions of the actions in `pins.toml`, and checks them against security advisories; `.github/workflows/update-pins.yml` runs it each day |
@@ -443,7 +444,8 @@ who use helen. `wiki/` has guides, and pages for changing helen.
 - When somebody committed a mistake that a rule would have prevented, add it to
   `wiki/internals/lessons-learned.md` before you end the task (skill `record-a-lesson`).
 - Give the date with each claim about the state of the repo. The book has no dates.
-- Run `factcheck check`, as CI does. If factcheck is not installed, say in your report that
-  you did not run it.
+- Run `scripts/factcheck.sh`, which runs `factcheck check` as CI does and needs no install
+  where there is `nix`, `uvx` or `pipx`. If it exits with 75, say in your report that you did
+  not run factcheck.
 
 <!-- /block:chat-and-checks -->
