@@ -223,7 +223,7 @@ from pathlib import Path
 
 # The version of everything that helen shares, and its day. `scripts/stamp.py update`
 # changes both, and CI fails when a shared file changed and they did not.
-VERSION = "0.3.4"
+VERSION = "0.3.5"
 VERSION_DATE = "2026-12-31"
 
 CONFIG_DIRS = (".helen", ".agents/.helen")
@@ -2284,8 +2284,56 @@ def bare(text):
     return lines
 
 
+BLOCK_START = re.compile(r"([ \t]*)(?:[-*+]|\d+[.)]|#{1,6}|\|)(?:\s|$)")
+
+
+def paragraphs(text):
+    """[(the paragraph in the form in which two texts are compared, its first line, its last
+    line)], with lines counted from 0. A paragraph, a list item, a heading and a row of a
+    table are each one, however their words are wrapped. Each line of a block of code is one,
+    as it is."""
+    found, fence, open_, verbatim = [], "", False, False
+    for number, line in enumerate(lines_of(text)):
+        words, opened = line.split(), FENCE.match(line.lstrip(" \t"))
+        if fence or opened:
+            found.append((line.rstrip(" \t"), number, number))
+            if not fence:
+                fence = opened[1]
+            elif re.fullmatch(rf"[ \t]*{re.escape(fence[0])}{{{len(fence)},}}[ \t]*", line):
+                fence = ""
+            open_ = False
+            continue
+        if not words or MARKER.match(line):
+            open_ = False
+            continue
+        item = BLOCK_START.match(line)
+        if not open_:
+            # Indented by 4 after a blank line, it can be code, whose lines matter.
+            verbatim = not item and line.startswith(("    ", "\t"))
+        if item or not open_ or verbatim:
+            # The indent of a list item says which list it is in.
+            key = line.rstrip(" \t") if verbatim else (item[1] if item else "") + " ".join(words)
+            found.append((key, number, number))
+        else:
+            key, first, _ = found[-1]
+            found[-1] = (f"{key} {' '.join(words)}", first, number)
+        # A heading and a row of a table end with their line.
+        open_ = not (item and line.lstrip().startswith(("#", "|")))
+    return found
+
+
+def paragraph_texts(text):
+    return [key for key, _, _ in paragraphs(text)]
+
+
 def same_text(one, other):
+    """By line, as the specification of text portals compares."""
     return bare(one) == bare(other)
+
+
+def same_words(one, other):
+    """Whether two texts say the same, also when their lines are wrapped differently."""
+    return paragraph_texts(one) == paragraph_texts(other)
 
 
 def text_in(text, portal):
@@ -2299,7 +2347,13 @@ def without_markers(text):
 
 
 def text_digest(text):
+    """Of the lines, for a source file: a new wrapping changes what sync would write."""
     return hashlib.sha256("\n".join(bare(text)).encode()).hexdigest()
+
+
+def meaning_digest(text):
+    """Of the paragraphs, for a decision: a new wrapping does not open it again."""
+    return hashlib.sha256("\n".join(paragraph_texts(text)).encode()).hexdigest()
 
 
 # ---- portals: compiling -------------------------------------------------
@@ -2837,9 +2891,14 @@ def judged(portals, known, adopted, changed):
     rules = {}
     for name, text in portals.overrides().items():
         before = known.get(name)
-        now = {"helen": text_digest(portals.helen_text(name)),
-               "here": text_digest(text or "")}
-        if text is not None and same_text(text, portals.helen_text(name, rendered=True)):
+        texts = {"helen": portals.helen_text(name), "here": text or ""}
+        now = {side: meaning_digest(words) for side, words in texts.items()}
+        if before:
+            # An older helen wrote a digest of the lines. A text whose lines are the same
+            # has not changed.
+            before = {**before, **{side: now[side] for side, words in texts.items()
+                                   if before[side] == text_digest(words)}}
+        if text is not None and same_words(text, portals.helen_text(name, rendered=True)):
             reason = ""
         elif before is None:
             reason = adopted.get(name, "")
@@ -2923,7 +2982,7 @@ class PortalPlan:
     def choose(self, name, portal, shared):
         """Keep the text that is here, unless helen's was changed on a later day."""
         text = text_in(self.old, portal)
-        if same_text(text, shared.helen_text(name, rendered=True)):
+        if same_words(text, shared.helen_text(name, rendered=True)):
             return
         here, _ = passage_day(self.managed.target.top, self.place, portal.first, portal.last)
         helen, _ = self.helen_day(name)
@@ -3017,7 +3076,7 @@ class PortalPlan:
         return [f"{self.portals.path_of('local', name)} is the same as helen's text now: "
                 "delete it, and run portals sync"
                 for name, text in self.portals.overrides().items() if text is not None
-                and same_text(text, self.portals.helen_text(name, rendered=True))]
+                and same_words(text, self.portals.helen_text(name, rendered=True))]
 
 
 def passages(text):
@@ -3197,7 +3256,7 @@ def cmd_portals_decide(args):
     if here is None and args.choice != "local":
         sys.exit(f"{name} is dropped in config.toml. To take helen's text, take it out of "
                  "`drop` and run portals sync. To leave it out, choose local")
-    if args.choice == "setting" and not same_text(
+    if args.choice == "setting" and not same_words(
             here, portals.helen_text(name, rendered=True)):
         sys.exit("helen's text with the settings in config.toml still differs from "
                  f"{shown}. Set the value there first")
