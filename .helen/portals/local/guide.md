@@ -36,6 +36,7 @@ below are for changes to helen.
 | --- | --- |
 | `plugins/<plugin>/skills/<name>/` | one shared skill: `SKILL.md`, and `scripts/` when it needs them |
 | `.agents/skills/<name>/` | a link to each shared skill, and as real directories the skills for work on helen itself, which are not synced or published |
+| `.agents/hooks/`, `.claude/rules/helen/` | the hooks and rules that helen installs for itself. Do not edit them: change `managed-files/` and sync |
 | `scripts/helen.py` | `list`, `add`, `sync`, `check`, `actions`, `templates`, `hooks`, `rules`, `checks` and `portals`; its docstring defines a repo's config folder |
 | `managed-files/hooks/<name>/` | the scripts of one Claude Code hook, which `helen.py hooks sync` writes |
 | `managed-files/rules/` | the rules that `helen.py rules sync` writes |
@@ -245,6 +246,10 @@ back to that repo.
   writes it. When you change what the guard decides, add the case there first. Then run
   `python3 scripts/compare_guards.py`, which finds answers that got weaker.
 - Say in a comment what the guard enforces, not what got past it.
+- helen installs some of these for work on helen itself, as `.helen/config.toml` says. After a
+  change to one, run `python3 scripts/helen.py hooks sync` or `rules sync`, and commit the
+  copies in `.agents/hooks/` and `.claude/rules/helen/`. `tests/test_portals.py` fails until
+  you do.
 - A rule holds in any repository, starts with `paths:`, and is short, because Claude Code
   reads all of it for each matching file.
 

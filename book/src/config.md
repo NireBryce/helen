@@ -80,7 +80,7 @@ on GitHub, or from files in your own repository. Choose with these keys in `[act
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `source` | `"helen"` | where to copy the files from, in one of the three forms below |
+| `source` | `"helen"` | where to copy the files from, in one of the four forms below |
 | `ref` | `"main"` | the branch or tag of the other repository. When `source` is `"helen"`, the `ref` at the top of `config.toml` is used |
 | `trusted` | `[]` | repositories of other owners that you accept files from, as `owner/name` |
 
@@ -94,6 +94,13 @@ in a fork.
 ### `source = "helen"`
 
 With `source = "helen"`, helen copies its own files, which you can adapt with settings.
+
+### `source = "here"`
+
+`source = "here"` is for helen itself and for a fork. helen copies the files from
+`managed-files/` of the same repository, with your settings. `check` fails when one of them
+changed after the last sync. When each table has this source and the list `skills` is empty,
+`sync` refuses, and you run `hooks sync` and so on.
 
 ### `source = "owner/name"`
 

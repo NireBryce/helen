@@ -97,6 +97,8 @@ skill cannot be reached through it. With an [actions], [templates],
                  are, and its versions are the ones that they use. Another owner
                  than this repository's has to be in `trusted`, because a workflow
                  can read the secrets of the repository
+  "here"         for helen itself, or a fork: the files in `managed-files/` of the
+                 same repository. `check` fails when one changed after the sync
   "path.toml"    a file in this repository: `[workflows]` has a path for each
                  name, from the directory of the file, and `[pins."owner/name"]`
                  has a `commit` and a `version`
@@ -221,7 +223,7 @@ from pathlib import Path
 
 # The version of everything that helen shares, and its day. `scripts/stamp.py update`
 # changes both, and CI fails when a shared file changed and they did not.
-VERSION = "0.3.0"
+VERSION = "0.3.1"
 VERSION_DATE = "2026-12-31"
 
 CONFIG_DIRS = (".helen", ".agents/.helen")
@@ -540,20 +542,23 @@ def write_links(target):
 
 
 def shares_only(target):
-    """Whether the repository compiles its own portals and takes nothing else, as helen does."""
+    """The kinds of files that the repository takes from itself, when it takes nothing else, as
+    helen does."""
     tables = read_toml(target.folder / "config.toml", "config.toml")
-    portals = tables.get("portals")
+    kinds = {name: tables[name] for name in KINDS if name in tables}
     # With a lock file, `sync` still has to remove what it copied before.
-    return not target.skills and not target.lock and isinstance(portals, dict) \
-        and portals.get("source") == HERE \
-        and not any(name in tables for name in KINDS if name != "portals")
+    if target.skills or target.lock or not all(
+            isinstance(table, dict) and table.get("source") == HERE for table in kinds.values()):
+        return []
+    return list(kinds)
 
 
 def cmd_sync(args):
     target = Target(args.repo)
-    if shares_only(target):
-        sys.exit("this repository takes no skills, and its portals are its own, so there is "
-                 "nothing to copy. Run portals sync")
+    own = shares_only(target)
+    if own:
+        sys.exit("this repository takes files only from itself, so there is nothing to copy. "
+                 "Run " + " and ".join(f"{name} sync" for name in own))
     status = sync(target, args)
     return sync_kinds(target, args) if args.all and not status else status
 
@@ -1013,8 +1018,8 @@ class Setup:
     versions of actions. `filled` is whether the files take settings. `bundles` has
     the files of each name, because a hook can have several. `runs` has when Claude
     Code runs a file: [(event, tools or "", seconds or 0)]. `version` is that of helen,
-    and "" for another source."""
-    version = ""
+    and "" for another source. `here` is whether the source is the repository itself."""
+    version, here = "", False
 
     def __init__(self, origin, pins, texts, places, filled, bundles=None, runs=None):
         self.origin, self.pins, self.texts = origin, pins, texts
@@ -1591,6 +1596,9 @@ class Managed:
                 and self.source != HERE:
             found.append(f"{shown} was synced from uncommitted edits; land them "
                          f"and {command} --update")
+        # ManagedPortals finds this by itself, for each portal.
+        if self.source == HERE and self.kind.name != "portals":
+            found += self.stale()
         if self.pins:
             for path in workflow_files(self.target.top):
                 found += self.pin_problems(path)
@@ -1622,18 +1630,45 @@ class Managed:
                              "the lock; run actions sync")
         return found
 
+    def stale(self):
+        """What a sync would change, when the source is this repository itself."""
+        setup, wanted, runs = own_setup(self.kind, self.target.top), {}, {}
+        for name in self.names:
+            for entry in setup.bundles.get(name, []):
+                place = real_place(self.target.top, setup.places[entry])
+                text = file_text(name, entry, setup, self)[0].encode()
+                wanted[place] = hashlib.sha256(text).hexdigest()
+                runs[place] = [list(run) for run in setup.runs[entry]]
+        known, ran = self.lock.get("files", {}), self.lock.get("runs", {})
+        return [f"changed since the last sync: the source of {place}; run {self.kind.name} sync"
+                for place in sorted({*wanted, *known})
+                if wanted.get(place) != known.get(place)
+                or runs.get(place, []) != ran.get(place, [])]
+
+
+def own_setup(kind, top):
+    """The files of a repository that installs what it shares, as helen does."""
+    setup = helen_setup(kind, top)
+    setup.origin = f"this repository's {shared_folder(top, kind.folder)}/"
+    setup.version, setup.here = "", True
+    return setup
+
 
 def load_setup(managed, args, scratch):
     """(what the source holds, its commit or None)"""
     target, source, kind = managed.target, managed.source, managed.kind
+    if source == HERE:
+        if args.source_dir:
+            sys.exit("--from is for a source that is a repository")
+        return own_setup(kind, target.top), None
     if source.endswith(".toml"):
         if args.source_dir:
             sys.exit("--from is for a source that is a repository")
         return written_setup(kind, target, source), None
     if source != "helen":
         if not REPOSITORY.fullmatch(source):
-            sys.exit(f"[{kind.name}] source is \"helen\", \"owner/name\" or a .toml "
-                     f"file, and not {source!r}")
+            sys.exit(f"[{kind.name}] source is \"helen\", \"{HERE}\", \"owner/name\" or a "
+                     f".toml file, and not {source!r}")
         if source.split("/")[0].lower() != managed.owner() \
                 and source not in managed.trusted:
             sys.exit(f"{source} belongs to another owner, who could change what "
@@ -1977,9 +2012,12 @@ def write_files(plan):
 def write_lock(plan):
     managed = plan.managed
     managed.lock_file.write_text(json.dumps({
-        "source": managed.source, "commit": plan.commit,
-        **({"version": plan.setup.version} if plan.setup.version else {}),
-        **compared(managed.lock, plan.at_locked_commit), "config": managed.table,
+        "source": managed.source,
+        # The commit of files from this repository would be the one that is being written.
+        **({} if managed.source == HERE else {
+            "commit": plan.commit,
+            **({"version": plan.setup.version} if plan.setup.version else {}),
+            **compared(managed.lock, plan.at_locked_commit)}), "config": managed.table,
         "pins": plan.setup.pins, **({"runs": plan.runs} if plan.runs else {}),
         "files": {plan.shown(name): digest(plan.path(name))
                   for name in sorted(plan.texts)}}, indent=2) + "\n")
@@ -2018,7 +2056,7 @@ def cmd_write(args):
     write_lock(plan)
     # A list in this repository has no commit of its own.
     version = f" {plan.commit[:12]}" if plan.commit else ""
-    if plan.commit or managed.source.endswith(".toml"):
+    if plan.commit or managed.source == HERE or managed.source.endswith(".toml"):
         origin = plan.setup.origin + version
     else:
         origin = "uncommitted edits"
@@ -2068,6 +2106,9 @@ def with_note(text, setup, name, kind):
     lines = (f"Written by `helen.py {kind.name} sync` from {setup.origin}, by "
              f"[{kind.name}] in helen's",
              "config.toml. Change it there: `helen.py check` fails on an edit here.")
+    if setup.here:
+        lines = (f"Written by `helen.py {kind.name} sync` from {setup.origin}. Edit the",
+                 "file there, and run that command: `helen.py check` fails on an edit here.")
     if setup.places[name].endswith(".md"):
         note = f"<!-- {lines[0]}\n{lines[1]} -->\n"
         first = re.match(r"---\n.*?\n---\n", text, re.S)
