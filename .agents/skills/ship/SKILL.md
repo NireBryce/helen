@@ -37,14 +37,17 @@ everything is green, covers both the merge and the deletion.
 ## Before you start
 
 `<repo>` is the checkout that holds the work, and `<skill>` is the directory that
-holds this file. Read whichever of these exists, and follow it where it differs
-from this file. `<top>` is what `git -C <repo> rev-parse --show-toplevel`
-prints:
+holds this file. `<top>` is what `git -C <repo> rev-parse --show-toplevel`
+prints.
+
+<!-- block:ship.extension -->
+Read whichever of these exists, and follow it where it differs from this file:
 
 - `<top>/.helen/skills/extensions/ship.md`
 - `<top>/.agents/.helen/skills/extensions/ship.md`
+<!-- /block:ship.extension -->
 
-If neither exists, look in `AGENTS.md` or `CLAUDE.md` for the branch that work
+Without an extension, look in `AGENTS.md` or `CLAUDE.md` for the branch that work
 lands on, called `<base>` here, for the command that runs what CI runs, and for
 how commits and pull requests are written.
 
@@ -191,5 +194,5 @@ differ:
 - **It was merged on the web page.** `land` refuses, and the branch is still here.
   Check that its commits are in `<base>` before you delete it.
 
-_Version: 4_
+_Version: 5_
 _Last modified: 2026-12-31_

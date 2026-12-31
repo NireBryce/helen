@@ -14,8 +14,16 @@ This page explains the part of `scripts/helen.py` that compiles `AGENTS.md` from
 local portals, and a skill with the extension of a repository. The book's chapter on
 [portals](../../book/src/portals.md) describes what the commands do.
 
+## Quick facts
+
+- The code is in `scripts/helen.py`. `Portals` merges the texts, and `PortalPlan` plans a sync.
+- A rule is `<portal>.<rule>`, and a changed step of a skill is `<skill>.step-<number>`.
+- `merged` decides what needs no finding, and `judged` which findings are open.
+- After you change the merge, add the new case to `tests/test_portals_merge.py`.
+
 ## Contents
 
+- [Quick facts](#quick-facts)
 - [The code](#the-code)
 - [Compiling a skill](#compiling-a-skill)
 - [The generated tests of the merge](#the-generated-tests-of-the-merge)
@@ -64,6 +72,19 @@ text of `SKILL.md`:
 the skill, and an extension that would take the end of the skill into a block of code or a
 marker. `ManagedPortals.skill_files` also copies the other files of the skill, such as its
 scripts. `portals sync` does not write into a folder of `skills/compiled/` that is a link.
+
+`portals` also changes numbered steps. `numbered_steps` finds the items of numbered lists, so
+a skill needs no markers for this. A changed step has the name `<skill>.step-<number>` and is
+in `Portals.overrides`, so bases, findings, `decide` and carrying work as for a rule. Its texts
+are in `portals/skill-steps/`, and not in `portals/local/`, because no list in `AGENTS.md` has
+them.
+
+A number alone does not say which step a change is for, because helen can insert or remove
+steps. The lock file keeps a hash and the title of every step of a changed skill. `moves_of`
+compares them with helen's skill, by text and then by title, and the decisions of the lock
+file follow each step. helen never infers which step a number in the repository's files means:
+`check_numbers` refuses when a used number had another step, until `--renumbered` confirms the
+numbers.
 
 ## The generated tests of the merge
 

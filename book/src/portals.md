@@ -211,6 +211,37 @@ list or a quote, and HTML, so do not use a relative path in those. It changes no
 between fences, and no code between backticks on one line. Put an example of a link in one of
 these, because it also changes a link in code that is only indented.
 
+## Change a step of a skill
+
+In a compiled skill, you can also replace, leave out or add to a **step**, which is an item of
+a numbered list. The skill has to be in `skills` of `[portals]`, and needs no extension for
+this. To replace step 4 of `ship`, write your text to `portals/skill-steps/ship/4.md`, without
+the number. The keys `drop` and `after` are in a table of the skill:
+
+```toml
+[portals]
+skills = ["ship"]
+
+[portals.skill-steps.ship]
+drop = [6]                      # leave step 6 out
+after = { 2 = ["run-e2e"] }     # portals/skill-steps/ship/run-e2e.md, behind step 2
+```
+
+The other steps keep their numbers, so that a reference to a step still finds it. When helen
+changes a step that you replaced or dropped, you get a [finding](#when-your-text-and-helens-differ),
+as for a rule. Its name is `ship.step-4`.
+
+helen can also insert, move or remove steps, and then a number of yours means another step.
+`sync` remembers the steps of the skill at the last sync. When a number that you use had
+another step then, `sync` writes nothing and says where that step is now. Change your files
+and numbers to those that the skill has now, then run `portals sync --renumbered`. Run it too
+when your numbers are already right, because helen cannot tell whether you wrote a number
+before or after the skill changed. What you decided about a step stays with that step.
+
+The compiled skill tells an agent that works on another repository to read the unchanged copy
+in `skills/remote/`, so your steps apply only to your repository. helen cannot change a step
+when the skill has two lists with that number.
+
 ## Share portals from your own repository
 
 helen compiles its own `AGENTS.md` too, and a fork of helen can do the same:

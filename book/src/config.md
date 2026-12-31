@@ -24,6 +24,7 @@ the others:
 | `skills/remote/<name>/` | `sync` | an exact copy of a shared skill |
 | `portals/local/<name>.md` | you | a [local portal](portals.md) of your `AGENTS.md`. The first `portals sync` can write it from an existing file |
 | `portals/shared/<name>.md` | `portals sync` | an exact copy of a shared portal |
+| `portals/skill-steps/<skill>/<number>.md` | you | your text for [a step of a skill](portals.md#change-a-step-of-a-skill) |
 | `portals/base/<name>.md` | `portals sync` and `portals decide` | helen's text of a rule that you replace or drop, as it was before, for [findings](portals.md#when-your-text-and-helens-differ) |
 | `skills/compiled/<name>/` | `portals sync` | a shared skill with your extension [in it](portals.md#compile-a-skill-with-its-extension) |
 | `helen.py` | `sync` | a copy of the script, so that you can run it without a helen checkout |
@@ -84,6 +85,9 @@ on GitHub, or from files in your own repository. Choose with these keys in `[act
 | `source` | `"helen"` | where to copy the files from, in one of the four forms below |
 | `ref` | `"main"` | the branch or tag of the other repository. When `source` is `"helen"`, the `ref` at the top of `config.toml` is used |
 | `trusted` | `[]` | repositories of other owners that you accept files from, as `owner/name` |
+
+`[portals]` also has a table for each skill whose
+[steps you change](portals.md#change-a-step-of-a-skill), `skill-steps`.
 
 `[portals]` has no `ref` of its own. One portal can come from
 [another repository](portals.md#take-a-portal-from-another-repository), and `trusted` is for

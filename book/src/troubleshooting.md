@@ -84,7 +84,9 @@ helen prints these messages about workflows, templates, hooks, rules and checks:
 | `so sync does not touch it` | a folder in `skills/compiled/` is a link, or a file is where a folder belongs, or the other way round | remove it, and run `portals sync` again |
 | `cannot be compiled, because the end of the skill would be inside its text` | the extension has a block of code without an end, a block of code that opens on the line of a list marker (`- ` and then the fence), or a marker of a portal | close the block, open it on a line of its own, or take out the marker. Then run `portals sync` |
 | `does not mark the step that reads the extension` | helen cannot compile this skill yet | take the skill out of `skills` in `[portals]`. The agent then reads the extension |
-| `has no extension here, so there is nothing to compile into it` | the list `skills` in `[portals]` has a skill without an extension | write the extension, or take the skill out of the list |
+| `has no extension and no changed step here` | the list `skills` in `[portals]` has a skill that you add nothing to | this is no error. Take the skill out of the list, or write the extension |
+| `the steps of … changed in helen` | a newer version of the skill moved, removed or renamed a step that you change | rename your file, or change the number in `[portals.skill-steps.<skill>]`, then run `portals sync --renumbered` |
+| `so it cannot be changed` | the skill has no step with that number, or two lists with it | use the number of a step that the skill has once |
 | `is from a newer helen, whose format of portals this one does not know` | your copy of `helen.py` is older than the lock file | run `sync --update` |
 | `is the same as helen's text now` | helen has the text of your local portal | delete your file, and run `portals sync` |
 | `there is no open finding about …` | the name is wrong, or somebody has decided it | run `portals check` to see the open ones |

@@ -66,9 +66,9 @@ newer than it is, and the first `portals sync` in a repository takes it.
 
 ## Only some skills can be compiled
 
-`portals` compiles a skill only when the skill marks the step that reads the extension. As of
-2026-12-29, `boyscouting` does. The extension is added as a whole: a repository cannot replace one
-rule of a skill, as it can in `AGENTS.md`.
+`portals` puts an extension into a skill only when the skill marks the step that reads the
+extension. As of 2026-12-31, `boyscouting` and `ship` do. A change to a numbered step needs no
+mark.
 
 **Workaround:** leave the skill out of `skills` in `[portals]`. The agent then reads the
 extension from its own file.
