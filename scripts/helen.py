@@ -220,8 +220,8 @@ from pathlib import Path
 
 # The version of everything that helen shares, and its day. `scripts/stamp.py update`
 # changes both, and CI fails when a shared file changed and they did not.
-VERSION = "0.2.16"
-VERSION_DATE = "2026-12-29"
+VERSION = "0.2.17"
+VERSION_DATE = "2026-12-31"
 
 CONFIG_DIRS = (".helen", ".agents/.helen")
 DEFAULT_SOURCE = "https://github.com/NireBryce/helen"
@@ -522,7 +522,6 @@ def link_skill(target, link, skill):
 def write_links(target):
     directory = target.top / ".agents" / "skills"
     directory.mkdir(parents=True, exist_ok=True)
-    real_directory = Path(os.path.realpath(directory))
     ours = Path(os.path.realpath(target.folder / "skills"))
     wanted = target.links()
     for entry in directory.iterdir():
