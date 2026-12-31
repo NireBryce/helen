@@ -50,6 +50,7 @@ class StepRefsTest(unittest.TestCase):
         result = self.refs({
             ".agents/skills/land/SKILL.md": text,
             ".helen/skills/remote/land/SKILL.md": text,
+            ".helen/skills/compiled/land/SKILL.md": text,
             ".helen/skills/extensions/land.md": "## Step 4: the body\n",
             ".agents/skills/other/SKILL.md": text, "a dir/build.yml": text})
         self.assertEqual(sorted(line.split(": ")[0] for line
