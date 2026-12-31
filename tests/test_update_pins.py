@@ -253,11 +253,11 @@ class SecurityTest(UpdatePinsTest):
 
     def test_the_step_of_the_workflow_goes_on_when_something_needs_a_person(self):
         script = step_script(ROOT / ".github/workflows/update-pins.yml", "Look for versions")
-        write(self.tmp / "python3", "#!/bin/sh\necho changed >> actions/pins.toml\n"
+        write(self.tmp / "python3", "#!/bin/sh\necho changed >> managed-files/actions/pins.toml\n"
               "echo 'for a person: x'\nexit 1\n")
         (self.tmp / "python3").chmod(0o755)
         repo = self.tmp / "repo"
-        write(repo / "actions/pins.toml", "[pins]\n")
+        write(repo / "managed-files/actions/pins.toml", "[pins]\n")
         git(repo, "init", "-q")
         git(repo, "add", "-A")
         result = subprocess.run(["bash", "-e", "-c", script], cwd=repo, capture_output=True,

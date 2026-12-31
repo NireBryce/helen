@@ -81,7 +81,7 @@ them to the end before you allow it.
 
 Also write in your `AGENTS.md` that agents have to ask before such commands. The hook
 reads the text of a command and does not run it, so it can miss one that loses work. The
-comment at the top of [the script](../../hooks/git-guard/git-guard-pretooluse.sh) lists
+comment at the top of [the script](../../managed-files/hooks/git-guard/git-guard-pretooluse.sh) lists
 every command that it looks for.
 
 | Setting | Default | Meaning |
@@ -207,8 +207,8 @@ of yours. The rules have no settings.
 
 | Rule | When Claude Code reads it | Subject |
 | --- | --- | --- |
-| [`nix`](../../rules/nix.md) | when it opens a `.nix` file | mistakes in Nix code that evaluate without an error |
-| [`scripts`](../../rules/scripts.md) | when it opens a shell or Python file, or a justfile | how to write a script, a recipe or a test |
+| [`nix`](../../managed-files/rules/nix.md) | when it opens a `.nix` file | mistakes in Nix code that evaluate without an error |
+| [`scripts`](../../managed-files/rules/scripts.md) | when it opens a shell or Python file, or a justfile | how to write a script, a recipe or a test |
 
 If your repository has a rule with the same name, `rules compare` names it. Delete the
 parts of your rule that the shared one repeats.

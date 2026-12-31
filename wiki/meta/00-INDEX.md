@@ -50,15 +50,19 @@ These commands run the checks on the docs:
 
 ```sh
 python3 -m unittest tests.test_book tests.test_docs
-factcheck check
+scripts/factcheck.sh
 ```
 
 CI installs factcheck from a fixed commit. The command is in
-`.github/workflows/check.yml`. Before you change that commit, run both versions and
-compare their output: a new version can also stop reporting something.
+`.github/workflows/check.yml`. You do not have to install factcheck: `scripts/factcheck.sh`
+runs that commit with the first of `nix`, `uvx` and `pipx` that you have. With Nix, it runs
+the `factcheck` input of `nix/flake.nix`, and `nix develop path:nix` also puts it on your
+`PATH`. Before you change that commit, run both versions and compare their output: a new
+version can also stop reporting something. Change `nix/flake.nix` and `nix/flake.lock` to the
+same commit.
 
-`factcheck fix-contents <page>` writes the table of contents of a page. Run it only on
-the page that you changed.
+`scripts/factcheck.sh fix-contents <page>` writes the table of contents of a page. Run it
+only on the page that you changed.
 
 ## Change a chapter that a test runs
 

@@ -111,7 +111,7 @@ A finding names both files, the last change of each text, and the difference:
 REVIEW  write-plainly.dates: the text here is newer than helen's
   here    .helen/portals/local/write-plainly.dates.md
           changed 2026-12-27 in 1a2b3c4 "docs: ask for the time zone"
-  helen   portals/write-plainly.md, rule dates
+  helen   managed-files/portals/write-plainly.md, rule dates
           changed 2026-12-20 in 5d6e7f8 "docs: shorten the rule"
 ```
 
@@ -171,10 +171,10 @@ source = "here"
 agents = ["guide", "write-plainly"]
 ```
 
-With `source = "here"`, the shared portals are the files in `portals/` at the top of the same
-repository. `sync` makes no copies of them, and the lock file names no commit, because it cannot
-name the one that it is in. `check` fails when a file in `portals/` changed and nobody ran
-`portals sync` afterwards. The default is `source = "helen"`. When the repository never
+With `source = "here"`, the shared portals are the files in `managed-files/portals/` of the same
+repository, or in `portals/` at the top when it does not have that folder. `sync` makes no copies
+of them, and the lock file names no commit, because it cannot name the one that it is in. `check`
+fails when a shared portal changed and nobody ran `portals sync` afterwards. The default is `source = "helen"`. When the repository never
 took anything from helen, `sync` refuses, and you run `portals sync`.
 
 ## `write-plainly`

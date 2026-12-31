@@ -553,7 +553,7 @@ class GitGuardPreToolUse(GuardCase):
         limit = re.search(r"^ANSWER_LIMIT = (\d+)$",
                           (self.script.parent / "git_guard.py").read_text(), re.M)[1]
         stopped = re.search(r"#: on: PreToolUse Bash (\d+)", (
-            ROOT / "hooks/git-guard/git-guard-pretooluse.sh").read_text())[1]
+            ROOT / "managed-files/hooks/git-guard/git-guard-pretooluse.sh").read_text())[1]
         self.assertLess(int(limit), int(stopped))
         code = ("import sys, time; sys.path.insert(0, sys.argv[1]); import git_guard; "
                 "git_guard.ANSWER_LIMIT = 1; git_guard.decide = lambda _: time.sleep(30); "

@@ -83,9 +83,9 @@ version did not. `guard.yml` runs [`scripts/compare_guards.py`](comparing-guards
 `experimental` and is not a security fix.
 
 `.github/workflows/update-pins.yml` runs each day. It opens pull requests that change
-`actions/pins.toml`, using `scripts/update_pins.py`. The comment at the top of the
+`managed-files/actions/pins.toml`, using `scripts/update_pins.py`. The comment at the top of the
 workflow says which of them need a person's approval. It also fails when helen's own
-workflows are not at the versions in `actions/pins.toml`.
+workflows are not at the versions in `managed-files/actions/pins.toml`.
 
 CI does not check the workflows that helen writes into other repositories. After you
 change one, [check it with `actionlint`](adding-a-shared-file.md#check-it).
@@ -124,7 +124,7 @@ links in the docs take what is there. Changes reach it only by a pull request fr
 ## Release a security fix
 
 When a security advisory affects an action, the workflow `update-pins` opens a pull request to
-`main`. It changes only `actions/pins.toml` and the last number of helen's version, so that the
+`main`. It changes only `managed-files/actions/pins.toml` and the last number of helen's version, so that the
 fix does not wait for what is on `experimental`.
 
 1. Read the advisory and the release that fixes it. Then merge the pull request with the skill
