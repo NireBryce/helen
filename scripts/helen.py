@@ -223,7 +223,7 @@ from pathlib import Path
 
 # The version of everything that helen shares, and its day. `scripts/stamp.py update`
 # changes both, and CI fails when a shared file changed and they did not.
-VERSION = "0.3.5"
+VERSION = "0.3.6"
 VERSION_DATE = "2026-12-31"
 
 CONFIG_DIRS = (".helen", ".agents/.helen")
@@ -2391,6 +2391,8 @@ the repository that you are changing. It can differ from the one that this file 
 
   If neither exists, use the defaults in this file, and say so."""
 CHANGES = {"drop": list, "after": dict}
+# The share of words in the same order from which a new rule can be an old one, reworded.
+SAME_RULE = 0.7
 
 
 def readable_portals(text, shown):
@@ -2411,13 +2413,48 @@ def read_portals(folder):
     return found
 
 
+def renamed(shared, old_shared, known, gone):
+    """What to say about a rule `gone` that helen does not have: (the rule that has its
+    text now, True), or (the closest rule that is new, False), or (None, False). `old_shared`
+    has the portals as they were at the last sync, and `known` the rules of the lock file."""
+    portal = gone.partition(".")[0]
+    rules, before = {}, set()
+    for texts, found in ((shared, rules), (old_shared, None)):
+        for name, text in texts.items():
+            for rule, place in readable_portals(text, f"helen's portal {name}").items():
+                if found is not None:
+                    found[rule] = text_in(text, place)
+                else:
+                    before.add(rule)
+    old = None
+    if portal in old_shared:
+        place = portals_in(old_shared[portal]).get(gone)
+        old = text_in(old_shared[portal], place) if place else None
+    digests = {known[gone]["helen"]} if gone in known else set()
+    if old is not None:
+        digests |= {meaning_digest(old), text_digest(old)}
+    for rule, text in rules.items():
+        if {meaning_digest(text), text_digest(text)} & digests:
+            return rule, True
+    if old is None:
+        return None, False
+    words = " ".join(paragraph_texts(old)).split()
+    # Only a rule that was not there: another one has its own text to keep.
+    close = [(difflib.SequenceMatcher(None, words, " ".join(paragraph_texts(text)).split(),
+                                      autojunk=False).ratio(), rule)
+             for rule, text in rules.items() if rule not in before]
+    ratio, rule = max(close, default=(0, None))
+    return (rule, False) if ratio >= SAME_RULE else (None, False)
+
+
 class Portals:
     """The portals of one repository, and the file that they make. `shared` has helen's
     texts as they are in helen, and `local` the repository's own. A local portal with the
     name of a shared portal or rule replaces it."""
 
-    def __init__(self, managed, shared, local):
+    def __init__(self, managed, shared, local, old_shared=None):
         self.managed, self.names, self.local = managed, managed.names, local
+        self.old_shared = old_shared or {}
         self.shared = {name: shared[name] for name in managed.names if name in shared}
         self.changes, self.rendered = {}, {}
         for name in self.names:
@@ -2466,7 +2503,8 @@ class Portals:
             for rule in [*drop, *after]:
                 if f"{name}.{rule}" not in rules:
                     sys.exit(f"[portals.{name}]: helen's portal has no rule {rule}. It has "
-                             + ", ".join(rule.partition(".")[2] for rule in rules))
+                             + ", ".join(rule.partition(".")[2] for rule in rules)
+                             + self.renamed_note(f"{name}.{rule}"))
             for rule in drop:
                 if f"{name}.{rule}" in self.local:
                     sys.exit(f"[portals.{name}] drops {rule}, and "
@@ -2486,7 +2524,30 @@ class Portals:
             sys.exit(f"{self.path_of('local', name)} is in no file: list {name} in "
                      "`agents` or in `after`, or delete it"
                      + (". helen has no such rule in a portal that is listed"
+                        + self.renamed_note(name)
                         if "." in name and name not in known else ""))
+
+    def renamed_note(self, gone):
+        """How to repair a name of a rule that helen renamed, or ""."""
+        new, same = renamed(self.shared, self.old_shared,
+                            self.managed.lock.get("rules", {}), gone)
+        if not new:
+            return ""
+        if not same:
+            return f". Its new name can be {new}, whose text is close to the old one"
+        portal, _, rule = gone.partition(".")
+        new_portal, _, new_rule = new.partition(".")
+        steps = []
+        if gone in self.local:
+            steps.append(f"rename {self.path_of('local', gone)} to "
+                         f"{self.path_of('local', new)}")
+        given = self.changes.get(portal, {})
+        if rule in given.get("drop", []) or rule in given.get("after", {}):
+            steps.append(f"write {new_rule} in place of {rule} in [portals.{portal}]"
+                         if portal == new_portal else
+                         f"move {rule} from [portals.{portal}] to [portals.{new_portal}], "
+                         f"as {new_rule}")
+        return f". helen renamed it to {new}" + (": " + ", and ".join(steps) if steps else "")
 
     def helen_text(self, name, rendered=False):
         """helen's text of a portal or a rule, as it is there or with the settings."""
@@ -2947,7 +3008,9 @@ class PortalPlan:
             self.local = read_portals(managed.folder("local"))
             if self.replaces:
                 self.adopt()
-            self.portals = Portals(managed, self.setup.texts, {**self.local, **self.adopted})
+            old = {} if managed.source == HERE else read_portals(managed.folder("shared"))
+            self.portals = Portals(managed, self.setup.texts, {**self.local, **self.adopted},
+                                   old)
             self.rules = judged(self.portals, managed.lock.get("rules", {}), self.reasons,
                                 self.changed)
         # Another source than the one of the lock file is read at its newest commit.
