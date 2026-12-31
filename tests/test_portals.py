@@ -616,6 +616,34 @@ class ReviewTest(PortalsBase):
         self.sync()
         self.assertEqual(self.path("style.dates").read_text(), "- Dates on main.\n")
 
+    def test_a_text_written_since_the_last_sync_is_not_deleted(self):
+        self.replaced()
+        self.local("style.dates", DATES)
+        self.assertIn("REVIEW  style.dates", self.helen_rewords())
+        self.assertEqual(self.path("style.dates").read_text(), DATES)
+
+    def test_a_new_value_with_a_new_text_deletes_nothing(self):
+        self.change_style(DATES, "- Dates on @branch@.\n")
+        self.local("style.dates", "- Dates on main.\n")
+        self.sync("--update")
+        self.table('agents = ["about", "style"]\n[portals.style]\nbranch = "trunk"\n')
+        self.change_style("Dates on", "Date on", "2026-04-01")
+        self.assertIn("REVIEW  style.dates", self.sync("--update"))
+        self.assertEqual(self.path("style.dates").read_text(), "- Dates on main.\n")
+
+    def test_a_bad_marker_in_an_addition_is_refused_in_words(self):
+        self.copy_of_helens(DATES + "- Mine.\n")
+        self.local("style.dates", DATES + "<!-- block:my+rule -->\n")
+        self.change_style(DATES, self.NEW)
+        done = self.run_("portals", "sync", "--update")
+        self.assertNotIn("Traceback", done.stderr)
+
+    def test_an_addition_to_a_rule_with_a_hard_line_break(self):
+        self.copy_of_helens(DATES + "- Mine.\n")
+        self.change_style(DATES, "- Write dates.  \nWith the zone.\n")
+        self.assertNotIn("REVIEW", self.sync("--update"))
+        self.assertIn("dates.  \nWith the zone.\n- Mine.", self.path("style.dates").read_text())
+
     def test_a_decision_leaves_the_other_bases(self):
         self.change_style("in any language", "in @branch@")
         self.local("style.names", "- Name variables for what they hold, in main.\n")

@@ -3088,7 +3088,7 @@ def carried(here, base, helen):
     """helen's new text with what the repository added to the old one, or None. `here` has to
     be `base` with whole paragraphs before or after it, which `helen` does not have."""
     # A marker is in no paragraph, so it could be lost or cut off from its other one.
-    if any(markers_in(lines_of(here))):
+    if any(MARKER.match(line) for line in lines_of(here)):
         return None
     parts, old, new = paragraphs(here), paragraph_texts(base), paragraph_texts(helen)
     keys, count = [key for key, _, _ in parts], len(old)
@@ -3103,7 +3103,11 @@ def carried(here, base, helen):
     else:
         return None
     at_end = keys[:count] == old
-    lines = lines_of(here)[first:last + 1]
+    lines, theirs = lines_of(here)[first:last + 1], lines_of(helen)
+    while theirs and not theirs[0].strip():
+        theirs.pop(0)
+    while theirs and not theirs[-1].strip():
+        theirs.pop()
     # An indented line belongs to the list item above it, and a row to its table, which can
     # be another one now.
     edge = lines[0] if at_end else lines[-1]
@@ -3111,8 +3115,8 @@ def carried(here, base, helen):
         return None
     # Without a blank line, two paragraphs can become one.
     for blank in dict.fromkeys((min(gap, 1), 1)):
-        text = [*bare(helen), *[""] * blank, *lines] if at_end else \
-            [*lines, *[""] * blank, *bare(helen)]
+        text = [*theirs, *[""] * blank, *lines] if at_end else \
+            [*lines, *[""] * blank, *theirs]
         text = "\n".join(text) + "\n"
         if paragraph_texts(text) == (new + added if at_end else added + new):
             return text
@@ -3279,13 +3283,18 @@ class PortalPlan:
             rule = known.get(name)
             if text is None or name in self.adopted or not rule or rule["open"]:
                 continue
-            # A value that this repository set differently is no change of helen's text.
-            theirs = self.portals.helen_text(name)
-            if rule["helen"] in (meaning_digest(theirs), text_digest(theirs)):
+            # A value that this repository set differently is no change of helen's text,
+            # and with a new value `judged` cannot tell which of the two changed.
+            theirs, portal = self.portals.helen_text(name), name.partition(".")[0]
+            config = self.managed.lock.get("config", {})
+            if rule["helen"] in (meaning_digest(theirs), text_digest(theirs)) \
+                    or config.get(portal) != self.managed.table.get(portal):
                 continue
             side, new = merged(text, self.portals.base_of(name),
                                self.portals.helen_text(name, rendered=True))
-            if side == "helen":
+            # Only a text that stayed as it was at the last sync is deleted. One that was
+            # written since can be there to say the old text on purpose.
+            if side == "helen" and rule["here"] in (meaning_digest(text), text_digest(text)):
                 gone[self.portals.path_of("local", name)] = name
             elif side == "carried":
                 carries[name] = new

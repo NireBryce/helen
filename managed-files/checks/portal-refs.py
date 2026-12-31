@@ -43,15 +43,15 @@ LINK = re.compile(r"\]\(\s*<?([^)\s>]*)#([^)\s>]+)>?(?:\s+\"[^\"]*\")?\s*\)")
 def outside_code(text):
     """The lines, with an empty one for each line of a code block, of an HTML comment, and
     for an allowed one."""
-    text = re.sub(r"(?m)^[ \t]*<!--(?:(?!-->)[\s\S])*?\n(?:(?!-->)[\s\S])*-->",
-                  lambda found: "\n" * found[0].count("\n"), text)
-    fence, lines = "", []
+    fence, comment, lines = "", False, []
     for line in text.splitlines():
-        mark = FENCE.match(line)
+        mark = None if comment else FENCE.match(line)
         if mark and not fence:
             fence, line = mark[1], ""
         elif mark and mark[1].startswith(fence) and line.strip() == mark[1]:
             fence = line = ""
+        elif not fence and (comment or line.lstrip().startswith("<!--")):
+            comment, line = "-->" not in line, ""
         lines.append("" if fence or ALLOW_MARKER in line else line)
     return lines
 
@@ -73,8 +73,12 @@ def anchors(text):
     for heading in headings:
         # A link in a heading gives only its text, and emphasis none of its marks.
         words = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", heading)
-        words = re.sub(r"(?<!\w)(__?)(?=\S)(.+?)(?<=\S)\1(?!\w)", r"\2", words)
-        words = html.unescape(re.sub(r"<[^>]*>", "", words))
+        # What is in backticks stays as it is.
+        parts = re.split(r"(`[^`]*`)", words)
+        for place in range(0, len(parts), 2):
+            part = re.sub(r"(?<!\w)(__?)(?=\S)(.+?)(?<=\S)\1(?!\w)", r"\2", parts[place])
+            parts[place] = html.unescape(re.sub(r"</?[A-Za-z][^>]*>", "", part))
+        words = "".join(parts)
         slug = re.sub(r"[^\w\- ]", "", words.lower()).replace(" ", "-")
         found.add(f"{slug}-{seen[slug]}" if slug in seen else slug)
         seen[slug] = seen.get(slug, 0) + 1
@@ -119,7 +123,7 @@ def problems():
     for name, text in markdown_files():
         for number, line in enumerate(outside_code(text), 1):
             bare_line = re.sub(r"`[^`]*`", "", line)
-            defined = re.match(r" {0,3}\[[^\]]+\]:[ \t]*<?([^\s>#]*)#([^\s>]+)", bare_line)
+            defined = re.match(r" {0,3}\[(?!\^)[^\]]+\]:[ \t]*<?([^\s>#]*)#([^\s>]+)", bare_line)
             for path, anchor in LINK.findall(bare_line) + ([defined.groups()] if defined else []):
                 if "://" in path:
                     continue
