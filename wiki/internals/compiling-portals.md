@@ -77,8 +77,12 @@ scripts. `portals sync` does not write into a folder of `skills/compiled/` that 
 a skill needs no markers for this. A changed step has the name `<skill>.step-<number>` and is
 in `Portals.overrides`, so bases, findings, `decide` and carrying work as for a rule. Its texts
 are in `portals/skill-steps/`, and not in `portals/local/`, because no list in `AGENTS.md` has
-them. The lock file keeps the first words of each step that a repository changes, so that
-`sync` can refuse when helen gave the step another number.
+them.
+
+A number alone does not say which step a change is for, because helen can insert or remove
+steps. For each change, the lock file keeps a hash and the title of the step that it was
+written for, and `identify` looks for that step before anything is merged: first by its text,
+then by its title. When the step is not at the number of the change, `sync` refuses.
 
 ## The generated tests of the merge
 

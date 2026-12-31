@@ -229,8 +229,13 @@ after = { 2 = ["run-e2e"] }     # portals/skill-steps/ship/run-e2e.md, behind st
 
 The other steps keep their numbers, so that a reference to a step still finds it. When helen
 changes a step that you replaced or dropped, you get a [finding](#when-your-text-and-helens-differ),
-as for a rule. Its name is `ship.step-4`. When helen gives a step of yours another number,
-`sync` stops and says which one.
+as for a rule. Its name is `ship.step-4`.
+
+`sync` also remembers which step each change is for, by the text of the step and then by its
+title: the bold text that it starts with, or else its first six words. When a newer version of
+the skill moved or removed that step, `sync` writes nothing and lists your files and numbers
+to change. Change them and run `sync` again. If the numbers are right as they are, run
+`portals sync --force`.
 
 The compiled skill tells an agent that works on another repository to read the unchanged copy
 in `skills/remote/`, so your steps apply only to your repository. helen cannot change a step
