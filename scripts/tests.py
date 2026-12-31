@@ -76,7 +76,7 @@ def main():
                 print(f"\n==== {module} failed (exit {status}) ====\n{output}", flush=True)
             else:
                 print(f"ok  {module}  {seconds:.0f}s", flush=True)
-    print(f"\nRan {count} tests in {len(modules)} files in {time.monotonic() - started:.0f}s")
+    print(f"\nRan {count} tests in {len(modules)} file(s) in {time.monotonic() - started:.0f}s")
     if failed:
         print(f"FAILED: {' '.join(sorted(failed))}")
         return 1

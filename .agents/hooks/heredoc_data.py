@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-#: path: .agents/hooks/heredoc_data.py
-#: text message-commands = []
+# Written by `helen.py hooks sync` from this repository's managed-files/hooks/. Edit the
+# file there, and run that command: `helen.py check` fails on an edit here.
 """Drop the body of a heredoc that is only a commit message, for git_guard.py.
 
 The git guard reads the whole command string, heredoc bodies included,
 because a heredoc can be code (`bash <<'EOF'`, `python3 - <<'EOF'`). A
-commit message that quotes a discarding git command, to say what the
-commit fixes, then reads as that command, and on a dirty tree (a commit's
-tree is dirty by definition) the guard would deny the commit.
+commit message can quote a git command that discards work, to say what the
+commit fixes. The guard would read the quote as that command, and deny the
+commit, because the tree is dirty when somebody commits.
 
-This removes a heredoc's body and its terminator line only when the line
+This module removes a heredoc's body and its terminator line only when the line
 that opens it is one of the commands below and nothing else, so the body
 can only become a commit message:
 
@@ -21,13 +21,13 @@ shell still expands `$(...)` and backticks in the body, so it is not data.
 
 The line may not hold `|`, `;`, `&`, `(`, `)`, `$(`, a backtick or a
 second `<<`, and the line before it may not end with a backslash, so the
-body feeds that one command. The one exception is a
+body can only go to that one command. The one exception is a
 `|| exit` or `|| exit N` right after the delimiter, which only stops the
 call when the commit fails. The terminator must be a
-line of WORD alone (tabs allowed before it with `<<-`); with none, the
-shell reads to the end, and the command is left unchanged. Every other
-heredoc, and every other line, is copied as written, so the guard reads
-it as before.
+line of WORD alone (tabs allowed before it with `<<-`). Without such a
+line the shell reads to the end of the command, and the module leaves the
+command unchanged. The module copies every other heredoc, and every other
+line, as written, so the guard reads them as before.
 
 Usage: heredoc_data.py < command   prints the command on stdout.
 """
@@ -42,7 +42,7 @@ OPENER = re.compile(rf"<<(?P<dash>-?)[ \t]*{WORD}{EXIT_TAIL}[ \t]*$")
 PLAIN_ARG = r"[ \t]+[^ \t|;&()`<>$]+"
 # Commands of this repository that read a commit message from their input and never run
 # it, such as "just commit".
-MESSAGE_COMMANDS = @message-commands@
+MESSAGE_COMMANDS = []
 MESSAGE_READERS = (
     *(re.compile(r"^[ \t]*" + r"[ \t]+".join(map(re.escape, command.split()))
                  + rf"(?:{PLAIN_ARG})*[ \t]*$") for command in MESSAGE_COMMANDS),

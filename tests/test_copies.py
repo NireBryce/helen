@@ -15,8 +15,8 @@ SKILLS = ROOT / "plugins/agent-workflow/skills"
 DOCS = ROOT / "plugins/docs-hygiene/skills"
 SHIP = SKILLS / "ship/scripts/ship.py"
 READ_HANDOFF = SKILLS / "handoff/scripts/read_handoff.py"
-STOP_HOOKS = [ROOT / "hooks/choices-reminder/choices-reminder-stop.py",
-              ROOT / "hooks/remote-path/remote-path-stop.py"]
+STOP_HOOKS = [ROOT / "managed-files/hooks/choices-reminder/choices-reminder-stop.py",
+              ROOT / "managed-files/hooks/remote-path/remote-path-stop.py"]
 SHARED = {"visible": [SHIP, READ_HANDOFF,
                       SKILLS / "investigate-bug/scripts/find_records.py",
                       SKILLS / "propose-issue/scripts/find_issues.py"],
@@ -91,7 +91,7 @@ class CopiesTest(unittest.TestCase):
         for function, paths in SHARED.items():
             holders = [path for path
                        in [*ROOT.glob("plugins/*/skills/*/scripts/*.py"),
-                           *ROOT.glob("hooks/*/*.py")]
+                           *ROOT.glob("managed-files/hooks/*/*.py")]
                        if copy_of(function, source_of(path))]
             self.assertEqual(sorted(holders), sorted(paths))
 

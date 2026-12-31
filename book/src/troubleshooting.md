@@ -19,7 +19,7 @@ helen prints these messages about skills:
 | Message | Cause | What to do |
 | --- | --- | --- |
 | `needs exactly one of` | there is no `config.toml`, or both `.helen/` and `.agents/.helen/` have one | write one, or delete one of the two |
-| `so there is nothing to copy` | the repository has `source = "here"` in `[portals]`, and takes nothing from helen | run `portals sync` |
+| `so there is nothing to copy` | each table of the repository has `source = "here"`, and it takes nothing from helen | run the commands that the message names |
 | `this is a checkout of helen` | `add` would copy a skill of helen into helen | edit the skill in `plugins/`, or name another repository with `--repo` |
 | `no lock.json; run sync` | nobody has run `sync` in this repository | run `sync` from a helen checkout |
 | `refusing to overwrite:` | somebody edited a file that `sync` wrote | run `git diff` to read the edit. To keep it, move it to an extension, a setting or [helen](../../wiki/guides/changing-a-shared-file.md). Then run `sync --force` |
@@ -48,6 +48,7 @@ helen prints these messages about workflows, templates, hooks, rules and checks:
 | `refusing to replace what is newer:` | the source has an older version of helen than the one that wrote the files | update the checkout or `ref` that you copy from. To go back on purpose, run `<kind> sync --force` |
 | `… was never synced; …` | the table is in `config.toml`, and nobody has run `sync` for it | run the `sync` command in the message |
 | `… changed since the last sync; …` | somebody changed the table in `config.toml` after the last `sync` | run the `sync` command in the message |
+| `changed since the last sync: the source of …` | with `source = "here"`, somebody changed a file in `managed-files/` and did not install it again | run the `sync` command in the message |
 | `takes only` | a key in the table does not exist | compare it with the keys in the message |
 | `is for a … that is not listed` | `config.toml` has a table with the settings of a file, and the file is not in the list | add the file to the list, or delete its table |
 | `has to set` | a required setting is missing | set it |
@@ -97,4 +98,6 @@ The tables above do not contain these messages:
 - **`this file is not in a helen checkout` from a `list` command.** `list` works only in a
   helen checkout.
 - **`this helen has no …/` from another command.** The commit in the lock file is older
-  than that kind of file. Use `--update`.
+  than that kind of file. Use `--update`. When you see it with `--update` too, your copy of `helen.py`
+  is older than 0.3.0, which moved these files to `managed-files/`. Run
+  `sync --all --update`, which gets the newest copy first.

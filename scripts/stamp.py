@@ -6,8 +6,8 @@
   stamp.py point
 
 `update` adds one to the version of each skill that differs from the base, and sets its date
-(`checks/skill-stamps.py` does that part, and its docstring has the rules). When a file that
-helen shares differs, it also adds one to the last number of VERSION in `scripts/helen.py`,
+(`managed-files/checks/skill-stamps.py` does that part, and its docstring has the rules).
+When a file that helen shares differs, it also adds one to the last number of VERSION in `scripts/helen.py`,
 and sets VERSION_DATE. It can run again, and changes nothing the second time.
 
 For a change that a repository has to act on, such as a setting that is gone, raise the
@@ -16,7 +16,8 @@ version alone that is higher already, and sets VERSION_DATE if it is still that 
 
 `check` fails when `update` would change something other than VERSION_DATE alone. CI runs
 it for each pull request.
-`actions/pins.toml` does not count, because `update-pins.yml` changes it without a person.
+`managed-files/actions/pins.toml` does not count, because `update-pins.yml` changes it without a
+person.
 
 `point` raises the last number of VERSION by one and sets VERSION_DATE, whatever changed. It is
 for a point release: a fix that goes to `main` by itself (`update-pins.yml`).
@@ -34,9 +35,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SHARED = ("scripts/helen.py", "plugins", "hooks", "rules", "checks", "templates", "actions",
-          "portals")
-APART = ("actions/pins.toml",)
+SHARED = ("scripts/helen.py", "plugins", "managed-files")
+APART = ("managed-files/actions/pins.toml",)
 VERSION = re.compile(r'^VERSION = "(\d+)\.(\d+)\.(\d+)"\nVERSION_DATE = "(\d{4}-\d\d-\d\d)"$',
                      re.M)
 
@@ -53,7 +53,7 @@ def load(path):
     return module
 
 
-stamps = load(ROOT / "checks/skill-stamps.py")
+stamps = load(ROOT / "managed-files/checks/skill-stamps.py")
 
 
 def without_version(text):

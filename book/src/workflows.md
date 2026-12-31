@@ -85,7 +85,7 @@ are merged, so turn this on only if your checks would catch a bad update.
 
 The owner of a GitHub action can move a tag such as `v4` to a different commit. helen
 therefore uses the full commit, and writes the version in a comment after it. The list
-of actions with their commits is [`actions/pins.toml`](../../actions/pins.toml);
+of actions with their commits is [`managed-files/actions/pins.toml`](../../managed-files/actions/pins.toml);
 `actions list` prints the versions.
 
 `actions sync` writes these commits into the workflow from helen and also into your own

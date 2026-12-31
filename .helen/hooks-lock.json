@@ -1,0 +1,80 @@
+{
+  "source": "here",
+  "config": {
+    "source": "here",
+    "scripts": [
+      "choices-reminder",
+      "git-guard",
+      "remote-path",
+      "session-start",
+      "untrusted-output"
+    ],
+    "git-guard": {
+      "trunks": "main experimental"
+    },
+    "session-start": {
+      "trunk": "experimental"
+    }
+  },
+  "pins": {},
+  "runs": {
+    ".agents/hooks/choices-reminder-stop.py": [
+      [
+        "Stop",
+        "",
+        30
+      ]
+    ],
+    ".agents/hooks/git-guard-pretooluse.sh": [
+      [
+        "PreToolUse",
+        "Bash",
+        30
+      ]
+    ],
+    ".agents/hooks/git_guard.py": [],
+    ".agents/hooks/heredoc_data.py": [],
+    ".agents/hooks/shell_vars.py": [],
+    ".agents/hooks/remote-path-stop.py": [
+      [
+        "Stop",
+        "",
+        30
+      ]
+    ],
+    ".agents/hooks/session-start.sh": [
+      [
+        "SessionStart",
+        "",
+        60
+      ]
+    ],
+    ".agents/hooks/untrusted-output-posttooluse.sh": [
+      [
+        "PostToolUse",
+        "Bash",
+        30
+      ],
+      [
+        "PostToolUseFailure",
+        "Bash",
+        30
+      ],
+      [
+        "PostToolUse",
+        "WebFetch|WebSearch|mcp__claude_ai_.*",
+        30
+      ]
+    ]
+  },
+  "files": {
+    ".agents/hooks/choices-reminder-stop.py": "aa6013efd313748a5e802759ce3bb7566b9bc558ae917de99cd39994d097a60b",
+    ".agents/hooks/git-guard-pretooluse.sh": "fda975464fa89cf03d2680282afba5264aa1796b0c68a57134fd8bb1a4cf69b9",
+    ".agents/hooks/git_guard.py": "b6bde458bdebd3c996bccbab368e8d0fff230953336ec515506315dccb30c007",
+    ".agents/hooks/heredoc_data.py": "f590d7522c847ab04807d09c03c77d67e5a3fb4e5ca775bfb04dd21f0ba1cea2",
+    ".agents/hooks/shell_vars.py": "ffcd5ddc152b6b08460c2c3d304f3282e9ee7867f282241ed08fa4193e42c0e2",
+    ".agents/hooks/remote-path-stop.py": "dd5d66b847f10ffb711209c2af6f9159f2c9a060997602d1dea6dfa531c4d593",
+    ".agents/hooks/session-start.sh": "e098c4fd5fdfe8a34d805d85fe8e935b5aa0848774989979925fa2840f09b953",
+    ".agents/hooks/untrusted-output-posttooluse.sh": "e98f00845143fd32d8f68d7d8df58082c51bf2fb75c4aab9bd77d9602d04f23d"
+  }
+}
