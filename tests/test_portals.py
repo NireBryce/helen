@@ -1522,6 +1522,32 @@ class SkillStepsTest(CompiledSkillBase):
         self.ok("sync", "--update")
         self.fails("more.md after 2", "portals", "sync")
 
+    def test_every_skill_with_moved_numbers_is_named(self):
+        skills = {name: self.source / f"plugins/plug/skills/{name}/SKILL.md"
+                  for name in ("one", "two")}
+        write(skills["two"], STEPS_SKILL.replace("name: one", "name: two")
+              .replace("# one", "# two"))
+        self.commit_on("2026-02-01", self.source)
+        self.steps(step_2="**Test one.**\n")
+        write(self.folder_of_steps.parent / "two/2.md", "**Test two.**\n")
+        self.configure_skills('skills = ["one", "two"]')
+        self.ok("sync", "--all", "--update")
+        for path in skills.values():
+            write(path, path.read_text()
+                  .replace("1. **Fetch first.**", "1. **Look.**\n\n2. **Fetch first.**")
+                  .replace("2. **Test it.**", "3. **Test it.**")
+                  .replace("3. **Push it.**", "4. **Push it.**"))
+        self.commit_on("2026-03-01", self.source)
+        self.ok("sync", "--update")
+        said = self.run_("portals", "sync").stderr
+        self.assertIn("the steps of one changed", said)
+        self.assertIn("the steps of two changed", said)
+
+    def test_a_replacement_that_is_a_list_keeps_its_numbers(self):
+        self.steps(step_2="1. First.\n2. Second.\n")
+        self.ok("sync", "--all")
+        self.assertIn("2. 1. First.\n   2. Second.\n", self.skill())
+
     def test_one_of_two_drops_renumbered(self):
         self.steps("\n[portals.skill-steps.one]\ndrop = [2, 3]")
         self.ok("sync", "--all")

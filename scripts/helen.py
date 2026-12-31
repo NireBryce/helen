@@ -589,8 +589,7 @@ def sync_kinds(target, args):
     """Run the sync of each kind that config.toml has a table for, with the helen.py that
     was just written."""
     tool, options = target.folder / "helen.py", ["--repo", str(target.top)]
-    options += [word for word, given in (("--update", args.update), ("--force", args.force),
-                                        ("--renumbered", getattr(args, "renumbered", False)))
+    options += [word for word, given in (("--update", args.update), ("--force", args.force))
                 if given]
     kinds = getattr(load_tool(tool), "KINDS", None)
     if kinds is None:
@@ -3083,7 +3082,7 @@ class ManagedPortals(Managed):
                 text = path.read_text()
                 # A file that starts with its number is read as the step without it.
                 numbered = re.match(r"\d+\.[ \t]+", text)
-                if numbered:
+                if numbered and not re.search(r"(?m)^\d+\.\s", text[numbered.end():]):
                     lines, width = lines_of(text[numbered.end():]), numbered.end()
                     text = "\n".join([lines[0]] + [
                         line[min(width, len(line) - len(line.lstrip(" "))):]
@@ -3129,9 +3128,19 @@ class ManagedPortals(Managed):
                     found[number] = number if number in places else places[0]
         return {number: found.get(number) for number in before}
 
-    def check_numbers(self, skill, replaced):
-        """Refuse when a number that the repository uses had another step at the last sync.
-        No program can tell whether somebody wrote that number before or after."""
+    def check_numbers(self, replaced):
+        """Refuse when a number that the repository uses had another step at the last sync,
+        naming every skill at once, because --renumbered confirms all of them."""
+        found = [why for why in (self.moved_numbers(skill, replaced)
+                                 for skill in self.step_changes) if why]
+        if found:
+            sys.exit("\n".join(found) + "\nUse the numbers that each skill has now, and "
+                     "delete what was for a removed step. Then run portals sync --renumbered, "
+                     "also when your numbers are already right")
+
+    def moved_numbers(self, skill, replaced):
+        """The numbers of one skill that had another step at the last sync, as a message, or
+        "". No program can tell whether somebody wrote a number before or after that."""
         moves, changes = self.moves_of(skill), self.step_changes[skill]
         used = [
             *((int(match["number"]), f"{match['number']}.md") for name in replaced
@@ -3147,20 +3156,17 @@ class ManagedPortals(Managed):
             then = (f"is now step {moves[number]}" if moves[number] else
                     "is gone, or has another title")
             why.append(f"{what}: at the last sync step {number} was `{title}`, which {then}")
-        if why:
-            folder = self.step_file(skill, "x").parent.relative_to(self.target.top)
-            sys.exit(f"the steps of {skill} changed in helen:\n  " + "\n  ".join(why)
-                     + f"\nIn {folder} and [portals.skill-steps.{skill}], use the numbers that "
-                     "the skill has now, and delete what was for a removed step. Then run "
-                     "portals sync --renumbered, also when your numbers are already right")
+        if not why:
+            return ""
+        folder = self.step_file(skill, "x").parent.relative_to(self.target.top)
+        return (f"the steps of {skill} changed in helen, for {folder} and "
+                f"[portals.skill-steps.{skill}]:\n  " + "\n  ".join(why))
 
-    def steps_of_skill(self, skill, replaced, check):
+    def steps_of_skill(self, skill, replaced):
         """What `compiled_skill` takes as `steps`, and the steps for the lock file."""
         changes = self.step_changes.get(skill)
         if not changes:
             return None, {}
-        if check:
-            self.check_numbers(skill, replaced)
         here = lambda name: str(self.step_file(skill, name).relative_to(self.target.top))
         numbers = {int(match["number"]): text for name, text in replaced.items()
                    if (match := STEP_NAME.fullmatch(name)) and match["skill"] == skill}
@@ -3206,6 +3212,8 @@ class ManagedPortals(Managed):
         checked."""
         check = replaced is None
         replaced = self.step_files() if check else replaced
+        if check:
+            self.check_numbers(replaced)
         found, self.titles = {}, {}
         for name in self.skills:
             for path in sorted((self.target.remote / name).rglob("*")):
@@ -3213,7 +3221,7 @@ class ManagedPortals(Managed):
                     place = self.target.compiled / name / path.relative_to(
                         self.target.remote / name)
                     found[str(place.relative_to(self.target.top))] = path.read_bytes()
-            steps, titles = self.steps_of_skill(name, replaced, check)
+            steps, titles = self.steps_of_skill(name, replaced)
             if titles:
                 self.titles[name] = titles
             text = compiled_skill(self.target, name, self.repository,
@@ -3537,9 +3545,9 @@ class PortalPlan:
             old = read_portals(managed.target.folder / "portals" / "shared")
             steps = managed.step_files()
             self.step_moves, self.unsure = {}, set()
+            if not getattr(args, "renumbered", False):
+                managed.check_numbers(steps)
             for skill in managed.step_changes:
-                if not getattr(args, "renumbered", False):
-                    managed.check_numbers(skill, steps)
                 # What the lock file has for a step follows that step of helen's skill.
                 for then, now in managed.moves_of(skill).items():
                     if now is None:

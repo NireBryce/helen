@@ -86,7 +86,7 @@ This table lists the options of `helen.py`, and the commands that accept each on
 | `--update` | `sync`, `add`, `compare` | copy from the newest commit of the source instead of the commit in the lock file |
 | `--from DIR` | `sync`, `add`, `compare` | copy from a local checkout of the source, uncommitted changes included. If there are any, `check` fails until you sync from a commit |
 | `--force` | `sync`, `add` | overwrite files that `sync` wrote and somebody edited, and replace what is [newer](how-it-works.md#versions). For `add`, this includes your own skill |
-| `--all` | `sync` for the skills | also run `<kind> sync` for each kind that has a table in `config.toml`, with the same `--update`, `--force` and `--renumbered`. `--from` applies to the tables whose `source` is `"helen"`. If one of them refuses, the others still run, and the exit status is 1 |
+| `--all` | `sync` for the skills | also run `<kind> sync` for each kind that has a table in `config.toml`, with the same `--update` and `--force`. `--from` applies to the tables whose `source` is `"helen"`. If one of them refuses, the others still run, and the exit status is 1 |
 | `--renumbered` | `portals sync` | confirm that your numbers of [skill steps](portals.md#change-a-step-of-a-skill) are those that the skill has now |
 | `--seen KEY` | `<kind> sync` | confirm the change that `compare` printed with this key. Use the same `--update` and `--from` options for both commands |
 
