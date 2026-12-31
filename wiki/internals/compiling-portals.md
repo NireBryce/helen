@@ -1,6 +1,6 @@
 # Compiling portals
 
-_Last modified: 2026-12-29_
+_Last modified: 2026-12-31_
 
 <!-- block:llm-notice -- from .agents/blocks/llm-notice.md; edit it there -->
 
@@ -11,12 +11,13 @@ _Last modified: 2026-12-29_
 <!-- /block:llm-notice -->
 
 This page explains the part of `scripts/helen.py` that compiles `AGENTS.md` from shared and
-local portals. The book's chapter on [portals](../../book/src/portals.md) describes what the
+local portals, and a skill with the extension of a repository. The book's chapter on [portals](../../book/src/portals.md) describes what the
 commands do.
 
 ## Contents
 
 - [The code](#the-code)
+- [Compiling a skill](#compiling-a-skill)
 - [The reasons](#the-reasons)
 
 ## The code
@@ -38,6 +39,30 @@ commands do.
   local portals with the lock file.
 
 `cmd_portals_decide` compiles from `portals/shared/` in the config folder, so it needs no network.
+
+## Compiling a skill
+
+A compiled skill is a copy of a shared skill that has the extension of one repository in it,
+because an agent can skip the step that tells it to read the extension.
+[The book](../../book/src/portals.md#compile-a-skill-with-its-extension) says how a repository
+asks for one.
+
+A skill can be compiled when it marks that step with the portal `<name>.extension`, as "Writing
+a skill" in [`AGENTS.md`](../../AGENTS.md) describes. `compiled_skill` makes these changes to the
+text of `SKILL.md`:
+
+- It adds a comment under the frontmatter that names the source and the file to edit.
+- It replaces the marked step with `SKILL_STEP`. An agent that changes this repository follows
+  the text at the end of the skill. An agent that changes another repository ignores that text,
+  and reads the extension there.
+- It puts the extension at the end, before the lines with the version and the date, as the
+  portal `<name>.here`. `moved_text` leaves out the title of the extension, puts each heading
+  one level lower, and rewrites relative links.
+
+`compiled_skill` refuses a skill without the marked step, a repository without an extension for
+the skill, and an extension that would take the end of the skill into a block of code or a
+marker. `ManagedPortals.skill_files` also copies the other files of the skill, such as its
+scripts. `portals sync` does not write into a folder of `skills/compiled/` that is a link.
 
 ## The reasons
 

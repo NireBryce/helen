@@ -1,6 +1,6 @@
 # Writing an extension
 
-_Last modified: 2026-12-28_
+_Last modified: 2026-12-31_
 
 <!-- block:llm-notice -- from .agents/blocks/llm-notice.md; edit it there -->
 
@@ -20,6 +20,7 @@ read this file, and to follow it where it differs from the skill.
 - [Decide what to put in it](#decide-what-to-put-in-it)
 - [Write it](#write-it)
 - [Test it](#test-it)
+- [Compile it into the skill](#compile-it-into-the-skill)
 
 ## Decide what to put in it
 
@@ -77,5 +78,30 @@ agents follow the extension. To test that:
 2. Ask for a task that the skill is for, in your own words. Do not name the skill.
 3. Look for something that only the extension says, such as your format for branch
    names.
+
+## Compile it into the skill
+
+An agent can skip the step that tells it to read your extension. For a skill that supports it,
+helen can put the extension into the skill instead. List the skill in `config.toml`, both at the
+top and under `[portals]`:
+
+```toml
+skills = ["boyscouting"]
+
+[portals]
+skills = ["boyscouting"]
+```
+
+Then run `sync`, and `portals sync`:
+
+```sh
+python3 .helen/helen.py sync
+python3 .helen/helen.py portals sync
+```
+
+Run `portals sync` again after each change to the extension, because `check` fails until you do.
+The book says [what the compiled skill holds, and how relative links
+change](../../book/src/portals.md#compile-a-skill-with-its-extension). Only some skills
+[can be compiled](../internals/known-limits.md#only-some-skills-can-be-compiled).
 
 See also: [the skills](../../book/src/skills.md) · [the guides](00-INDEX.md)

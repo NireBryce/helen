@@ -1,6 +1,6 @@
 # helen wiki
 
-_Last modified: 2026-12-29_
+_Last modified: 2026-12-31_
 
 <!-- block:llm-notice -- from .agents/blocks/llm-notice.md; edit it there -->
 
@@ -37,6 +37,7 @@ Find your task in this table, and read the page next to it:
 | Write down what is true only for your repository | [guides/writing-an-extension.md](guides/writing-an-extension.md) |
 | Correct a mistake in a file that helen wrote | [guides/changing-a-shared-file.md](guides/changing-a-shared-file.md) |
 | Compile an `AGENTS.md` from shared and local passages | the book's chapter on [portals](../book/src/portals.md) |
+| Compile a shared skill with your extension | [compiling a skill](../book/src/portals.md#compile-a-skill-with-its-extension), and [how it works](internals/compiling-portals.md#compiling-a-skill) |
 | Keep a page of mistakes and the rules that prevent them | [guides/keeping-a-lessons-page.md](guides/keeping-a-lessons-page.md) |
 | Merge somebody else's pull request, with credit for them | [guides/merging-a-contribution.md](guides/merging-a-contribution.md) |
 | Look up a command, a setting or a message | the book's chapters on [commands](../book/src/commands.md), [the config folder](../book/src/config.md) and [messages](../book/src/troubleshooting.md) |
