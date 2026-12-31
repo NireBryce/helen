@@ -11,8 +11,8 @@ _Last modified: 2026-12-31_
 <!-- /block:llm-notice -->
 
 This page explains the part of `scripts/helen.py` that compiles `AGENTS.md` from shared and
-local portals, and a skill with the extension of a repository. The book's chapter on [portals](../../book/src/portals.md) describes what the
-commands do.
+local portals, and a skill with the extension of a repository. The book's chapter on
+[portals](../../book/src/portals.md) describes what the commands do.
 
 ## Contents
 

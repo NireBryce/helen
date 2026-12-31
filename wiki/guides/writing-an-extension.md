@@ -82,20 +82,22 @@ agents follow the extension. To test that:
 ## Compile it into the skill
 
 An agent can skip the step that tells it to read your extension. For a skill that supports it,
-helen can put the extension into the skill instead. List the skill in `config.toml`, both at the
-top and under `[portals]`:
+helen can put the extension into the skill instead. As of 2026-12-31, only helen's branch
+`experimental` can do this, so set `ref` in `config.toml`, which makes helen copy all its files
+from that branch. List the skill both at the top and under `[portals]`:
 
 ```toml
+ref = "experimental"
 skills = ["boyscouting"]
 
 [portals]
 skills = ["boyscouting"]
 ```
 
-Then run `sync`, and `portals sync`:
+Then run `sync --update`, and `portals sync`:
 
 ```sh
-python3 .helen/helen.py sync
+python3 .helen/helen.py sync --update
 python3 .helen/helen.py portals sync
 ```
 
