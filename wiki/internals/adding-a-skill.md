@@ -38,8 +38,9 @@ To move a skill from another repository into helen:
    skill separates the text into a shared skill and an extension, checks for private
    names, and tests the result.
 
-`move-skill-to-helen` is in `.agents/skills/` and belongs to no plugin, because it is
-useful only in helen.
+Every skill is a folder in `.agents/skills/`. A plugin holds a link to each of its skills.
+`move-skill-to-helen` belongs to no plugin, because it is useful only in helen. A new skill
+of that kind also goes into `OWN` in `tests/test_skills.py`.
 
 ## Files to create or change
 
@@ -47,9 +48,9 @@ Create or change these files when you add a skill:
 
 | File | What to do |
 | --- | --- |
-| `plugins/<plugin>/skills/<name>/SKILL.md` | write the skill. Its first step has to tell the agent to read the extension |
-| `plugins/<plugin>/skills/<name>/scripts/` | add a [script](writing-a-script.md) for each step that is the same every time |
-| `.agents/skills/<name>` | link to the skill, so that agents that start in helen find it: `ln -s ../../plugins/<plugin>/skills/<name> .agents/skills/<name>` |
+| `.agents/skills/<name>/SKILL.md` | write the skill. Its first step has to tell the agent to read the extension |
+| `.agents/skills/<name>/scripts/` | add a [script](writing-a-script.md) for each step that is the same every time |
+| `plugins/<plugin>/skills/<name>` | link to the skill, so that the plugin holds it: `ln -s ../../../.agents/skills/<name> plugins/<plugin>/skills/<name>`. Claude Code copies the skill into the installed plugin |
 | the last lines of the `SKILL.md` | run `python3 scripts/stamp.py update`, which writes the version and the date |
 | `tests/test_<script>.py` | test the script, including a case that it has to refuse |
 | `book/src/skills.md` | add the skill to the table of its plugin. If its script has settings, add a table for them |
@@ -70,7 +71,7 @@ that they use. To add a plugin:
 
 ## Test the skill
 
-`tests/test_skills.py` checks the format of the skill, the link in `.agents/skills/`,
+`tests/test_skills.py` checks the format of the skill, the link from the plugin,
 and the entry of the plugin. `tests/test_docs.py` checks that the book lists the skill,
 its scripts and its settings.
 

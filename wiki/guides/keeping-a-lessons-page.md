@@ -12,7 +12,7 @@ _Last modified: 2026-12-28_
 
 A lessons page lists mistakes that were made in a repository, with a rule that prevents
 each one. This guide explains the form of the page, how to set it up, and how to check it. The
-skill [`record-a-lesson`](../../plugins/agent-workflow/skills/record-a-lesson/SKILL.md)
+skill [`record-a-lesson`](../../.agents/skills/record-a-lesson/SKILL.md)
 explains how to write an entry.
 
 ## Contents

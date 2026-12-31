@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SCRIPT = ROOT / "plugins/docs-hygiene/skills/wiki-concepts/scripts/concepts.py"
+SCRIPT = ROOT / ".agents/skills/wiki-concepts/scripts/concepts.py"
 TODAY = datetime.date.today()
 NEW = (TODAY - datetime.timedelta(days=1)).isoformat()
 OLD = (TODAY - datetime.timedelta(days=40)).isoformat()

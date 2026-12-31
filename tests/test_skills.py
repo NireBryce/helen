@@ -1,5 +1,6 @@
 """Every skill is shaped as AGENTS.md says, and every shared one is linked."""
 import json
+import os
 import re
 import subprocess
 import sys
@@ -7,10 +8,11 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SKILL_FILES = sorted(ROOT.glob("plugins/*/skills/*/SKILL.md"))
-# Skills for work on helen itself are real directories, not links to a plugin.
-OWN_SKILL_FILES = sorted(path for path in ROOT.glob(".agents/skills/*/SKILL.md")
-                         if not path.parent.is_symlink())
+# Skills for work on helen itself are in no plugin, and are not shared.
+OWN = {"move-skill-to-helen"}
+FOUND = sorted(ROOT.glob(".agents/skills/*/SKILL.md"))
+SKILL_FILES = [path for path in FOUND if path.parent.name not in OWN]
+OWN_SKILL_FILES = [path for path in FOUND if path.parent.name in OWN]
 ALLOWED = {"name", "description", "when_to_use"}
 STAMP = re.compile(r"\n\n_Version: \d+_\n_Last modified: \d{4}-\d\d-\d\d_\n\Z")
 
@@ -109,10 +111,6 @@ class SkillTest(unittest.TestCase):
                 self.assertEqual(problems(path.parent.name, path.read_text(),
                                           shared=False), [])
 
-    def test_no_skill_of_helens_own_hides_a_shared_one(self):
-        own = {path.parent.name for path in OWN_SKILL_FILES}
-        self.assertFalse(own & {path.parent.name for path in SKILL_FILES})
-
     def test_shape_check_catches_each_problem(self):
         good = SKILL_FILES[0].read_text()
         name = SKILL_FILES[0].parent.name
@@ -127,12 +125,18 @@ class SkillTest(unittest.TestCase):
             with self.subTest(old=old):
                 self.assertTrue(problems(name, good.replace(old, new)))
 
-    def test_each_skill_is_linked_for_a_session_started_here(self):
-        links = {path.name: path.resolve()
-                 for path in (ROOT / ".claude/skills").iterdir()
-                 if path.is_symlink()}
-        self.assertEqual(links, {path.parent.name: path.parent
-                                 for path in SKILL_FILES})
+    def test_each_shared_skill_is_linked_from_one_plugin(self):
+        links = sorted(ROOT.glob("plugins/*/skills/*"))
+        self.assertEqual(sorted(path.name for path in links),
+                         [path.parent.name for path in SKILL_FILES])
+        for link in links:
+            with self.subTest(link=link):
+                self.assertTrue(link.is_symlink())
+                # Claude Code copies the target on install if it is in this repository.
+                self.assertEqual(os.readlink(link), f"../../../.agents/skills/{link.name}")
+
+    def test_claude_code_finds_each_skill(self):
+        self.assertEqual((ROOT / ".claude/skills").resolve(), ROOT / ".agents/skills")
 
     def test_marketplace_lists_every_plugin(self):
         listed = json.loads(

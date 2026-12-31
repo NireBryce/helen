@@ -31,7 +31,7 @@ you are about to do.
 
 - **§2** An incomplete search is not an empty one — Use different exit statuses for "found nothing" and "could not search everything". Seen: 2026-12-24, `find_records.py` reported "nothing matched" after a search that a shallow clone or a result limit had cut short (333c637). Home: `wiki/internals/writing-a-script.md`. Enforced: `tests/test_find_records.py`, for that script.
 - **§4** Cloud sessions refuse most `gh` commands — Use `gh api` for every request to GitHub. Seen: 2026-12-25, `worktree.py prune` used `gh pr list`. Cloud sessions refuse that command, so `prune` found no merged pull requests there (ce7d59f, 7ce15fc). Home: `wiki/internals/writing-a-script.md`. Enforced: the stand-in for `gh` in `tests/test_worktree.py`, which refuses `gh pr`.
-- **§5** A rebase makes new commits — Use a merge commit if another open pull request contains the commits. Seen: 2026-12-25, `ship.py` merged a pull request by rebase while another open pull request contained the same commits. The second one then had conflicts (cde10a5). Home: `plugins/agent-workflow/skills/ship/SKILL.md`. Enforced: `tests/test_ship.py`.
+- **§5** A rebase makes new commits — Use a merge commit if another open pull request contains the commits. Seen: 2026-12-25, `ship.py` merged a pull request by rebase while another open pull request contained the same commits. The second one then had conflicts (cde10a5). Home: `.agents/skills/ship/SKILL.md`. Enforced: `tests/test_ship.py`.
 - **§6** An edited review keeps its date — Compare the text of a review to find out whether it changed. Seen: 2026-12-25, `ship.py land` used the date of a review to detect changes. GitHub does not give an edited review a new date (68546cc). Home: `wiki/internals/writing-a-script.md`. Enforced: `tests/test_ship.py`.
 - **§7** An argument has a limited length — Pass long text in a file or on standard input. Seen: 2026-12-25, `ship.py` passed a long description as an argument. The command failed after the branch was already pushed (b713fb6). Home: `wiki/internals/writing-a-script.md`. Enforced: `tests/test_ship.py`.
 - **§8** Python and git end lines differently — Split text with `split("\n")`. Seen: 2026-12-25, `find_change.py` missed text after a form feed, because Python's `splitlines()` splits lines there and git does not (dc9af42). Home: `wiki/internals/writing-a-script.md`. Enforced: `tests/test_find_change.py`, for that script.
@@ -72,10 +72,10 @@ you are about to do.
 
 - **§11** Step numbers are cited in other files — Keep the number of a step once another file cites it, and search for citations when you move a skill. Seen: 2026-12-25, after a skill moved to helen, other files still named its old step numbers, which now belonged to different steps (d7b4c7b). Home: `AGENTS.md`; `.agents/skills/move-skill-to-helen/SKILL.md`. Enforced: none. `step_refs.py`, in the skill `move-skill-to-helen`, lists the citations.
 - **§12** A doc can describe a command that nobody ran — Run a command before you write what it does. Seen: 2026-12-26, the README said that `helen.py --help` describes the format of a source file. The command prints only the first paragraph of that description (59f6748). Home: `wiki/meta/styleguide.md`. Enforced: none.
-- **§13** No check judges the wording — Follow the skill `plain-prose` before you commit text that you wrote. Seen: 2026-12-26, the first version of the book and the wiki was committed without a read-through for "Writing plainly", and had to be rewritten (f0a6a22). Home: `AGENTS.md`; `plugins/docs-hygiene/skills/plain-prose/SKILL.md`. Enforced: none.
+- **§13** No check judges the wording — Follow the skill `plain-prose` before you commit text that you wrote. Seen: 2026-12-26, the first version of the book and the wiki was committed without a read-through for "Writing plainly", and had to be rewritten (f0a6a22). Home: `AGENTS.md`; `.agents/skills/plain-prose/SKILL.md`. Enforced: none.
 - **§16** Another session can write the same skill — Search the open pull requests and the branches before you start, and again before the merge. Seen: 2026-12-26, two sessions wrote `record-a-lesson` at the same time, and one version had to be taken out again (315d816). Home: `.agents/skills/move-skill-to-helen/SKILL.md`. Enforced: none.
 - **§27** No repository is right by default — Find out when and why each repository changed a rule before you correct one of them, and do not assume that helen's wording is the right one. Seen: 2026-12-27, a review took helen's rule for descriptions of skills as the right one, and had not looked at the dates in `factcheck` and `nixos-configs` (2b9c3f7). Home: `AGENTS.md`. Enforced: none.
-- **§31** A section can need its heading — Begin each section with a sentence that names its subject, before a table, a block of code or a numbered list. Seen: 2026-12-28, sections of the README, the book and the wiki began with a table or a command and no text, although the rule about headings was in `AGENTS.md`. Home: `AGENTS.md`; `plugins/docs-hygiene/skills/plain-prose/SKILL.md`. Enforced: `tests/test_docs.py`, except for wording that needs the heading.
+- **§31** A section can need its heading — Begin each section with a sentence that names its subject, before a table, a block of code or a numbered list. Seen: 2026-12-28, sections of the README, the book and the wiki began with a table or a command and no text, although the rule about headings was in `AGENTS.md`. Home: `AGENTS.md`; `.agents/skills/plain-prose/SKILL.md`. Enforced: `tests/test_docs.py`, except for wording that needs the heading.
 
 ## Before you give the user a command
 
@@ -84,7 +84,7 @@ you are about to do.
 ## Add a lesson
 
 Follow the skill
-[`record-a-lesson`](../../plugins/agent-workflow/skills/record-a-lesson/SKILL.md). These
+[`record-a-lesson`](../../.agents/skills/record-a-lesson/SKILL.md). These
 rules apply only to this page:
 
 - Name the commit that corrected the mistake after "Seen".

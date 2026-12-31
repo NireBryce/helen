@@ -30,8 +30,8 @@ The skills reach an agent in three ways, and a change has to keep all three
 working:
 
 - **The agent starts in this checkout** and works on other repos from here.
-  `.agents/skills` holds a link to every shared skill, and `.claude/skills` is a
-  link to that directory.
+  `.agents/skills` holds every skill, and `.claude/skills` is a link to that
+  directory.
 - **`scripts/helen.py sync` copies them** into a repo's `.helen/skills/remote/`.
 - **Claude Code installs a plugin** from `.claude-plugin/marketplace.json`.
 
@@ -41,8 +41,8 @@ below are for changes to helen.
 
 | Path | Holds |
 | --- | --- |
-| `plugins/<plugin>/skills/<name>/` | one shared skill: `SKILL.md`, and `scripts/` when it needs them |
-| `.agents/skills/<name>/` | a link to each shared skill, and as real directories the skills for work on helen itself, which are not synced or published |
+| `.agents/skills/<name>/` | one skill: `SKILL.md`, and `scripts/` when it needs them. A skill that no plugin links to is for work on helen itself, and is not synced or published |
+| `plugins/<plugin>/skills/<name>` | a link to each shared skill of a plugin. The plugin is what Claude Code installs |
 | `.agents/hooks/`, `.claude/rules/helen/` | the hooks and rules that helen installs for itself. Do not edit them: change `managed-files/` and sync |
 | `scripts/helen.py` | `list`, `add`, `sync`, `check`, `actions`, `templates`, `hooks`, `rules`, `checks` and `portals`; its docstring defines a repo's config folder |
 | `managed-files/hooks/<name>/` | the scripts of one Claude Code hook, which `helen.py hooks sync` writes |
@@ -176,7 +176,7 @@ back to that repo.
 
 ## Writing a skill
 
-- A skill is `skills/<name>/SKILL.md` inside a plugin. Its frontmatter has
+- A skill is `.agents/skills/<name>/SKILL.md`. Its frontmatter has
   only `name`, `description` and `when_to_use`. Do not use `allowed-tools` or
   command injection in a skill: both run commands without a permission prompt.
 - `description` is one sentence that starts with a verb and says what the skill
@@ -217,8 +217,9 @@ back to that repo.
   skill without the other. Copy the function, and list it in `SHARED` in
   `tests/test_copies.py`, which fails when the copies differ.
 - Move an existing skill here with skill `move-skill-to-helen`, one skill per PR.
-- Link a new skill from `.agents/skills/<name>`; `tests/test_skills.py` fails
-  until it is linked.
+- Link a new shared skill from its plugin, with
+  `ln -s ../../../.agents/skills/<name> plugins/<plugin>/skills/<name>`;
+  `tests/test_skills.py` fails until it is linked.
 
 ## Workflows in `managed-files/actions/`
 

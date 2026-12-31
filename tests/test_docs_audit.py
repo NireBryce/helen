@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SCRIPTS = ROOT / "plugins/docs-hygiene/skills/docs-audit-all/scripts"
+SCRIPTS = ROOT / ".agents/skills/docs-audit-all/scripts"
 
 
 def load(name):

@@ -87,7 +87,7 @@ helen can take over an `AGENTS.md` that you wrote by hand:
 4. Run `portals sync --seen` with the key that `compare` printed. It writes the text between your
    markers to `.helen/portals/local/`.
 
-The skill [`sort-portals`](../../plugins/agent-workflow/skills/sort-portals/SKILL.md) has these
+The skill [`sort-portals`](../../.agents/skills/sort-portals/SKILL.md) has these
 steps for an agent.
 
 ## When your text and helen's differ

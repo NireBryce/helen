@@ -152,7 +152,8 @@ Anchor: `lock.json`
 ### Shared skill
 _Introduced: 2026-12-24 · Checked: 2026-12-27_
 
-A shared skill is a skill in one of helen's plugins. Everything in it is true for any
+A shared skill is a skill in one of helen's plugins. Its files are in `.agents/skills/`,
+and the plugin holds a link to them. Everything in it is true for any
 repository. What is true for only one repository goes into that repository's extension.
 
 Where: `AGENTS.md`

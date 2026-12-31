@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SCRIPT = (ROOT / "plugins/docs-hygiene/skills/wiki-history-sweep"
+SCRIPT = (ROOT / ".agents/skills/wiki-history-sweep"
           / "scripts/history_candidates.py")
 STORY = "The old timer was removed. It was superseded on 2026-01-02."
 

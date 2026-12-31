@@ -6,7 +6,7 @@
 
 [scopes]
 docs = ["README.md", "AGENTS.md", "CONTRIBUTING.md", "book/src/**/*.md", "wiki/**/*.md",
-        ".agents/skills/*/SKILL.md", "plugins/*/skills/*/SKILL.md"]
+        ".agents/skills/*/SKILL.md"]
 # The pages that say at the top that an LLM wrote them. tests/test_docs.py finds a page without it.
 portals = ["README.md", "CONTRIBUTING.md", "book/src/**/*.md", "wiki/**/*.md"]
 # These pages need a date and a table of contents. The chapters of the book have neither.
@@ -28,6 +28,11 @@ exempt = ['^wiki/concepts/glossary\.md$', '^wiki/internals/lessons-learned\.md$'
 [skills]
 dirs = [".agents/skills"]
 
+# A skill names files of the repository that it works on, such as `.github/ISSUE_TEMPLATE/`,
+# so a path under `.github/` in a skill does not have to exist here.
+[skill-files]
+rooted-prefixes = ["wiki", "flake", ".agents", "scripts"]
+
 # Each lesson has a number that other files can cite, and needs no article.
 [lessons]
 page = "wiki/internals/lessons-learned.md"
@@ -38,7 +43,7 @@ fields = ["Seen", "Home", "Enforced"]
 # These files show invented lessons as examples.
 [lesson-refs]
 exclude = ["wiki/guides/keeping-a-lessons-page.md", "tests/**",
-           "plugins/*/skills/record-a-lesson/SKILL.md",
+           ".agents/skills/record-a-lesson/SKILL.md",
            ".agents/skills/move-skill-to-helen/scripts/scrub.py"]
 
 [plugins]

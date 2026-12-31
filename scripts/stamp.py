@@ -35,7 +35,9 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SHARED = ("scripts/helen.py", "plugins", "managed-files")
+# `.agents/skills` also holds the skills for work on helen itself, which are not shared.
+SKILLS = ".agents/skills/"
+SHARED = ("scripts/helen.py", "plugins", SKILLS, "managed-files")
 APART = ("managed-files/actions/pins.toml",)
 VERSION = re.compile(r'^VERSION = "(\d+)\.(\d+)\.(\d+)"\nVERSION_DATE = "(\d{4}-\d\d-\d\d)"$',
                      re.M)
@@ -67,6 +69,9 @@ def shared_changes(repo, base):
     new = stamps.git(repo, "ls-files", "-z", "--others", "--exclude-standard", "--",
                      *SHARED) or ""
     names = sorted(set((differing + new).split("\0")) - {"", *APART})
+    published = tuple(f"{SKILLS}{link.name}/" for link in repo.glob("plugins/*/skills/*"))
+    names = [name for name in names
+             if not name.startswith(SKILLS) or name.startswith(published)]
     if "scripts/helen.py" in names and without_version(
             stamps.git(repo, "show", f"{base}:scripts/helen.py")) == without_version(
             (repo / "scripts/helen.py").read_text()):

@@ -111,7 +111,7 @@ links in the docs take what is there. Changes reach it only by a pull request fr
 
 1. Try `experimental` in a clone of a repository that uses helen: set `ref = "experimental"` in
    its `config.toml`, run `helen.py sync --all --update`, and run that repository's checks.
-2. Run `python3 plugins/agent-workflow/skills/ship/scripts/ship.py open --promote --title
+2. Run `python3 .agents/skills/ship/scripts/ship.py open --promote --title
    "<title>" <body-file>`. "Promoting one branch to another" in the skill `ship` has the rest.
    The merge keeps both branches.
 
