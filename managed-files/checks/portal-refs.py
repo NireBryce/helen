@@ -22,6 +22,7 @@ compiles from. It changes nothing.
 
 Exit status: 0 when nothing is wrong, 1 when something is, 2 on wrong use.
 """
+import html
 import os
 import pathlib
 import re
@@ -40,7 +41,10 @@ LINK = re.compile(r"\]\(\s*<?([^)\s>]*)#([^)\s>]+)>?(?:\s+\"[^\"]*\")?\s*\)")
 
 
 def outside_code(text):
-    """The text with an empty line for each line of a code block, and for an allowed one."""
+    """The lines, with an empty one for each line of a code block, of an HTML comment, and
+    for an allowed one."""
+    text = re.sub(r"(?m)^[ \t]*<!--(?:(?!-->)[\s\S])*?\n(?:(?!-->)[\s\S])*-->",
+                  lambda found: "\n" * found[0].count("\n"), text)
     fence, lines = "", []
     for line in text.splitlines():
         mark = FENCE.match(line)
@@ -54,13 +58,23 @@ def outside_code(text):
 
 def anchors(text):
     """The anchors that GitHub gives the headings of a Markdown file, and those of HTML."""
-    found, seen = set(re.findall(r"<a\s+(?:id|name)=\"([^\"]+)\"", text)), {}
-    for line in outside_code(text):
-        heading = re.match(r" {0,3}#{1,6}\s+(.*?)(?:\s+#+)?\s*$", line)
-        if not heading:
-            continue
-        # A link in a heading gives only its text.
-        words = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", heading[1])
+    lines = outside_code(text)
+    found, seen, headings = set(), {}, []
+    for tag in re.findall(r"<[A-Za-z][^>]*>", "\n".join(lines)):
+        found.update(re.findall(r"\s(?:id|name)=[\"']([^\"']+)[\"']", tag))
+    for number, line in enumerate(lines):
+        # A heading can be in a list item or a quote.
+        heading = re.match(r"(?:[ \t>]|[-*+] |\d+[.)] )*#{1,6}\s+(.*?)(?:\s+#+)?\s*$", line)
+        if heading:
+            headings.append(heading[1])
+        elif re.match(r" {0,3}(=+|-+)\s*$", line) and number and lines[number - 1].strip() \
+                and not re.match(r"\s*([-*+>#|]|\d+[.)])", lines[number - 1]):
+            headings.append(lines[number - 1].strip())
+    for heading in headings:
+        # A link in a heading gives only its text, and emphasis none of its marks.
+        words = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", heading)
+        words = re.sub(r"(?<!\w)(__?)(?=\S)(.+?)(?<=\S)\1(?!\w)", r"\2", words)
+        words = html.unescape(re.sub(r"<[^>]*>", "", words))
         slug = re.sub(r"[^\w\- ]", "", words.lower()).replace(" ", "-")
         found.add(f"{slug}-{seen[slug]}" if slug in seen else slug)
         seen[slug] = seen.get(slug, 0) + 1
@@ -104,14 +118,18 @@ def problems():
     dropped = dropped_rules()
     for name, text in markdown_files():
         for number, line in enumerate(outside_code(text), 1):
-            for path, anchor in LINK.findall(re.sub(r"`[^`]*`", "", line)):
+            bare_line = re.sub(r"`[^`]*`", "", line)
+            defined = re.match(r" {0,3}\[[^\]]+\]:[ \t]*<?([^\s>#]*)#([^\s>]+)", bare_line)
+            for path, anchor in LINK.findall(bare_line) + ([defined.groups()] if defined else []):
                 if "://" in path:
                     continue
-                target = os.path.normpath(os.path.join(os.path.dirname(name), unquote(path))) \
+                # A path that starts with / is from the top of the repository.
+                folder = "" if path.startswith("/") else os.path.dirname(name)
+                target = os.path.normpath(os.path.join(folder, unquote(path).lstrip("/"))) \
                     if path else name
                 if target in known and unquote(anchor) not in known[target]:
                     yield f"{name}:{number}: {target} has no heading with the anchor #{anchor}"
-            for rule in re.findall(r"`([\w-]+\.[\w-]+)`", line):
+            for rule in re.findall(r"`([\w-]+(?:\.[\w-]+)+)`", line):
                 # AGENTS.md is compiled, and helen writes no dropped rule into it.
                 if rule in dropped and name not in AGENT_FILES:
                     yield f"{name}:{number}: the rule {rule} is dropped in [portals]"

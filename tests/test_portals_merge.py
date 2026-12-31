@@ -62,7 +62,8 @@ EXPECTED = {
     ("reword", "append"): "carried",
     ("reword", "prepend"): "carried",
     ("reword", "drop"): "finding",
-    ("reword", "rewrap"): "helen",
+    # Not the lines of the base, so helen does not delete it.
+    ("reword", "rewrap"): "finding",
 }
 
 
@@ -104,8 +105,11 @@ class MergeTest(unittest.TestCase):
             for (helens, heres), expected in EXPECTED.items():
                 helen_now = HELENS[helens](chance, base)
                 here = HERES[heres](chance, base)
+                # A short text can be too short to wrap differently.
+                wanted = "helen" if (helens, heres) == ("reword", "rewrap") and here == base \
+                    else expected
                 with self.subTest(seed=seed, helen=helens, here=heres):
-                    self.assertEqual(self.outcome(base, helen_now, here), expected,
+                    self.assertEqual(self.outcome(base, helen_now, here), wanted,
                                      f"base {base!r}\nhelen {helen_now!r}\nhere {here!r}")
 
     def test_git_merges_a_carried_addition_the_same_way(self):

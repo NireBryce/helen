@@ -235,7 +235,7 @@ from pathlib import Path
 
 # The version of everything that helen shares, and its day. `scripts/stamp.py update`
 # changes both, and CI fails when a shared file changed and they did not.
-VERSION = "0.3.12"
+VERSION = "0.3.13"
 VERSION_DATE = "2026-12-31"
 
 CONFIG_DIRS = (".helen", ".agents/.helen")
@@ -2330,14 +2330,19 @@ def paragraphs(text):
             # Indented by 4 after a blank line, it can be code, whose lines matter.
             verbatim = not item and line.startswith(("    ", "\t"))
         if item or not open_ or verbatim:
-            # The indent of a list item says which list it is in.
-            key = line.rstrip(" \t") if verbatim else (item[1] if item else "") + " ".join(words)
+            # The indent says which list item a paragraph is part of.
+            indent = line[:len(line) - len(line.lstrip(" \t"))]
+            key = line.rstrip(" \t") if verbatim else indent + " ".join(words)
             found.append((key, number, number))
         else:
             key, first, _ = found[-1]
             found[-1] = (f"{key} {' '.join(words)}", first, number)
-        # A heading and a row of a table end with their line.
-        open_ = not (item and line.lstrip().startswith(("#", "|")))
+        # A heading and a row of a table end with their line, and so does a hard line break.
+        broken = line.endswith(("  ", "\\"))
+        if broken and not verbatim:
+            key, first, last = found[-1]
+            found[-1] = (key.removesuffix("\\") + "\\", first, last)
+        open_ = not (broken or item and line.lstrip().startswith(("#", "|")))
     return found
 
 
@@ -2474,6 +2479,8 @@ class Portals:
     def __init__(self, managed, shared, local, old_shared=None):
         self.managed, self.names, self.local = managed, managed.names, local
         self.old_shared = old_shared or {}
+        # {name of a rule: its name at the last sync}
+        self.moved = {}
         self.shared = {name: shared[name] for name in managed.names if name in shared}
         self.changes, self.rendered = {}, {}
         # {name of a portal: (owner/name, ref)} of those that do not come from `source`.
@@ -2493,8 +2500,11 @@ class Portals:
     def base_of(self, name):
         """helen's text of a replaced or dropped rule, as it was when this repository last
         had no open finding about it, or None."""
+        name = self.moved.get(name, name)
         path = self.managed.folder("base") / f"{name}.md"
-        return path.read_text() if path.is_file() else None
+        known = self.managed.lock.get("files", {}).get(self.path_of("base", name))
+        # A file that somebody edited is not what helen's text was.
+        return path.read_text() if path.is_file() and digest(path) == known else None
 
     def new_bases(self, rules):
         """{path from the top: text} of the bases that the lock file's `rules` need."""
@@ -2913,6 +2923,10 @@ class ManagedPortals(Managed):
             rows.append(row)
             if row == f"edited: {self.lock.get('agents')}":
                 rows += self.edited_portals()
+            elif row.startswith("edited: ") and "/portals/base/" in row:
+                local = self.target.folder / "portals" / "local" / Path(row).name
+                rows.append(f"  helen writes this one: edit "
+                            f"{local.relative_to(self.target.top)}")
             elif re.search(r"/skills/compiled/([^/]+)/SKILL\.md$", row):
                 name = row.split("/")[-2]
                 folder = (self.target.folder / "skills" / "extensions").relative_to(
@@ -2937,10 +2951,12 @@ class ManagedPortals(Managed):
                      or not same_text(text_in(text, found[name]), text_in(wanted, portal))]
         # A portal around the one that differs has another text too.
         outer = {portal.parent for portal in differing}
-        shared = "the portal in helen" if self.source != HERE else "{}"
+        def shared(name):
+            if self.source == HERE and name.partition(".")[0] not in self.origins:
+                return portals.path_of("shared", name)
+            return f"the portal in {portals.giver(name)}"
         rows = [f"  portal {portal.name}: edit {portals.path_of('local', portal.name)}"
-                + ("" if portal.name in portals.local else
-                   ", or " + shared.format(portals.path_of("shared", portal.name)))
+                + ("" if portal.name in portals.local else ", or " + shared(portal.name))
                 for portal in differing if portal.name not in outer]
         return rows or ["  the edit is outside every portal: put the text in a local portal"]
 
@@ -2955,6 +2971,11 @@ class ManagedPortals(Managed):
             found += [f"changed since the last sync: portal {name} in "
                       f"{folder.relative_to(self.target.top)}; run portals sync"
                       for name in sorted({*known, *here}) if known.get(name) != here.get(name)]
+        locked = {name: (entry.get("source"), entry.get("ref"))
+                  for name, entry in self.lock.get("sources", {}).items()}
+        found += [f"changed since the last sync: the source of portal {name}; run portals sync"
+                  for name in sorted({*locked, *self.origins})
+                  if locked.get(name) != self.origins.get(name)]
         try:
             files, wanted = self.lock.get("files", {}), self.skill_files()
         except SystemExit as stop:
@@ -3034,7 +3055,8 @@ def finding(portals, name, rule):
     here, base = portals.overrides()[name], portals.base_of(name)
     helen = portals.helen_text(name, rendered=True)
     changed = [] if base is None or same_words(base, helen) else [
-        f"  base    {portals.path_of('base', name)}, helen's text before. helen changed it:",
+        f"  base    {portals.path_of('base', name)}, {portals.giver(name)}'s text before. "
+        "It changed like this:",
         *diff_rows(base, helen)]
     portal, dot, part = name.partition(".")
     rows = [f"REVIEW  {name}: {rule['open']}",
@@ -3065,6 +3087,9 @@ CHOICES = {"take-helen": "helen's text (+) is right",
 def carried(here, base, helen):
     """helen's new text with what the repository added to the old one, or None. `here` has to
     be `base` with whole paragraphs before or after it, which `helen` does not have."""
+    # A marker is in no paragraph, so it could be lost or cut off from its other one.
+    if any(markers_in(lines_of(here))):
+        return None
     parts, old, new = paragraphs(here), paragraph_texts(base), paragraph_texts(helen)
     keys, count = [key for key, _, _ in parts], len(old)
     if not old or len(keys) <= count:
@@ -3079,8 +3104,10 @@ def carried(here, base, helen):
         return None
     at_end = keys[:count] == old
     lines = lines_of(here)[first:last + 1]
-    # An indented line belongs to the list item above it, which can be another one now.
-    if lines[0][:1] in (" ", "\t") or set(added) & set(new):
+    # An indented line belongs to the list item above it, and a row to its table, which can
+    # be another one now.
+    edge = lines[0] if at_end else lines[-1]
+    if lines[0][:1] in (" ", "\t") or edge.lstrip().startswith("|") or set(added) & set(new):
         return None
     # Without a blank line, two paragraphs can become one.
     for blank in dict.fromkeys((min(gap, 1), 1)):
@@ -3099,7 +3126,9 @@ def merged(here, base, helen):
     at the last sync without a finding."""
     if base is None or same_words(base, helen) or same_words(here, helen):
         return None, None
-    if same_words(here, base):
+    # The file here gets deleted, so it has to have the lines of the base and not only its
+    # words.
+    if "\n".join(lines_of(here)).strip("\n") == "\n".join(lines_of(base)).strip("\n"):
         return "helen", None
     text = carried(here, base, helen)
     return ("carried", text) if text else (None, None)
@@ -3174,6 +3203,8 @@ class PortalPlan:
             old = read_portals(managed.target.folder / "portals" / "shared")
             self.portals = Portals(managed, self.setup.texts, {**self.local, **self.adopted},
                                    old)
+            self.known, moved = self.followed()
+            self.portals.moved = moved
             self.outdated, self.carries = self.merges()
             if self.outdated or self.carries:
                 for name in self.outdated.values():
@@ -3181,7 +3212,8 @@ class PortalPlan:
                 self.local.update(self.carries)
                 self.portals = Portals(managed, self.setup.texts,
                                        {**self.local, **self.adopted}, old)
-            self.rules = judged(self.portals, managed.lock.get("rules", {}), self.reasons,
+                self.portals.moved = moved
+            self.rules = judged(self.portals, self.known, self.reasons,
                                 self.changed, self.carries)
         # Another source than the one of the lock file is read at its newest commit.
         self.at_locked_commit = managed.lock and not args.update and not args.source_dir \
@@ -3216,18 +3248,40 @@ class PortalPlan:
             if not Path(os.path.realpath(path)).is_relative_to(os.path.realpath(checkout)):
                 sys.exit(f"{name}.md is a link out of {source}")
             self.setup.texts[name] = path.read_text()
+            strange = [rule for rule in readable_portals(self.setup.texts[name],
+                                                         f"{source}'s portal {name}")
+                       if not rule.startswith(f"{name}.")]
+            if strange:
+                sys.exit(f"{source}'s portal {name} has a marker named {strange[0]}: each "
+                         f"name in it has to start with {name}.")
             sources[name] = {"source": source, "ref": ref, "commit": commit}
             checkouts[name] = checkout
         return sources, checkouts
+
+    def followed(self):
+        """(the rules of the lock file, under the names that they have now, {new name: old
+        name}) for the rules that helen renamed and this repository has under the new name."""
+        known, moved = dict(self.managed.lock.get("rules", {})), {}
+        shared = self.portals.shared
+        there = set(shared).union(*(self.portals.rules(name) for name in shared))
+        for old in sorted(set(known) - there):
+            new, _ = renamed(shared, self.portals.old_shared, known, old)
+            if new in self.portals.overrides() and new not in known:
+                known[new], moved[new] = known.pop(old), old
+        return known, moved
 
     def merges(self):
         """What `merged` does without a finding, for the local portals that had none:
         ({path from the top: name} of those that helen's text replaces, {name: new text} of
         those that keep an addition)."""
-        known, gone, carries = self.managed.lock.get("rules", {}), {}, {}
+        known, gone, carries = self.known, {}, {}
         for name, text in self.portals.overrides().items():
             rule = known.get(name)
             if text is None or name in self.adopted or not rule or rule["open"]:
+                continue
+            # A value that this repository set differently is no change of helen's text.
+            theirs = self.portals.helen_text(name)
+            if rule["helen"] in (meaning_digest(theirs), text_digest(theirs)):
                 continue
             side, new = merged(text, self.portals.base_of(name),
                                self.portals.helen_text(name, rendered=True))
@@ -3566,16 +3620,19 @@ def cmd_portals_decide(args):
         rules[name] = {"helen": rule["helen"], "here": rule["here"], "open": "",
                        "decision": args.choice}
     write_changed(top, managed.lock["agents"], portals.compiled())
-    lock, bases = managed.lock, portals.new_bases(rules)
+    lock, bases = managed.lock, portals.new_bases({name: rules[name]} if name in rules else {})
     folder = str(Path(portals.path_of("base", "x")).parent)
     for path, text in bases.items():
         write_changed(top, path, text)
     old = [path for path in lock["files"] if str(Path(path).parent) == folder]
-    for path in sorted(set(old) - set(bases)):
+    # The other rules keep theirs, so that the next sync merges them.
+    others = {portals.path_of("base", entry) for entry in rules if entry != name}
+    for path in sorted(set(old) - set(bases) - others):
         (top / path).unlink(missing_ok=True)
     write_portals_lock(managed, {key: lock[key] for key in ("commit", "version", "updated",
                                                    "sources") if key in lock}, portals, rules,
-                       [lock["agents"], *(path for path in lock["files"] if path not in old),
+                       [lock["agents"], *(path for path in lock["files"]
+                                          if path not in old or path in others - set(bases)),
                         *bases])
     print(f"decided {name}: {args.choice}")
     if args.choice == "to-helen":
