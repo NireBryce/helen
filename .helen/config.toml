@@ -1,6 +1,16 @@
 # Settings for the scripts of helen's own skills, when they work on this repository.
-# helen does not copy its files into itself, so there is no list of skills, and nobody runs
-# `sync` here. AGENTS.md has the rules for landing a change.
+# helen does not copy its files into itself, so the list of skills is empty, and `sync` refuses.
+# AGENTS.md has the rules for landing a change.
+skills = []
+
+# AGENTS.md is compiled from .helen/portals/local/ and portals/, in this order. Edit a file
+# there, and run `python3 scripts/helen.py portals sync`.
+[portals]
+source = "here"
+agents = ["guide", "write-plainly", "chat-and-checks"]
+
+[portals.write-plainly]
+after = { severity = ["old-wording"] }
 
 [use-a-worktree]
 base = "origin/experimental"

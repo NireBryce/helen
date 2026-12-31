@@ -127,6 +127,56 @@ REVIEW  write-plainly.dates: the text here is newer than helen's
 
 A decision holds until one of the two texts changes.
 
+## Compile a skill with its extension
+
+An agent can skip the step of a skill that tells it to read your
+[extension](how-it-works.md#shared-files-and-your-own-files). helen can put the extension into
+the skill instead:
+
+```toml
+skills = ["boyscouting", "ship"]
+
+[portals]
+skills = ["boyscouting"]
+```
+
+`portals sync` writes the skill to `.helen/skills/compiled/boyscouting/`, with the text of
+`.helen/skills/extensions/boyscouting.md` as its last section, and links that one into
+`.agents/skills/`. `ship` stays an unchanged copy. Edit the extension as before, and run
+`portals sync` afterwards: `check` fails until you do.
+
+An agent can also use the compiled skill for work on another repository. The skill names your
+repository, and tells the agent to read the extension of the other one there. The name comes from
+the remote `origin`, and the lock file keeps it. After you rename the repository, run
+`portals sync --force`.
+
+The key `skills` is optional, and so is `agents`. The skill has to be in the list `skills` at the
+top of the file, and it needs an extension. helen refuses a skill that does not mark the
+step that reads it. So far, only `boyscouting` does.
+
+The compiled skill is in another folder than the extension, so `portals sync` changes the relative
+links of the extension. It changes `[text](path)` on one line, and `[label]: path` on a line of
+its own. It leaves other forms as they are, such as a link over two lines, `[label]: path` in a
+list or a quote, and HTML, so do not use a relative path in those. It changes no block of code
+between fences, and no code between backticks on one line. Put an example of a link in one of
+these, because it also changes a link in code that is only indented.
+
+## Share portals from your own repository
+
+helen compiles its own `AGENTS.md` too, and a fork of helen can do the same:
+
+```toml
+[portals]
+source = "here"
+agents = ["guide", "write-plainly"]
+```
+
+With `source = "here"`, the shared portals are the files in `portals/` at the top of the same
+repository. `sync` makes no copies of them, and the lock file names no commit, because it cannot
+name the one that it is in. `check` fails when a file in `portals/` changed and nobody ran
+`portals sync` afterwards. The default is `source = "helen"`. When the repository never
+took anything from helen, `sync` refuses, and you run `portals sync`.
+
 ## `write-plainly`
 
 This portal has rules for writing docs, comments, commit messages and issues, so that a reader

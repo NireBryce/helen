@@ -1,6 +1,6 @@
 # Changing helen
 
-_Last modified: 2026-12-26_
+_Last modified: 2026-12-31_
 
 <!-- block:llm-notice -- from .agents/blocks/llm-notice.md; edit it there -->
 
@@ -30,8 +30,8 @@ These pages are for people and agents who change helen. Read
   files.
 - [how-helen-py-works.md](how-helen-py-works.md) says which functions of
   `scripts/helen.py` do what.
-- [compiling-portals.md](compiling-portals.md) explains how `helen.py` compiles `AGENTS.md`,
-  and why.
+- [compiling-portals.md](compiling-portals.md) explains how `helen.py` compiles `AGENTS.md`
+  and skills, and why.
 - [comparing-guards.md](comparing-guards.md) explains how to find out whether a change to
   `git-guard` lets more commands pass.
 - [design-notes.md](design-notes.md) gives the reasons for design decisions.

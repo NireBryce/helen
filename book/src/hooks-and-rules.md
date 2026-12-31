@@ -76,6 +76,9 @@ The hook reads a command as the shell does. A git command inside the text of `gr
 or a commit message is not a command, so the hook does not ask about it. The hook does ask
 if the command line also has something that could run the text, such as `| bash`.
 
+When there are several reasons to ask about a command line, the hook gives all of them. Read
+them to the end before you allow it.
+
 Also write in your `AGENTS.md` that agents have to ask before such commands. The hook
 reads the text of a command and does not run it, so it can miss one that loses work. The
 comment at the top of [the script](../../hooks/git-guard/git-guard-pretooluse.sh) lists
@@ -185,6 +188,11 @@ it changes the remote of another repository, and your next push goes to the wron
 a URL and without a full path to the repository, the hook asks the agent once to give the
 command again with the path. You have the first reply on your screen by then, so use the
 corrected command that follows it.
+
+A path in a variable, such as `-C "$repo"`, is not enough, because git takes the folder of the
+terminal when the variable is empty. In a line of a script, where the URL is a variable too, the
+hook accepts `-C "${repo:?}"`, because the shell then stops. It does not check that the variable
+has a full path.
 
 The hook asks once in a turn. When another hook has stopped the turn, such as
 `choices-reminder`, it still checks what the agent writes after that.

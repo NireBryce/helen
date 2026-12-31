@@ -1,6 +1,6 @@
 # Lessons learned
 
-_Last modified: 2026-12-28_
+_Last modified: 2026-12-30_
 
 <!-- block:llm-notice -- from .agents/blocks/llm-notice.md; edit it there -->
 
@@ -58,6 +58,7 @@ you are about to do.
 - **§25** A command is not a line — Read a command with `read_commands` of the git guard, or make one line of it before `grep` reads it. A backslash can join two lines, and a line can hold several commands. Seen: 2026-12-27, the hooks `nix-untracked` and `untrusted-output` read each line by itself (4f447bb). Home: `book/src/hooks-and-rules.md`. Enforced: `tests/test_reminders.py`.
 - **§29** Not every message of the user is from the user — Skip an entry of the transcript that has `sourceToolUseID` when you look for the start of a turn. Seen: 2026-12-27, `choices-reminder` took the text of a skill that the agent had loaded for a new message, and missed the edits before it (9171b25). Home: `hooks/choices-reminder/choices-reminder-stop.py`. Enforced: `tests/test_reminders.py`.
 - **§32** A correction of a guard can let other commands pass — Compare the guard with the version before on many generated commands, and read each answer that got weaker. Seen: 2026-12-29, `git-guard` got two corrections that made it read a text in a better way. Each one also made it miss commands that it had asked about, while all tests passed (bd80f500, 4b7e50ad). Home: `scripts/compare_guards.py`; `wiki/internals/comparing-guards.md`. Enforced: `scripts/compare_guards.py`, in CI, for commands that it can write.
+- **§33** A review finds one spelling at a time — Before you change how a guard reads a command, add the new forms to `compare_guards.py`, and see it find a mistake. After two rounds of review, ask the user whether to go on. Seen: 2026-12-29, a pull request for `git-guard` had nine rounds of review. The comparison did not make the forms that it was about, and found 100 weaker answers in a correction once it did (082f290f). Home: `scripts/compare_guards.py`; `wiki/internals/comparing-guards.md`. Enforced: none.
 
 ## Before you change a workflow
 

@@ -1,6 +1,6 @@
 # Comparing two versions of `git-guard`
 
-_Last modified: 2026-12-29_
+_Last modified: 2026-12-30_
 
 <!-- block:llm-notice -- from .agents/blocks/llm-notice.md; edit it there -->
 
@@ -38,8 +38,7 @@ needs costs attention.
 
 ## When an answer is weaker on purpose
 
-A new rule can take the place of another reason, because the guard gives only one, apart from
-the one about a URL. Some corrections make the guard ask less, for example when it asked about a command without git.
+Some corrections make the guard ask less, for example when it asked about a command without git.
 Read the commands that the script prints. If each weaker answer is right, say why in a commit
 message, with the key that the script prints:
 
@@ -52,7 +51,9 @@ later commit makes other answers weaker, the script fails again and prints anoth
 
 ## Extend it
 
-The script finds only mistakes in commands that it can write. When a review finds a mistake that
+The script finds only mistakes in commands that it can write. Before you teach the guard a new
+form of a command, add that form here, so that the script checks the first version of your change
+(§33 in [lessons learned](lessons-learned.md)). When a review finds a mistake that
 it missed, add the part that was missing, such as an option, to the lists at the top of
 `scripts/compare_guards.py`. A new rule of the guard needs a command in `SUBCOMMANDS`. `tests/test_compare_guards.py` plants mistakes in the guard, and
 checks that the script finds them.

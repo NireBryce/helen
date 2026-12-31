@@ -35,6 +35,7 @@ the path of its SKILL.md, and its description.
   skills/remote/<name>/   written by sync: exact copies of helen's skills
   skills/extensions/<name>.md   this repository's additions to a shared skill
   skills/local/<name>/    skills only this repository has
+  skills/compiled/<name>/ written by portals sync: a shared skill with its extension
 
 config.toml:
 
@@ -180,6 +181,13 @@ a shared portal, or `<portal>.<rule>.md`, it replaces that text. sync copies the
 (`<!-- block:<name> -->` to `<!-- /block:<name> -->`) for the local portals, and needs the key
 that compare prints. CLAUDE.md has to be a link to AGENTS.md, or not there.
 
+`skills` in [portals] lists skills to compile. sync then puts the extension of this repository
+at the end of the skill, in `skills/compiled/<name>/`, and links that one. The copy in
+`skills/remote/` stays as it is.
+
+`source = "here"` in [portals] is for helen itself, or a fork: the shared portals are in
+`portals/` of the same repository. sync copies none of them, and the lock file has no commit.
+
 When the two texts of a rule differ, sync takes helen's only if git says that it changed on a
 later day. Otherwise it keeps the text of the repository and prints a finding, also when helen
 changes a rule that the repository replaces or drops. `check` prints the open findings and does
@@ -212,8 +220,8 @@ from pathlib import Path
 
 # The version of everything that helen shares, and its day. `scripts/stamp.py update`
 # changes both, and CI fails when a shared file changed and they did not.
-VERSION = "0.2.11"
-VERSION_DATE = "2026-12-29"
+VERSION = "0.2.17"
+VERSION_DATE = "2026-12-31"
 
 CONFIG_DIRS = (".helen", ".agents/.helen")
 DEFAULT_SOURCE = "https://github.com/NireBryce/helen"
@@ -326,6 +334,7 @@ class Target:
                      + f"; it has {len(found)}")
         self.folder = found[0]
         self.remote = self.folder / "skills" / "remote"
+        self.compiled = self.folder / "skills" / "compiled"
         self.local = self.folder / "skills" / "local"
         self.lock_file = self.folder / "lock.json"
         self.read_config()
@@ -344,6 +353,10 @@ class Target:
                 isinstance(name, str) and SKILL_NAME.fullmatch(name)
                 for name in self.skills):
             sys.exit(f"{path}: `skills` must be a list of skill names")
+        # ManagedPortals checks this list, and writes the compiled skills.
+        portals = config.get("portals")
+        listed = portals.get("skills") if isinstance(portals, dict) else None
+        self.compiled_skills = listed if isinstance(listed, list) else []
         for key in ("source", "ref"):
             value = getattr(self, key)
             if not isinstance(value, str) or value.startswith("-"):
@@ -380,7 +393,11 @@ class Target:
     def links(self):
         """{link path: skill directory it must point at}."""
         directory = self.top / ".agents" / "skills"
-        wanted = {name: self.remote / name for name in self.skills}
+        # Before the first `portals sync`, a skill to compile is only in `remote`.
+        wanted = {name: self.compiled / name
+                  if name in self.compiled_skills
+                  and (self.compiled / name / "SKILL.md").is_file()
+                  else self.remote / name for name in self.skills}
         wanted.update((name, self.local / name)
                       for name in self.local_skills())
         return {directory / name: path for name, path in wanted.items()}
@@ -471,16 +488,17 @@ def local_source(path):
     return checkout, commit
 
 
-def check_links_free(target, replaced):
+def check_links_free(target, replaced, names=None):
     """Refuse before writing anything when a link's path is taken, unless it is
-    one of the paths that are about to be removed."""
+    one of the paths that are about to be removed. `names` are the skills to look at,
+    without it all of them."""
     directory = target.top / ".agents" / "skills"
     if not Path(os.path.realpath(directory)).is_relative_to(
             os.path.realpath(target.top)):
         sys.exit(f"{directory} points outside the repository")
     ours = Path(os.path.realpath(target.folder / "skills"))
-    taken = [str(link) for link in target.links()
-             if (link.is_symlink() or link.exists())
+    taken = [str(link) for link in target.links() if (names is None or link.name in names)
+             and (link.is_symlink() or link.exists())
              and Path(os.path.realpath(link.parent)) / link.name not in replaced
              and not Path(os.path.realpath(link)).is_relative_to(ours)]
     if taken:
@@ -491,10 +509,19 @@ def check_links_free(target, replaced):
                  f"to {target.folder}/skills/extensions/")
 
 
+def link_skill(target, link, skill):
+    if points_at(link, skill):
+        return
+    if link.is_symlink():
+        link.unlink()
+    link.parent.mkdir(parents=True, exist_ok=True)
+    link.symlink_to(os.path.relpath(os.path.realpath(skill), os.path.realpath(link.parent)))
+    print(f"linked {link.relative_to(target.top)}")
+
+
 def write_links(target):
     directory = target.top / ".agents" / "skills"
     directory.mkdir(parents=True, exist_ok=True)
-    real_directory = Path(os.path.realpath(directory))
     ours = Path(os.path.realpath(target.folder / "skills"))
     wanted = target.links()
     for entry in directory.iterdir():
@@ -503,13 +530,7 @@ def write_links(target):
             entry.unlink()
             print(f"unlinked {entry.relative_to(target.top)}")
     for link, skill in wanted.items():
-        if points_at(link, skill):
-            continue
-        if link.is_symlink():
-            link.unlink()
-        link.symlink_to(os.path.relpath(os.path.realpath(skill),
-                                        real_directory))
-        print(f"linked {link.relative_to(target.top)}")
+        link_skill(target, link, skill)
     claude = target.top / ".claude" / "skills"
     if not claude.exists() and not claude.is_symlink():
         claude.parent.mkdir(exist_ok=True)
@@ -517,8 +538,21 @@ def write_links(target):
         print("linked .claude/skills")
 
 
+def shares_only(target):
+    """Whether the repository compiles its own portals and takes nothing else, as helen does."""
+    tables = read_toml(target.folder / "config.toml", "config.toml")
+    portals = tables.get("portals")
+    # With a lock file, `sync` still has to remove what it copied before.
+    return not target.skills and not target.lock and isinstance(portals, dict) \
+        and portals.get("source") == HERE \
+        and not any(name in tables for name in KINDS if name != "portals")
+
+
 def cmd_sync(args):
     target = Target(args.repo)
+    if shares_only(target):
+        sys.exit("this repository takes no skills, and its portals are its own, so there is "
+                 "nothing to copy. Run portals sync")
     status = sync(target, args)
     return sync_kinds(target, args) if args.all and not status else status
 
@@ -763,6 +797,8 @@ def not_in_git(path):
 
 def cmd_add(args):
     target, name = Target(args.repo), args.skill
+    if (target.top / "scripts/helen.py").is_file() and (target.top / "plugins").is_dir():
+        sys.exit("this is a checkout of helen, which has its skills in plugins/ already")
     config = target.folder / "config.toml"
     if not SKILL_NAME.fullmatch(name):
         sys.exit(f"{name!r} is not the name of a skill")
@@ -813,7 +849,7 @@ def cmd_add(args):
 def copy_problems(target):
     """What is wrong with the copies of the skills and with their extensions."""
     if not target.lock:
-        return ["no lock.json; run sync"]
+        return [] if shares_only(target) else ["no lock.json; run sync"]
     problems = target.edited()
     if not target.lock.get("commit"):
         problems.append("synced from uncommitted edits; land them in helen "
@@ -945,7 +981,8 @@ KINDS = {kind.name: kind for kind in (
          find_rules),
     Kind("checks", "names", "check", "checks", CHECKS + "/{name}.py", find_checks),
     # Compiled into one file, by ManagedPortals and PortalPlan.
-    Kind("portals", "agents", "portal", "portals", "{name}.md", None))}
+    Kind("portals", "agents", "portal", "portals", "{name}.md", None, source="helen",
+         skills=[]))}
 SETTINGS = ".claude/settings.json"
 RULE_FOLDERS = (".agents/rules", ".claude/rules")
 REPOSITORY = re.compile(r"[A-Za-z0-9][\w.-]*/[\w.-]+")
@@ -1539,7 +1576,8 @@ class Managed:
         found = self.edited()
         if self.lock.get("config") != self.table:
             found.append(f"{shown} changed since the last sync; {command}")
-        if not self.lock.get("commit") and not self.source.endswith(".toml"):
+        if not self.lock.get("commit") and not self.source.endswith(".toml") \
+                and self.source != HERE:
             found.append(f"{shown} was synced from uncommitted edits; land them "
                          f"and {command} --update")
         if self.pins:
@@ -2212,12 +2250,38 @@ def text_digest(text):
 
 # ---- portals: compiling -------------------------------------------------
 
+# `source` of [portals] in the repository that has the shared portals itself. A lock file cannot
+# name the commit that it is in, so there is no commit, and no copy of the portals.
+HERE = "here"
 PORTALS_NOTE = """\
 <!-- Written by `helen.py portals sync`: do not edit this file. Each portal names the file that
 its text comes from. The files in {local} are this repository's, so edit
 those. The ones in {shared} are helen's: to say something else here, write
 {local}/<name of the portal or rule>.md. Then run `helen.py portals sync`. -->
 """
+NOTE_HERE = """\
+<!-- Written by `helen.py portals sync`: do not edit this file. Each portal names the file that
+its text comes from. The ones in {local} are only for this repository. The ones
+in {shared} are for each repository that uses them: to say something else only here, write
+{local}/<name of the portal or rule>.md. Then run `helen.py portals sync`. -->
+"""
+SKILL_NOTE = """
+<!-- Written by `helen.py portals sync` from {source}
+and {local}.
+Do not edit this file: edit the second one, and run `helen.py portals sync`. -->"""
+SKILL_STEP = """\
+Find the top directory of the target repository with `git rev-parse --show-toplevel`, run in
+the repository that you are changing. It can differ from the one that this file is in.
+
+- **It is `{repository}`:** follow the text from the heading "{title}" to the end of this file,
+  where it differs from the rest.
+- **It is another repository:** ignore everything from that heading to the end of this file, also
+  what is under other headings. Read whichever of these exists, and follow it where it differs
+  from this file:
+  - `<top>/.helen/skills/extensions/{name}.md`
+  - `<top>/.agents/.helen/skills/extensions/{name}.md`
+
+  If neither exists, use the defaults in this file, and say so."""
 CHANGES = {"drop": list, "after": dict}
 
 
@@ -2259,7 +2323,10 @@ class Portals:
         self.check_names()
 
     def path_of(self, kind, name):
-        """`portals/local/<name>.md` in the config folder, from the top."""
+        """`portals/local/<name>.md` in the config folder, from the top. The shared portals of
+        this repository itself are in `portals/`."""
+        if kind == "shared" and self.managed.source == HERE:
+            return f"portals/{name}.md"
         folder = self.managed.target.folder.relative_to(self.managed.target.top)
         return f"{folder}/portals/{kind}/{name}.md"
 
@@ -2362,10 +2429,141 @@ class Portals:
                  for name in self.names]
         folders = {kind: str(Path(self.path_of(kind, "x")).parent)
                    for kind in ("local", "shared")}
-        text = PORTALS_NOTE.format(**folders) + "\n" + "\n\n".join(
+        note = NOTE_HERE if self.managed.source == HERE else PORTALS_NOTE
+        text = note.format(**folders) + "\n" + "\n\n".join(
             "\n".join(part) for part in parts) + "\n"
         readable_portals(text, "the compiled file")
         return text
+
+
+def compiled_skill(target, name, repository):
+    """The text of a shared skill with the extension of this repository at its end."""
+    shown = f"helen's skill {name}"
+    source, extension = target.remote / name / "SKILL.md", extension_of(target, name)
+    if not source.is_file():
+        sys.exit(f"[portals] skills: {name} is not in {target.remote}. List it in `skills` at "
+                 "the top of config.toml, and run sync")
+    if not extension.is_file():
+        sys.exit(f"[portals] skills: {name} has no extension here, so there is nothing to "
+                 f"compile into it. Write {extension.relative_to(target.top)}, or take the "
+                 "name out of the list")
+    text = source.read_text()
+    step = readable_portals(text, shown).get(f"{name}.extension")
+    if not step:
+        sys.exit(f"{shown} does not mark the step that reads the extension, so it cannot be "
+                 "compiled yet")
+    lines, stamp = lines_of(text), STAMP.search(text)
+    end = text[:stamp.start()].count("\n") if stamp else len(lines)
+    front = lines.index("---", 1) + 1
+    title = f"Additions of `{repository}`"
+    where = str(extension.relative_to(target.top))
+    body = moved_text(extension.read_text(), extension.parent, target.compiled / name)
+    text = "\n".join([
+        *lines[:front], SKILL_NOTE.format(source=source.relative_to(target.top), local=where),
+        *lines[front:step.first - 2],
+        *SKILL_STEP.format(repository=repository, title=title, name=name).split("\n"),
+        *lines[step.last + 1:end],
+        f'<!-- block:{name}.here source="{where}" -->', "", f"## {title}", "", *body, "",
+        f"<!-- /block:{name}.here -->", "", *lines[end:]]) + "\n"
+    # An open block of code, or a marker, in the extension would take in the end of the skill.
+    # The specification of text portals does not count a fence that opens after a list marker,
+    # so each program that reads the markers would take its end for the start of a block.
+    try:
+        found = portals_in(text)
+    except PortalError:
+        found = {}
+    if f"{name}.here" not in found:
+        sys.exit(f"{where} cannot be compiled, because the end of the skill would be inside its "
+                 "text. Close each block of code, open it on a line of its own and not after a "
+                 "list marker, and take out markers of portals")
+    return text
+
+
+def extension_of(target, name):
+    return target.folder / "skills" / "extensions" / f"{name}.md"
+
+
+def moved_text(text, old, new):
+    """The lines of an extension for the end of a skill: without its title, each heading one
+    level lower, and with the relative links of a file in another folder."""
+    lines, fenced, title = [], fence_lines(text), True
+
+    def moved(before, path, after):
+        if re.match(r"[A-Za-z][A-Za-z0-9+.-]*:|[#/]", path):
+            return before + path + after
+        path, mark, part = path.partition("#")
+        return before + os.path.relpath(old / path, new) + mark + part + after
+
+    def link(match):
+        return moved(*match.groups())
+
+    def with_links(part):
+        # `](path)`, also with a title, and `](<my path>)`.
+        part = re.sub(r"(\]\([ \t]*)([^)<\s]+)((?:\s+[\"'(][^)]*)?\s*\))", link, part)
+        return re.sub(r"(\]\([ \t]*<)([^>\n]+)(>)", link, part)
+    for number, line in enumerate(bare(text), 1):
+        if number not in fenced:
+            if line.startswith("# ") and title:
+                title = False
+                continue
+            line = re.sub(r"^(#{1,5}) ", r"#\1 ", line)
+            # `[label]: path` is the whole line, apart from a title. `[^1]: ` is a footnote.
+            defined = re.fullmatch(r"( {0,3}\[(?!\^)[^\]]+\]:[ \t]*)(?:([^<\s]+)|<([^>]+)>)"
+                                   r"([ \t]+(?:\"[^\"]*\"|'[^']*'|\([^)]*\)))?", line)
+            if defined:
+                line = moved(defined[1] + ("<" if defined[3] else ""), defined[2] or defined[3],
+                             (">" if defined[3] else "") + (defined[4] or ""))
+            else:
+                line = with_code(line, with_links)
+        title = title and not line
+        lines.append(line)
+    return bare("\n".join(lines))
+
+
+def with_code(line, change):
+    """A line with `change` applied to what is outside of its inline code."""
+    out, position = "", 0
+    for code in re.finditer(r"(`+)(?!`).*?(?<!`)\1(?!`)", line):
+        out += change(line[position:code.start()]) + code[0]
+        position = code.end()
+    return out + change(line[position:])
+
+
+def fence_lines(text):
+    """The numbers of the lines in blocks of code, also in a list or a quote, for the text
+    without blank lines at its edges."""
+    found, fence, quoted, most = set(), "", False, 3
+    for number, whole in enumerate(bare(text), 1):
+        before = re.match(r"(?:[ \t>]|[-*+] |\d+[.)] )*", whole)[0]
+        if quoted and ">" not in before:
+            # A block of code ends with its quote, also without a closing fence.
+            fence = ""
+        inside = whole[before.rfind(">") + 1:] if quoted else whole
+        if fence:
+            found.add(number)
+            if re.fullmatch(rf"[ \t]{{0,{most}}}{re.escape(fence[0])}{{{len(fence)},}}[ \t]*",
+                            inside):
+                fence = ""
+        elif opened := FENCE.match(whole[len(before):]):
+            fence, quoted = opened[1], ">" in before
+            # The end of the block has at most 3 spaces more than the text around the block.
+            around = len(before) - before.rfind(">") - 1
+            most = around + 3 if around > 3 or before.strip(" \t>") else 4 if quoted else 3
+            found.add(number)
+    return found
+
+
+def repository_name(target):
+    """`owner/name` of origin, or the name of the folder of the main worktree. The lock file
+    keeps it, because a fork can have another one. `portals sync --force` reads it again."""
+    url = subprocess.run(["git", "remote", "get-url", "origin"], cwd=target.top,
+                         capture_output=True, text=True).stdout.strip()
+    # Not a path on this computer, which says nothing to somebody else.
+    found = re.search(r"^(?:\w+://[^/]+/|[\w.-]+@[\w.-]+:)(?:.*/)?([\w.-]+/[\w.-]+?)(?:\.git)?/?$",
+                      url)
+    folder = Path(git("rev-parse", "--path-format=absolute", "--git-common-dir",
+                      cwd=target.top))
+    return found[1] if found else (folder.parent if folder.name == ".git" else folder).name
 
 
 def agents_file(top):
@@ -2382,6 +2580,10 @@ def agents_file(top):
     return str(place.relative_to(os.path.realpath(top)))
 
 
+def can_run(path):
+    return bool(path.stat().st_mode & 0o100)
+
+
 class ManagedPortals(Managed):
     """[portals], whose files are helen's copies of the shared portals and AGENTS.md."""
 
@@ -2391,7 +2593,39 @@ class ManagedPortals(Managed):
             sys.exit(f"{self.lock_file} is from a newer helen, whose format of portals this "
                      "one does not know. Run sync --update")
 
+    def read(self):
+        super().read()
+        if self.source not in ("helen", HERE):
+            sys.exit(f"[portals] source is \"helen\" or \"{HERE}\", and not {self.source!r}")
+        # As a table, `skills` has the settings of a portal with that name.
+        skills = self.table.get("skills", [])
+        self.skills = skills if isinstance(skills, list) else []
+        for name in self.skills:
+            if name not in self.target.skills:
+                sys.exit(f"[portals] skills: {name} is not in `skills` at the top of config.toml")
+        self.repository = self.lock.get("repository") or repository_name(self.target)
+
+    def source_of(self, shown):
+        """The file in skills/remote/ from which sync makes this file of a compiled skill."""
+        return self.target.remote / (self.target.top / shown).relative_to(self.target.compiled)
+
+    def skill_files(self):
+        """{path from the top: bytes} of the compiled skills, from what is in the repository."""
+        found = {}
+        for name in self.skills:
+            for path in sorted((self.target.remote / name).rglob("*")):
+                if path.is_file() and CACHE not in path.parts:
+                    place = self.target.compiled / name / path.relative_to(
+                        self.target.remote / name)
+                    found[str(place.relative_to(self.target.top))] = path.read_bytes()
+            text = compiled_skill(self.target, name, self.repository)
+            found[str((self.target.compiled / name / "SKILL.md").relative_to(
+                self.target.top))] = text.encode()
+        return found
+
     def folder(self, kind):
+        if kind == "shared" and self.source == HERE:
+            return self.target.top / "portals"
         return self.target.folder / "portals" / kind
 
     def on_disk(self):
@@ -2405,6 +2639,10 @@ class ManagedPortals(Managed):
             rows.append(row)
             if row == f"edited: {self.lock.get('agents')}":
                 rows += self.edited_portals()
+            elif re.search(r"/skills/compiled/([^/]+)/SKILL\.md$", row):
+                name = row.split("/")[-2]
+                rows.append("  edit " + str(extension_of(self.target, name).relative_to(
+                    self.target.top)))
         return rows
 
     def edited_portals(self):
@@ -2423,8 +2661,10 @@ class ManagedPortals(Managed):
                      or not same_text(text_in(text, found[name]), text_in(wanted, portal))]
         # A portal around the one that differs has another text too.
         outer = {portal.parent for portal in differing}
+        shared = "the portal in helen" if self.source != HERE else "{}"
         rows = [f"  portal {portal.name}: edit {portals.path_of('local', portal.name)}"
-                + ("" if portal.name in portals.local else ", or the portal in helen")
+                + ("" if portal.name in portals.local else
+                   ", or " + shared.format(portals.path_of("shared", portal.name)))
                 for portal in differing if portal.name not in outer]
         return rows or ["  the edit is outside every portal: put the text in a local portal"]
 
@@ -2432,13 +2672,32 @@ class ManagedPortals(Managed):
         found = super().problems()
         if not self.lock or not isinstance(self.table, dict):
             return found
-        known = self.lock.get("local", {})
-        here = {name: text_digest(text)
-                for name, text in read_portals(self.folder("local")).items()}
-        return found + [
-            f"changed since the last sync: portal {name} in "
-            f"{self.folder('local').relative_to(self.target.top)}; run portals sync"
-            for name in sorted(set(known) | set(here)) if known.get(name) != here.get(name)]
+        for kind in ("local", "shared") if self.source == HERE else ("local",):
+            known, folder = self.lock.get(kind, {}), self.folder(kind)
+            here = {name: text_digest(text) for name, text in read_portals(folder).items()
+                    if kind == "local" or name in self.names}
+            found += [f"changed since the last sync: portal {name} in "
+                      f"{folder.relative_to(self.target.top)}; run portals sync"
+                      for name in sorted({*known, *here}) if known.get(name) != here.get(name)]
+        try:
+            files, wanted = self.lock.get("files", {}), self.skill_files()
+        except SystemExit as stop:
+            return [*found, str(stop.code)]
+        compiled = self.target.compiled.relative_to(self.target.top)
+        stale = {Path(shown).relative_to(compiled).parts[0] for shown, content in wanted.items()
+                 if files.get(shown) != hashlib.sha256(content).hexdigest()
+                 or ((self.target.top / shown).is_file()
+                     and can_run(self.target.top / shown) != can_run(self.source_of(shown)))}
+        # A file that the skill does not have any more, and sync would remove.
+        stale |= {Path(shown).relative_to(compiled).parts[0] for shown in files
+                  if shown not in wanted and Path(shown).is_relative_to(compiled)}
+        found += [f"changed since the last sync: skill {name} or its extension; run portals sync"
+                  for name in sorted(stale)]
+        # An agent reads these through the link of the skill.
+        return found + [f"not from helen: {path.relative_to(self.target.top)}"
+                        for path in sorted(self.target.compiled.rglob("*"))
+                        if (path.is_file() or path.is_symlink()) and CACHE not in path.parts
+                        and str(path.relative_to(self.target.top)) not in files]
 
     def findings(self):
         """The findings that nobody has decided. They are no problems."""
@@ -2549,30 +2808,44 @@ class PortalPlan:
 
     def __init__(self, managed, args):
         self.managed, top = managed, managed.target.top
-        self.place = agents_file(top)
+        self.skills = managed.skill_files()
+        # Without a list for it, AGENTS.md belongs to the repository.
+        self.place = agents_file(top) if managed.names else managed.lock.get(
+            "agents", "AGENTS.md")
         self.path = top / self.place
         self.old = self.path.read_text(errors="replace") if self.path.is_file() else ""
         owned = managed.lock.get("files", {})
-        self.replaces = self.path.is_file() and self.place not in owned
+        self.replaces = bool(managed.names) and self.path.is_file() \
+            and self.place not in owned
         # Text that sync found in a file that helen did not write: {name: text}, and why
         # helen's own text does not replace it.
         self.adopted, self.reasons, self.taken = {}, {}, []
         with tempfile.TemporaryDirectory() as scratch:
-            self.setup, self.commit = load_setup(managed, args, scratch)
-            self.checkout = Path(git("rev-parse", "--show-toplevel", cwd=args.source_dir)
-                                 if args.source_dir else Path(scratch) / "source")
+            if managed.source == HERE:
+                if args.source_dir:
+                    sys.exit("--from is for a source that is a repository")
+                self.setup = Setup(HERE, {}, read_portals(managed.folder("shared")), {}, True)
+                self.commit, self.checkout = None, top
+            else:
+                self.setup, self.commit = load_setup(managed, args, scratch)
+                self.checkout = Path(git("rev-parse", "--show-toplevel", cwd=args.source_dir)
+                                     if args.source_dir else Path(scratch) / "source")
             self.local = read_portals(managed.folder("local"))
             if self.replaces:
                 self.adopt()
             self.portals = Portals(managed, self.setup.texts, {**self.local, **self.adopted})
             self.rules = judged(self.portals, managed.lock.get("rules", {}), self.reasons,
                                 self.changed)
-        self.at_locked_commit = managed.lock and not args.update and not args.source_dir
+        # Another source than the one of the lock file is read at its newest commit.
+        self.at_locked_commit = managed.lock and not args.update and not args.source_dir \
+            and managed.lock.get("source") == managed.source
         # With an empty list, the file stays as it is and belongs to the repository.
         self.text = self.portals.compiled() if managed.names else self.old
-        self.shared = {self.portals.path_of("shared", name): text
-                       for name, text in self.portals.shared.items()}
-        self.removed = sorted(set(owned) - {self.place, *self.shared})
+        self.shared = {} if managed.source == HERE else {
+            self.portals.path_of("shared", name): text
+            for name, text in self.portals.shared.items()}
+        self.removed = sorted(set(owned) - {self.place, *self.shared, *self.skills})
+        self.gives_up = not managed.names and self.place in owned
 
     def adopt(self):
         """Take over the portals that somebody marked in the file that is there."""
@@ -2633,6 +2906,46 @@ class PortalPlan:
         return hashlib.sha256(json.dumps([self.old, self.text, self.adopted]).encode()
                               ).hexdigest()[:10]
 
+    def changed_skills(self):
+        top = self.managed.target.top
+        return {shown: content for shown, content in self.skills.items()
+                if (top / shown).is_symlink() or not (top / shown).is_file()
+                or (top / shown).read_bytes() != content
+                or can_run(top / shown) != can_run(self.managed.source_of(shown))}
+
+    def given_up_skills(self):
+        """The names of the skills that sync compiled before, and does not any more."""
+        folder = self.managed.target.compiled.relative_to(self.managed.target.top)
+        return {Path(shown).relative_to(folder).parts[0] for shown in self.removed
+                if Path(shown).is_relative_to(folder)}
+
+    def blocked(self):
+        """What sync never writes to or deletes from: a folder of a compiled skill that is a
+        link, because its files are those of another folder, a folder in place of a file, and
+        a file in place of a folder. A file that sync removes first is in nobody's way."""
+        target, found = self.managed.target, set()
+        gone = {target.top / shown for shown in self.removed}
+        emptied = {folder for path in gone for folder in path.parents}
+        for shown in [*self.skills, *self.removed]:
+            path = target.top / shown
+            if path.is_relative_to(target.compiled):
+                found |= {folder for folder in path.parents
+                          if folder.is_relative_to(target.compiled)
+                          and (folder.is_symlink() or folder.is_file() and folder not in gone)}
+                if path.is_dir() and not path.is_symlink() and any(
+                        inside not in emptied and CACHE not in inside.parts
+                        and (inside not in gone
+                             or inside.is_dir() and not inside.is_symlink())
+                        for inside in [path, *path.rglob("*")]):
+                    found.add(path)
+        return sorted(str(path.relative_to(target.top)) for path in found)
+
+    def in_the_way(self):
+        """The files at the places of compiled skills that sync did not write."""
+        top, owned = self.managed.target.top, self.managed.lock.get("files", {})
+        return [shown for shown in self.changed_skills() if shown not in owned
+                and ((top / shown).is_symlink() or (top / shown).is_file())]
+
     def left_out(self):
         """The passages of the old file that the new one does not have."""
         new = " ".join(passages(self.text))
@@ -2684,6 +2997,12 @@ def cmd_portals_compare(args):
     if plan.text != plan.old:
         print(f"the whole change to {plan.place}:")
         show_change(plan.old, plan.text)
+    skills = plan.changed_skills()
+    for shown, content in skills.items():
+        print(f"{shown} would change:")
+        path = managed.target.top / shown
+        show_change(path.read_text(errors="replace") if path.is_file() else "",
+                    content.decode(errors="replace"))
     for shown in plan.removed:
         print(f"{shown}, which sync wrote, would be removed")
     for name in plan.new_findings():
@@ -2691,7 +3010,7 @@ def cmd_portals_compare(args):
     if plan.key():
         print("\nA passage that is left out is gone after the sync, except in git. To go on, "
               "run portals sync\nwith the same options and --seen " + plan.key())
-    elif plan.text == plan.old and not plan.removed:
+    elif plan.text == plan.old and not plan.removed and not skills:
         print(f"nothing changes in {plan.place}")
     else:
         print("\nTo go on, run portals sync with the same options")
@@ -2711,9 +3030,13 @@ def write_changed(top, shown, text):
 
 def write_portals_lock(managed, origin, portals, rules, files):
     """`origin` is what the lock file says about the commit of helen."""
+    # The hashes of the copies in the config folder are in `files`.
+    shared = {} if managed.source != HERE else {"shared": {
+        name: text_digest(text) for name, text in sorted(portals.shared.items())}}
     managed.lock_file.write_text(json.dumps({
-        "source": "helen", **origin, "format": PORTALS, "config": managed.table,
-        "agents": files[0], "rules": rules,
+        "source": managed.source, **origin, "format": PORTALS, "config": managed.table,
+        "agents": files[0], "rules": rules, **shared,
+        **({"repository": managed.repository} if managed.skills else {}),
         "local": {name: text_digest(text) for name, text in sorted(portals.local.items())},
         "files": {shown: digest(managed.target.top / shown) for shown in files[1:]}},
         indent=2) + "\n")
@@ -2727,6 +3050,9 @@ def cmd_portals_sync(args):
         sys.exit("refusing to overwrite:\n  " + "\n  ".join(edits)
                  + "\nPut the change in the file that is named, then run portals sync with "
                  "--force")
+    if args.force:
+        # After `edited`, which reads the settings and the lock file again.
+        managed.repository = repository_name(managed.target)
     plan = PortalPlan(managed, args)
     check_not_older(managed, plan.setup, args.force)
     if plan.key() and args.seen != plan.key():
@@ -2736,27 +3062,61 @@ def cmd_portals_sync(args):
     if plan.key() and not_in_git(plan.path):
         sys.exit(f"refusing to replace {plan.place}: the last commit does not hold it as "
                  "it is")
+    if plan.blocked():
+        sys.exit("this is a link, or a file or folder in place of the other, so sync does not "
+                 "touch it:\n  "
+                 + "\n  ".join(plan.blocked()) + "\nRemove it, and run portals sync again")
+    if plan.in_the_way() and not args.force:
+        sys.exit("already there and not made by sync:\n  " + "\n  ".join(plan.in_the_way())
+                 + "\nMove what you need out of them. Then run portals sync with --force")
+    # `sync` links the other skills.
+    relinked = {*managed.skills, *plan.given_up_skills()} & set(managed.target.skills)
+    if relinked:
+        check_links_free(managed.target, (), relinked)
     # Nothing is refused from here on.
     for shown in plan.removed:
         (top / shown).unlink(missing_ok=True)
         print(f"removed {shown}, which is not listed any more")
+        for folder in (top / shown).parents:
+            if folder == managed.target.folder or folder.is_symlink():
+                break
+            if folder.is_dir():
+                if any(path.name != CACHE for path in folder.iterdir()):
+                    break
+                shutil.rmtree(folder)
+    for shown, content in plan.changed_skills().items():
+        path = top / shown
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if path.is_symlink():
+            # Writing through it would change the file that it leads to (§21).
+            path.unlink()
+        path.write_bytes(content)
+        mode = path.stat().st_mode & ~0o111
+        path.chmod(mode | 0o111 if can_run(managed.source_of(shown)) else mode)
+        print(f"wrote {shown}")
     for name, text in plan.adopted.items():
         write_changed(top, plan.portals.path_of("local", name), text)
     for shown, text in plan.shared.items():
         write_changed(top, shown, text)
-    written = list(plan.shared)
+    written = [*plan.shared, *plan.skills]
     if managed.names:
         write_changed(top, plan.place, plan.text)
         written.append(plan.place)
-    else:
+    elif plan.gives_up:
         print(f"{plan.place} stays as it is, and helen does not write it any more")
-    write_portals_lock(managed, {
+    write_portals_lock(managed, {} if managed.source == HERE else {
         "commit": plan.commit,
         **({"version": plan.setup.version} if plan.setup.version else {}),
         **compared(managed.lock, plan.at_locked_commit)}, plan.portals, plan.rules,
         [plan.place, *written])
+    for link, skill in managed.target.links().items():
+        if link.name in relinked and skill.is_dir():
+            link_skill(managed.target, link, skill)
+    if managed.skills:
+        print(f"compiled {len(managed.skills)} skill(s)")
     print(f"synced {len(managed.names)} portal(s) from "
-          + (f"helen {plan.commit[:12]}" if plan.commit else "uncommitted edits"))
+          + ("this repository" if managed.source == HERE else
+             f"helen {plan.commit[:12]}" if plan.commit else "uncommitted edits"))
     for name, rule in plan.rules.items():
         if rule["open"]:
             print("\n" + finding(plan.portals, name, rule))

@@ -35,7 +35,7 @@ PLANTED = {
     "a program that does not wait": (
         'return "hookEventName" not in payload and "transcriptPath" not in payload',
         "return True"),
-    "a step that is not routine": ("line.count == 1 and is_routine(git)", "True"),
+    "a step that is not routine": ("line.count == 1 and bool(git) and all(", "True or all("),
     "the deletion of a trunk": ("in TRUNKS for arg in git.args)", "in () for arg in git.args)"),
     "--pathspec-from-file": ('any(arg.startswith("--pathspec-from-file") for arg in git.args)', "False"),
 }
@@ -85,8 +85,8 @@ class CompareTest(unittest.TestCase):
     def test_a_reason_that_another_one_hides(self):
         """In helen 0.2.8, the ask about a URL came in place of a more serious one."""
         found = self.compare_with(
-            'both = f"{reason}\\n\\nAlso: {UNNAMED}" if reason else UNNAMED',
-            "both = UNNAMED")
+            'reason = "\\n\\nAlso: ".join([*reasons, *([UNNAMED] if unnamed else [])])',
+            "reason = UNNAMED if unnamed else reasons[0]")
         self.assertTrue(found["weaker"])
         self.assertTrue(all(before[0] == after[0] == "ask"
                             for _, _, before, after in found["weaker"]))
@@ -148,7 +148,6 @@ class CompareTest(unittest.TestCase):
         self.assertTrue((self.tmp / "made/.git").is_dir())
 
     def test_a_new_rule_is_stricter_and_not_weaker(self):
-        # The last rule, which takes the place of no other one.
         without = self.changed('git.name == "push" and git.has("", "--mirror")', "False")
         found = self.tool.differences(self.seeds, without, self.answers)
         self.assertEqual(found["weaker"], [])
@@ -195,6 +194,11 @@ class CompareTest(unittest.TestCase):
         keys = {self.tool.key_of(rows) for rows in (
             [row], [other], [row, other], [(*row[:2], ("deny", "This permanently"), ("", ""))])}
         self.assertEqual(len(keys), 4)
+        # Nor does it excuse the loss of one more reason.
+        first, second, third = (letter * 40 for letter in "abc")
+        every = ("ask", "\n\nAlso: ".join([first, second, third]))
+        self.assertNotEqual(*(self.tool.key_of([(*row[:2], every, ("ask", now))])
+                              for now in (f"{first}\n\nAlso: {second}", first)))
 
     def test_the_paths_have_no_word_of_the_guard(self):
         """In a text, the guard took the folder `clean` for the word of `git clean`."""

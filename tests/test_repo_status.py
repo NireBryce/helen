@@ -243,6 +243,7 @@ class RepoStatusTest(unittest.TestCase):
     def test_the_copies_from_helen_do_not_count(self):
         # Only helen can correct them.
         self.page(f"- Last checked: {ago(400)}\n", ".helen/skills/remote/x/SKILL.md")
+        self.page(f"- Last checked: {ago(400)}\n", ".helen/skills/compiled/x/SKILL.md")
         self.assertIn("nothing is due", self.run_())
         self.page(f"- Last checked: {ago(400)}\n", ".helen/skills/extensions/x.md")
         self.assertIn("1 due", self.run_())

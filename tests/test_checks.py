@@ -713,8 +713,15 @@ class StepRefsTest(CheckCase):
     def test_a_skill_that_is_a_link_to_a_copy(self):
         self.write(".helen/skills/remote/far/SKILL.md", "1. One, not as `ship` step 9.\n")
         (self.repo / ".agents/skills/far").symlink_to("../../.helen/skills/remote/far")
+        # A compiled skill has the steps of helen's skill, and not those of its extension.
+        self.write(".helen/skills/compiled/near/SKILL.md",
+                   "1. One, not as `ship` step 9.\n2. Two.\n\n"
+                   '<!-- block:near.here source="x" -->\n\n## 1. Before\n\n## 7. After\n')
+        (self.repo / ".agents/skills/near").symlink_to("../../.helen/skills/compiled/near")
         self.assertEqual(self.finds("`far` step 1\n"), [])
         self.assertEqual(len(self.finds("`far` step 2\n")), 1)
+        self.assertEqual(self.finds("`near` step 2\n"), [])
+        self.assertEqual(len(self.finds("`near` step 7\n")), 1)
 
     def test_an_extension(self):
         name = ".helen/skills/extensions/ship.md"

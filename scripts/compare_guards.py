@@ -28,9 +28,6 @@ only without --count and --seed, because these give other commands.
 Answers that are stricter do not fail, because a new rule needs them. The script prints how many
 there are, and examples. Read them, because a question that nobody needs costs attention.
 
-The guard gives one reason for an ask, apart from the one about a URL. A new rule that comes
-before another one can therefore take its place, and the script reports that as weaker.
-
 The script compares the Python files, which decide. `tests/test_git_guard.py` runs the shell script
 that starts them.
 
@@ -62,7 +59,7 @@ RANK = {"": 0, "ask": 1, "deny": 2}
 REASON_START = 30
 DELIBERATE = re.compile(r"^Guard-weaker: *([0-9a-f]{10}) +(\S.*)$", re.M)
 # The folders have no name that the guard could take for a word of git, such as `clean`.
-FOLDERS = {"dirty": "one", "clean": "two"}
+FOLDERS = {"dirty": "one", "clean": "two", "spaced": "my three"}
 
 
 def load(path, name=None):
@@ -84,7 +81,7 @@ def load(path, name=None):
 SUBCOMMANDS = (
     "reset --hard", "reset --hard HEAD~1", "reset --hard x", "reset --merge", "checkout .",
     "checkout -f main", "checkout -f x", "checkout -- f", "checkout HEAD f", "checkout x -- f",
-    "checkout x -- new", "checkout --theirs f",
+    "checkout x -- new", "checkout -- 'my file'", "checkout -- + f", "checkout --theirs f",
     "checkout --pathspec-from-file=list",    "checkout -B x", "checkout-index -f -a", "switch -C x", "switch -f main",
     "switch --discard-changes main", "switch --force-create x", "clean -f", "clean -fd", "clean -fdx",
     "clean -fx ignored", "clean -fX", "clean -fd -e a", "restore f",
@@ -101,8 +98,10 @@ SUBCOMMANDS = (
     "gc --prune=now", "filter-branch x", "filter-repo --force", "worktree remove --force x",
     "remote set-url origin x:y", "remote update", "remote -v", "submodule foreach", "status",
     "log --oneline")
-# `{dirty}` and `{clean}` are the paths of the two repositories.
+# `{dirty}` and `{clean}` are the paths of two repositories. The one of `{spaced}` has a space,
+# and something to lose.
 OPTIONS = ("-C . ", "-C {dirty} ", "-C {clean} ", "-C $t ", '-C "$t" ', "-C 'my repo' ", "-C '/srv/my repo' ",
+           "-C '{spaced}' ", '-C "{spaced}" ', "-C '../my three' ", "-C '' ",
            "-c a.b=c ", '-c "a.b=c d" ', "--git-dir . ", "--git-dir={dirty}/.git ",
            "--work-tree {clean} ", "--namespace n ", "--bare ")
 MENTIONS = ('git commit -m "docs: x; git remote set-url y $name"',
@@ -111,14 +110,19 @@ MENTIONS = ('git commit -m "docs: x; git remote set-url y $name"',
             'git --git-dir="{dirty}/.git" remote set-url origin "$url"')
 RUN_BY_GIT = ("git submodule foreach '%s'", "git -C . submodule foreach '%s'",
               "git rebase --exec '%s' main", "git -c alias.z='!%s' z",
-              "git -c core.sshCommand='%s' remote update")
-OTHERS = ("cd {dirty}", "cd {clean}", "echo a", "make a", "rm -rf build", "rm -f x",
+              "git -c core.sshCommand='%s' remote update",
+              "git -c alias.z=\"!cd '{spaced}' && %s\" z", "git rebase --exec=\"%s\" main")
+OTHERS = ("cd {dirty}", "cd {clean}", "cd '{spaced}'", "echo a", "make a", "rm -rf build", "rm -f x",
           "mv -f a b", "# the git url")
 JOINTS = ("\n", " && ", " || ", "; ", " | ", " \\\n  && ", " \\\n  || ", " \\\n ; ", " \\\n",
           "\\\\\n")
 WRAPPERS = ("%s", "%s", "bash -c '%s'", 'bash -c "%s"', "bash <<EOF\n%s\nEOF",
             "python3 -c '%s'", "sudo %s", "xargs %s", "echo $(%s)",
             "(%s)", "{ %s; }", "%s &", "%s > f", "for one in 1; do %s; done", "! %s",
+            # In these, another program is the one that expands `$(...)`.
+            "bash -c '$(%s)'", 'bash -c "\\$(%s)"', "X='$(%s)' make", 'echo "$(%s)" | tee log',
+            "bash -c $'cd {clean}\\nmake'; %s", 'bash -c $"echo a; %s"',
+            "find . -exec %s \\;", 'X="cd .; %s"; eval "$X"', 'export X="true; %s"; make',
             # For shell_vars.py and heredoc_data.py.
             "t={dirty}\n%s", "t={clean}; %s", "bash <<'EOF'\n%s\nEOF",
             "git commit -F - <<'EOF'\n%s\nEOF", "just agent commit -- f <<'EOF'\n%s\nEOF")
@@ -157,7 +161,9 @@ def simple_commands():
     return [(wrapper.replace("%s", f"git {subcommand}"), state, waits)
             for wrapper in dict.fromkeys(WRAPPERS) for subcommand in SUBCOMMANDS
             for state in ("dirty", "clean")
-            for waits in ((True, False) if wrapper == "%s" else (True,))]
+            for waits in ((True, False) if wrapper == "%s" else (True,))] + [
+        (wrapper.replace("%s", f"git -C '{{spaced}}' {subcommand}"), "clean", True)
+        for wrapper in dict.fromkeys(WRAPPERS) for subcommand in SUBCOMMANDS]
 
 
 def commands(seed):
@@ -221,7 +227,7 @@ def make_repository(folder, changed):
     `changed`, the tree has a change, a file that git does not know and that `x` has too, and
     one that git ignores."""
     folder.mkdir()
-    for name, text in (("f", "a\n"), ("g", "a\n"), (".gitignore", "ignored\n")):
+    for name, text in (("f", "a\n"), ("g", "a\n"), ("my file", "a\n"), (".gitignore", "ignored\n")):
         (folder / name).write_text(text)
     environment = {**without_git_variables(os.environ), "GIT_CONFIG_GLOBAL": os.devnull,
                    "GIT_CONFIG_NOSYSTEM": "1"}
@@ -241,7 +247,7 @@ def make_repository(folder, changed):
     (folder / "g").write_text("b\n")
     run("stash", "push", "-q")
     if changed:
-        for name in ("f", "new", "ignored"):
+        for name in ("f", "my file", "new", "ignored"):
             (folder / name).write_text("b\n")
 
 
@@ -256,7 +262,7 @@ def all_answers(hooks, seeds):
     with tempfile.TemporaryDirectory(prefix="compare-guards-") as scratch:
         places = {state: f"{scratch}/{folder}" for state, folder in FOLDERS.items()}
         for name, place in places.items():
-            make_repository(Path(place), name == "dirty")
+            make_repository(Path(place), name != "clean")
         with ProcessPoolExecutor() as pool:
             # The path of the scratch folder is in some reasons, and differs each time.
             return [[(decision, reason.replace(scratch, "")) for decision, reason in batch]
@@ -313,8 +319,10 @@ def scripts_here(repo):
 
 def key_of(rows):
     """Names these weaker answers, without the parts of a reason that can differ."""
-    parts = sorted([command, where, before[0], after[0], before[1][:REASON_START],
-                    after[1][:REASON_START]] for command, where, before, after in rows)
+    def starts(reason):
+        return [part[:REASON_START] for part in reason.split("\n\nAlso: ")]
+    parts = sorted([command, where, before[0], after[0], starts(before[1]), starts(after[1])]
+                   for command, where, before, after in rows)
     return hashlib.sha256(json.dumps(parts).encode()).hexdigest()[:10]
 
 

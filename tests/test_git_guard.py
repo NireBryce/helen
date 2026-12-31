@@ -4,6 +4,8 @@ import ast
 import json
 import os
 import pathlib
+import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -83,6 +85,8 @@ def make_repo(prefix="guard-repo-"):
     """A throwaway git repo with one commit; caller removes it."""
     repo = pathlib.Path(tempfile.mkdtemp(prefix=prefix))
     git(repo, "-c", "init.defaultBranch=main", "init", "-q")
+    # git tidies up in the background after a commit, and a copy of the folder fails then.
+    git(repo, "config", "maintenance.auto", "false")
     (repo / "tracked.txt").write_text("a\n")
     git(repo, "add", "tracked.txt")
     git(repo, "-c", "user.email=t@t", "-c", "user.name=t", "commit",
@@ -293,6 +297,30 @@ class GitGuardPreToolUse(GuardCase):
                     self.assertAsk(self.script, cmd, reason)
                     self.assertAsk(self.script, cmd, "git -C /full/path")
 
+    def test_an_ask_has_each_reason(self):
+        """The person who answers sees only what the guard says."""
+        for cmd, reasons in (
+                ("git push --force; git stash drop", ("force push", "stashed changes")),
+                ("sudo git checkout -- f; git push --force",
+                 ("uncommitted work if the tree is dirty", "force push")),
+                ("sudo git -C 'my repo' push --force; git filter-repo --force",
+                 ("force push", "history wholesale"))):
+            for reason in reasons:
+                with self.subTest(cmd=cmd, reason=reason):
+                    self.assertAsk(self.script, cmd, reason)
+
+    def test_two_steps_are_not_routine(self):
+        """A harness that does not wait for an ask gets a deny for all but one routine step."""
+        def decision(cmd):
+            out = run_guard(self.script, {**bash_payload(cmd), "hookEventName": "PreToolUse"})
+            return (out or {}).get("hookSpecificOutput", {}).get("permissionDecision")
+        self.assertEqual(decision("git push origin --delete x"), "ask")
+        for cmd in ("git push origin --delete x; git push --force",
+                    "bash -c \"git -C 'my repo' push origin --delete x\"",
+                    "git push origin --delete x --force"):
+            with self.subTest(cmd):
+                self.assertEqual(decision(cmd), "deny")
+
     def test_a_git_command_in_a_text_is_read_as_the_shell_reads_it(self):
         for cmd in ("sudo git remote \\\n  set-url origin x:y",
                     "bash -c 'git remote \\\n  set-url origin x:y'",
@@ -338,6 +366,263 @@ class GitGuardPreToolUse(GuardCase):
             with self.subTest(cmd):
                 self.assertTrue(run_guard(self.script, bash_payload(cmd, repo)))
 
+    def spaced(self, changed=True):
+        """A folder with a repository `my repo`, which has a file `my file`."""
+        top = pathlib.Path(tempfile.mkdtemp(prefix="guard-spaced-"))
+        self.addCleanup(shutil.rmtree, top, ignore_errors=True)
+        made = self.repo()
+        (made / "my file").write_text("a\n")
+        git(made, "add", ".")
+        git(made, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qm",
+            "my file")
+        shutil.copytree(made, top / "my repo")
+        if changed:
+            for name in ("tracked.txt", "my file"):
+                (top / "my repo" / name).write_text("changed\n")
+        return top
+
+    def test_a_folder_with_a_space_in_the_text_of_another_program(self):
+        top = self.spaced()
+        lost = "git -C 'my repo' checkout -- tracked.txt"
+        for cmd in (f"sudo {lost}", f'bash -c "{lost}"', f"bash <<'EOF'\n{lost}\nEOF",
+                    f"echo $({lost})", f'git submodule foreach "{lost}"',
+                    f'git -c alias.x="!{lost}" x', f'sudo git -c alias.x="!{lost}" x',
+                    f'sudo git -c alias.x="!{lost}" status', "sudo git -C my\\ repo restore tracked.txt",
+                    'bash -c "git -C \'my repo\' clean -fd; ' + lost + '"',
+                    'sudo bash -c "bash -c \\"' + lost + '\\""',
+                    "bash -c \"cd /tmp; git -C '" + f"{top}/my repo' reset --hard\"",
+                    f"bash -c 'cd /'; sudo {lost}"):
+            with self.subTest(cmd):
+                self.assertDeny(self.script, cmd, "tracked.txt", cwd=top)
+        self.assertDeny(self.script, "sudo git checkout -- 'my file'", "my file",
+                        cwd=top / "my repo")
+        self.assertAsk(self.script, "bash -c \"cd 'my repo' && git checkout -- tracked.txt\"",
+                       cwd=top)
+
+    def test_where_a_text_can_hold_a_folder_with_a_space(self):
+        top = self.spaced()
+        lost = "git -C 'my repo' checkout -- tracked.txt"
+        for cmd in (
+                # What the shell runs for a command that only prints, or for `cd`.
+                f'bash -c "echo \\$({lost})"', f"echo $(echo $({lost}))",
+                f'bash -c "cd \\$({lost})"', f"bash <<'EOF'\ncat \"$({lost})\"\nEOF",
+                # After the name of an option, a setting or a variable.
+                f'git rebase --exec="{lost}" main', f'git rebase -x"{lost}" main',
+                f'git -c core.pager="{lost}" log', f'git -c core.sshCommand="{lost}" fetch',
+                f'X="{lost}" make', f'su -c"{lost}"', f'su --command="{lost}"',
+                f'GIT_EDITOR="{lost}" git commit', f'bash -c "X=echo {lost}"',
+                # A program that `push` and `fetch` start.
+                f'git fetch --upload-pack "{lost}" origin', f'git push --exec="{lost}" origin',
+                f'sudo git push --receive-pack="{lost}" origin', f'git grep -O"{lost}" x',
+                f'git push --ex="{lost}" origin', f'git grep -nO"{lost}" x',
+                # The second command of `find`.
+                f"find . -exec git add 'a b' \\; -exec {lost} \\;",
+                f"find . -exec git add {{}} + -exec {lost} \\;",
+                # After a line that the guard cannot read.
+                f"bash <<'EOF'\n(( mask = 1 << 2 ))\n{lost}\nEOF",
+                f"(( mask = 1 << 2 ))\n{lost}", f'bash -c "{lost}\necho it\'s"',
+                f"node <<'EOF'\n// don't\nexecSync(\"{lost}\")\nEOF",
+                # What is printed for a shell, and a text with escapes.
+                f'bash -c "echo \\"{lost}\\"" | sh', f'sh -c "$(echo "{lost}")"',
+                "bash -c $'git -C \\'my repo\\' checkout -- tracked.txt'",
+                "bash -c $'cd /tmp\\ngit -C \\x27" + f"{top}/my repo" + "\\x27 checkout .'",
+                f'bash -c $"{lost}"',
+                # `$(...)` that quotes keep for another program.
+                f'bash -c "\\$({lost})"', "bash -c '$(git -C \"my repo\" checkout -- tracked.txt)'",
+                "X='$(git -C \"my repo\" checkout -- tracked.txt)' make",
+                f"git commit -m \"$(cat <<EOF\nOn $({lost})\nEOF\n)\"",
+                "sudo " + "git " * 60 + f'sh -c "{lost}"',
+                f"""CMD="cd /tmp; git -C '{top}/my repo' checkout -- tracked.txt"; eval "$CMD\"""",
+                f'export GIT_EDITOR="true; {lost}"; git commit',
+                f'{{ echo "$(echo "{lost}")"; }} | sh', f'(echo "$(echo "{lost}")") | sh',
+                f'flock f sh -c "$(echo "{lost}")"', f'"$SHELL" -c "$(echo "{lost}")"',
+                f'sudo -nu me sh -c "$(echo "{lost}")"',
+                f'source <(echo "{lost}")', f'. <(echo "{lost}")', f'ssh h "$(echo "{lost}")"',
+                f'sudo -u me A=1 sh -c "$(echo "{lost}")"', f'timeout 5 bash -c "$(echo "{lost}")"',
+                f'find . -exec sh -c "$(echo "{lost}")" \\;',
+                "sudo git -C 'my repo' checkout + -- tracked.txt"):
+            with self.subTest(cmd):
+                self.assertDeny(self.script, cmd, "tracked.txt", cwd=top)
+
+    def test_a_text_that_goes_to_a_folder_first(self):
+        top = self.spaced()
+        lost = "cd 'my repo' && git checkout -- 'my file'"
+        for cmd in (f'git -c alias.x="!{lost}" x', f'git rebase --exec="{lost}" main',
+                    f'git rebase -x"{lost}" main', f'bash -c "{lost}"',
+                    "cd 'my repo' && bash -c \"X=cd /tmp; git checkout -- 'my file'\"",
+                    "bash -c $'git -C \"my repo\" checkout -- \"my file\"\\0 x'"):
+            with self.subTest(cmd):
+                self.assertDeny(self.script, cmd, "my file", cwd=top)
+
+    def test_a_name_in_bytes(self):
+        top = self.spaced()
+        (top / "my repo/caf\u00e9 x").write_text("a\n")
+        git(top / "my repo", "add", ".")
+        git(top / "my repo", "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit",
+            "-qm", "more")
+        (top / "my repo/caf\u00e9 x").write_text("b\n")
+        self.assertDeny(self.script, "bash -c $'git -C \"my repo\" checkout -- "
+                        "\"caf\\xc3\\xa9 x\"'", "caf\u00e9 x", cwd=top)
+
+    def test_a_command_after_an_escape(self):
+        for cmd in ("bash -c $'echo hi\\ngit restore tracked.txt'",
+                    "bash -c $'git checkout --\\ttracked.txt'",
+                    "echo $(bash -c $'echo hi\\ngit restore tracked.txt')",
+                    "bash -c $'cd /tmp\\nmake'; git checkout -- tracked.txt"):
+            with self.subTest(cmd):
+                self.assertDeny(self.script, cmd, "tracked.txt", cwd=self.spaced() / "my repo")
+
+    def test_a_line_that_cannot_be_read(self):
+        line = "s = 'it\\'s'; os.system('git -C \"my repo\" checkout -- tracked.txt')"
+        for text in (line, f"{line}\nprint(1)"):
+            with self.subTest(text):
+                self.assertAsk(self.script, f"python3 - <<'EOF'\n{text}\nEOF",
+                               "could not read all")
+
+    def test_a_text_that_only_mentions_a_folder_with_a_space(self):
+        top = self.spaced()
+        lost = "git -C 'my repo' checkout -- tracked.txt"
+        for cmd in (f'git push -o "{lost}" origin', f'git log --grep="{lost}"',
+                    f'bash -c "echo \\"{lost}\\"" | tee log', f'gh pr create --title="{lost}"',
+                    f'find . -exec git commit -m "{lost}" \\;',
+                    f'time git commit -m "$(echo "{lost}")"', f'X="$(echo "{lost}")"',
+                    f'MSG="$(echo "{lost}")"; make; git commit -m "$MSG"',
+                    f'git commit -m "$(echo "{lost}")" | sed s/a/b/',
+                    f'echo "$(echo "{lost}")" | tee log; make',
+                    f'MSG="{lost}"; git commit -m "$MSG"', f'export MSG="{lost}"',
+                    f'git commit -m "$(cat <<EOF\nOn $(date)\n{lost}\nEOF\n)"',
+                    f'time -p make bash NOTE="$(echo "{lost}")"',
+                    f'sudo -n ls . "$(echo "{lost}")"',
+                    f'just agent commit --message="{lost}"', f'make NOTE="{lost}"',
+                    f'{{ echo "$(echo "{lost}")"; }} | tee log',
+                    f'jira create --summary="{lost}"', f'make DESC="{lost}"',
+                    f'echo "$(echo "{lost}")"; for one in a; do echo $one; done | xargs ls',
+                    f'npm run watch -- --note "$(echo "{lost}")"',
+                    f'time make bash NOTE="$(echo "{lost}")"',
+                    f'make title="$(printf "{lost}")"', f'git grep -ne"FOO {lost}"',
+                    f'echo "it\'s"\necho "{lost}"'):
+            with self.subTest(cmd):
+                self.assertPass(self.script, cmd, cwd=top)
+
+    def test_too_many_commands_to_read(self):
+        many = "sudo " + "git " * 60 + "-C 'my repo' checkout -- x"
+        self.assertAsk(self.script, many, "could not read all")
+        self.assertPass(self.script, "make note " + "git " * 60 + "'a b'")
+        # What it can read after that still counts.
+        self.assertDeny(self.script, f"{many}; sudo git -C 'my repo' checkout -- tracked.txt",
+                        "tracked.txt", cwd=self.spaced())
+
+    def test_a_text_that_is_not_read_to_its_end(self):
+        lost = "git -C 'my repo' checkout -- tracked.txt"
+        nested = lost
+        for _ in range(6):
+            nested = f"bash -c {shlex.quote(nested)}"
+        for cmd in ("bash <<'EOF'\n" + "(( mask = 1 << 2 ))\n" * 200 + f"{lost}\nEOF", nested):
+            with self.subTest(cmd[:40]):
+                self.assertAsk(self.script, cmd, "could not read all")
+
+    def test_a_text_without_a_space_in_a_word_is_no_reason_to_ask(self):
+        text = 'git -C "$repo" remote add origin "$url"'
+        for _ in range(6):
+            text = f"bash -c {shlex.quote('echo ' + text)}"
+        lines = "// it's `git -C \"$repo\" remote -v`\n" * 200
+        page = "Don't worry: `git push origin \"my branch\"` is safe.\n" * 150
+        words = "x = 'don\\'t'; run(['git', 'commit', '-m', 'clean up'])"
+        prose = ("It's git, so \"a clean tree\" and clean code\n"
+                 "Don't use git branch -d \"my branch\"")
+        for cmd in (text, f"cat > n.md <<'EOF'\n{prose}\nEOF\nmake", f"python3 - <<'EOF'\n{words}\nEOF", f"node <<'EOF'\n{lines}EOF", f"cat > a.md <<'EOF'\n{page}EOF\nmake"):
+            with self.subTest(cmd[:40]):
+                self.assertPass(self.script, cmd)
+
+    def test_a_long_line_that_cannot_be_read(self):
+        top = self.spaced()
+        for word in ("push ", "git ", "git push ", "git -c 'a b' "):
+            with self.subTest(word):
+                start = time.monotonic()
+                self.assertDeny(self.script, f"node <<'EOF'\nit's git {word * 40000}\nEOF\n"
+                                "git checkout -- tracked.txt", "tracked.txt", cwd=top / "my repo")
+                self.assertLess(time.monotonic() - start, 15)
+
+    def test_reading_has_a_time_limit(self):
+        lines = "x=$(git -C 'a b' checkout ab cd ef gh\n" * 40000
+        start = time.monotonic()
+        self.assertAsk(self.script, f"python3 - <<'EOF'\n{lines}EOF")
+        self.assertLess(time.monotonic() - start, 20)
+
+    def test_it_answers_before_it_is_stopped(self):
+        limit = re.search(r"^ANSWER_LIMIT = (\d+)$",
+                          (self.script.parent / "git_guard.py").read_text(), re.M)[1]
+        stopped = re.search(r"#: on: PreToolUse Bash (\d+)", (
+            ROOT / "hooks/git-guard/git-guard-pretooluse.sh").read_text())[1]
+        self.assertLess(int(limit), int(stopped))
+        code = ("import sys, time; sys.path.insert(0, sys.argv[1]); import git_guard; "
+                "git_guard.ANSWER_LIMIT = 1; git_guard.decide = lambda _: time.sleep(30); "
+                "git_guard.main()")
+        # Where nobody waits for an ask, only a deny stops the command.
+        for more, decision in (({}, "ask"), ({"hookEventName": "PreToolUse"}, "deny")):
+            done = subprocess.run(
+                [sys.executable, "-c", code, str(self.script.parent)], capture_output=True,
+                input=json.dumps({**bash_payload("git status"), **more}).encode(), timeout=60,
+                env=hook_env())
+            given = json.loads(done.stdout)["hookSpecificOutput"]
+            self.assertEqual(given["permissionDecision"], decision)
+            self.assertIn("NOT checked", given["permissionDecisionReason"])
+
+    def test_a_text_with_many_lines_that_cannot_be_read_is_read_in_time(self):
+        lines = "// it's git\n" * 5000
+        start = time.monotonic()
+        self.assertPass(self.script, f"node <<'EOF'\n{lines}EOF")
+        self.assertAsk(self.script, f"node <<'EOF'\n{lines}git reset --hard\nEOF")
+        self.assertLess(time.monotonic() - start, 10)
+
+    def test_a_trunk_after_another_branch_that_is_deleted(self):
+        """Where nobody waits for an ask, only a routine step may ask."""
+        for cmd, decision in (("git push origin --delete x", "ask"),
+                              ("bash -c 'git push origin --delete x'", "ask"),
+                              ("bash -c 'git push origin --delete x; "
+                               "git push origin --delete main'", "deny")):
+            with self.subTest(cmd):
+                payload = {**bash_payload(cmd), "hookEventName": "PreToolUse"}
+                given = run_guard(self.script, payload)
+                self.assertEqual(given["hookSpecificOutput"]["permissionDecision"], decision)
+
+    def test_what_was_done_in_a_repository_before_another_one(self):
+        """The stash comes back, and the last command would discard what was in it."""
+        repo, other = self.repo(), self.repo()
+        (repo / "tracked.txt").write_text("changed\n")
+        git(repo, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "stash", "-q")
+        for between in ("", f"git -C {other} stash pop; ", f"git -C {other} reset x; "):
+            with self.subTest(between):
+                self.assertDeny(self.script, f"git stash pop; {between}git checkout .",
+                                "tracked.txt", cwd=repo)
+
+    def test_a_folder_with_a_space_that_is_only_mentioned(self):
+        top = self.spaced()
+        lost = "git -C 'my repo' checkout -- tracked.txt"
+        for cmd in (f'echo "{lost}"', f'grep -rn "{lost}" docs', f'git commit -m "docs: {lost}"',
+                    f'git -c user.name=a commit -m "docs: {lost}"',
+                    f'sudo git -c user.name=a commit -m "docs: {lost}"',
+                    f'env A=1 git --no-pager log --grep "{lost}"',
+                    f'sudo git commit -m "docs: {lost}"', "sudo git -C 'my repo' status",
+                    f'bash -c "echo {lost}"', f"make a  # {lost}",
+                    "sudo git -C 'my repo' log --grep 'git reset x'"):
+            with self.subTest(cmd):
+                self.assertPass(self.script, cmd, cwd=top)
+
+    def test_a_url_and_a_folder_with_a_space(self):
+        for cmd in ("sudo git -C 'my repo' remote set-url origin x:y",
+                    "sudo git -C my\\ repo remote set-url origin x:y",
+                    "sudo git -C 'a;b' remote set-url origin 'x y'",
+                    "bash -c 'git -c \"user.name=A B\" remote set-url origin x:y'",
+                    "sudo git -C '' remote set-url origin x:y"):
+            with self.subTest(cmd):
+                self.assertAsk(self.script, cmd, "git -C /full/path")
+        for cmd in ("sudo git -C '/srv/my repo' remote set-url origin x:y",
+                    "bash -c 'git -C \"/srv/my repo\" remote set-url origin x:y'",
+                    "sudo git -C 'my repo' remote -v"):
+            with self.subTest(cmd):
+                self.assertPass(self.script, cmd)
+
     def test_a_command_after_a_joined_line_in_a_text_is_still_found(self):
         dirty, clean = self.repo(), self.repo()
         (dirty / "tracked.txt").write_text("changed\n")
@@ -354,6 +639,9 @@ class GitGuardPreToolUse(GuardCase):
                 start = time.monotonic()
                 self.assertPass(self.script, f"bash -c 'git {f'{option} ' * 3000}!'")
                 self.assertLess(time.monotonic() - start, 10)
+        start = time.monotonic()
+        run_guard(self.script, bash_payload("sudo " + "git " * 12000 + "'a b'"))
+        self.assertLess(time.monotonic() - start, 10)
 
     def test_push_mirror_trips(self):
         self.assertAsk(self.script, "git push --mirror origin")
@@ -1508,6 +1796,37 @@ class ReadsLikeBash(unittest.TestCase):
             with self.subTest(word):
                 command, = module.read_commands(f"p {word}")
                 self.assertFalse(command.words[1].sure)
+
+
+class InheritsFromReader(unittest.TestCase):
+    """A repository's own guards can inherit from `Reader`, and have attributes of their own."""
+
+    def test_a_subclass_can_count_its_groups(self):
+        git_guard = types.ModuleType("git_guard")
+        exec(compile((HOOKS / "git_guard.py").read_text(), "git_guard.py", "exec"),
+             git_guard.__dict__)
+
+        # From a hook of a repository that uses helen.
+        class CountingReader(git_guard.Reader):
+            def __init__(self, text):
+                super().__init__(text)
+                self.groups, self.opened = (), 0
+
+            def finish(self, operator):
+                super().finish(operator)
+                if operator == "(":
+                    self.opened += 1
+                    self.groups += (self.opened,)
+                elif operator == ")":
+                    self.groups = self.groups[:-1]
+
+        text = "one; (two; { three; }) | four"
+        reader = CountingReader(text)
+        read = [(command.raw, command.in_piped_group) for command in reader.read()]
+        self.assertEqual(read, [(command.raw, command.in_piped_group)
+                                for command in git_guard.Reader(text).read()])
+        self.assertEqual([raw for raw, piped in read if piped], ["two", "three"])
+        self.assertEqual((reader.groups, reader.opened), ((), 1))
 
 
 class ShellVars(unittest.TestCase):

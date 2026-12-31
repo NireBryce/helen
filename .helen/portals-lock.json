@@ -1,0 +1,40 @@
+{
+  "source": "here",
+  "format": 1,
+  "config": {
+    "source": "here",
+    "agents": [
+      "guide",
+      "write-plainly",
+      "chat-and-checks"
+    ],
+    "write-plainly": {
+      "after": {
+        "severity": [
+          "old-wording"
+        ]
+      }
+    }
+  },
+  "agents": "AGENTS.md",
+  "rules": {
+    "write-plainly.intro": {
+      "helen": "58154a84261d2f6b9eb5bc329a831bfd4c22d3ea504c09ad33bf56bf3b67c37c",
+      "here": "91e526d4e41c2b1b695a3a9941327b622cdb1aae4220ae86142769158e987d3a",
+      "open": "",
+      "decision": ""
+    }
+  },
+  "shared": {
+    "write-plainly": "739ee9bab7ea9596ac537eb0fa73c0e5dcbf5cf5171b88f259818ef69fb114e6"
+  },
+  "local": {
+    "chat-and-checks": "4fb8290949c14bb3337d2d2fd9651896f14bfc9519cdfcd1df59f19409174742",
+    "guide": "f37e38f4a0a988523bf1ada8e995abf185dd09af63ed860c0a9a928e08e2a38c",
+    "old-wording": "64eddb7300fee05207294c31a3978655e178060a08582bf9d42992f617d2d460",
+    "write-plainly.intro": "91e526d4e41c2b1b695a3a9941327b622cdb1aae4220ae86142769158e987d3a"
+  },
+  "files": {
+    "AGENTS.md": "8a7313d1e5cc7fd88b08d512cbb0f5f7b44cb90378d0586efdaffaf2ef36a269"
+  }
+}
