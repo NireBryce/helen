@@ -24,6 +24,7 @@ the others:
 | `skills/remote/<name>/` | `sync` | an exact copy of a shared skill |
 | `portals/local/<name>.md` | you | a [local portal](portals.md) of your `AGENTS.md`. The first `portals sync` can write it from an existing file |
 | `portals/shared/<name>.md` | `portals sync` | an exact copy of a shared portal |
+| `portals/base/<name>.md` | `portals sync` and `portals decide` | helen's text of a rule that you replace or drop, as it was before, for [findings](portals.md#when-your-text-and-helens-differ) |
 | `skills/compiled/<name>/` | `portals sync` | a shared skill with your extension [in it](portals.md#compile-a-skill-with-its-extension) |
 | `helen.py` | `sync` | a copy of the script, so that you can run it without a helen checkout |
 | `lock.json` | `sync` | the commit and the [version](how-it-works.md#versions) of helen that the skills came from, the day on which they were last compared with helen's newest commit, and a hash of each copied file |

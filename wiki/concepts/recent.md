@@ -18,6 +18,16 @@ _Last swept for new concepts: 2026-12-26_
 
 ## Entries
 
+### Base
+_Introduced: 2026-12-31 · Checked: 2026-12-31_
+
+A base is helen's text of a rule that a repository replaces or drops, as it was at the last sync
+without a finding. `portals sync` writes it to `portals/base/` in the config folder. A finding
+shows how helen's text differs from it.
+
+Where: `scripts/helen.py`, `book/src/portals.md`
+Anchor: `def base_of`
+
 ### Compiled skill
 _Introduced: 2026-12-29 · Checked: 2026-12-31_
 

@@ -116,6 +116,13 @@ REVIEW  write-plainly.dates: the text here is newer than helen's
           changed 2026-12-20 in 5d6e7f8 "docs: shorten the rule"
 ```
 
+helen keeps its own text of each rule that you replace or drop in `portals/base/`. That is the
+**base**: the text that your version and helen's changed from. A finding shows how helen's text
+differs from it. When your local portal still says what the base says, you changed nothing, so
+`sync` deletes your file and takes helen's new text without a finding. A local portal therefore
+cannot hold an older text of helen's in place. In the first `sync` there is no base yet, and helen
+compares the days.
+
 `check` prints the open findings again, and does not fail because of them. Settle one with
 `portals decide <name> <choice>`:
 
