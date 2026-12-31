@@ -112,7 +112,7 @@ METHODS = ("auto", "merge", "rebase", "squash")
 ALWAYS_PROTECTED = {"main", "master"}
 SLUG = r"[A-Za-z0-9][\w.-]*/[\w.-]+"
 GOOD = {"success", "neutral", "skipped"}
-# How long the merge state may lag behind checks that have all finished.
+# How long GitHub's merge state may lag behind the checks after they have all finished.
 SETTLE_SECONDS = 60
 READS = 3
 FEEDBACK_NONE = "none"
@@ -435,7 +435,7 @@ def open_pull(repository, args):
 # ---- what the pull request is ----------------------------------------------
 
 def shape_problems(repository, pull):
-    """What waiting cannot change."""
+    """The problems of a pull request that waiting cannot solve."""
     if pull["state"] != "open":
         return ["it is " + ("merged already" if pull.get("merged")
                             else pull["state"])]
@@ -558,7 +558,7 @@ def read_feedback(repository, number):
             state = entry.get("state") or ""
             if state in ("PENDING", "DISMISSED") \
                     or (state == "COMMENTED" and not body):
-                continue        # the last is the wrapper of line comments
+                continue        # a review that only holds comments on lines
             if user.get("type") == "Bot":
                 bots += 1
                 continue
@@ -662,7 +662,7 @@ def ready(repository, args):
     if pull["state"] == "open" and ahead not in ("", "0"):
         say(f"note: {ahead} local commit(s) on {branch} are not pushed, and "
             "would not land")
-    # Every open pull request goes to a branch that is promoted, and it stays.
+    # A branch that is promoted stays, and the pull requests that go to it need nothing done.
     alone = pull["state"] == "open" and not repository.promoted
     stacked = repository.based_on(branch) if alone else []
     if stacked:
@@ -703,7 +703,7 @@ def ready(repository, args):
 # ---- land ------------------------------------------------------------------
 
 class Cleanup:
-    """What follows the merge. Each step stands alone."""
+    """The steps after the merge. A step that fails does not stop the others."""
 
     def __init__(self, repository, pull):
         self.repository, self.pull = repository, pull
@@ -716,7 +716,8 @@ class Cleanup:
         self.left.append((why, shlex.join(command) if command else ""))
 
     def step(self, done, *args, cwd=None):
-        """Run a git command; say what it did, or leave it to be done."""
+        """Run a git command. Print `done` when it works, and else keep the command for the
+        user to run."""
         result = self.repository.git(*args, cwd=cwd)
         if result.returncode:
             self.leave(reason(result), "git", "-C",

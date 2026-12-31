@@ -165,8 +165,8 @@ recipes to run. sync runs none of them, and does not change what does:
   [checks.short-names]          # `checks list` has the settings
   exclude = ["vendor/"]
 
-It names each file elsewhere in the repository that has the name of one, because that is
-often an older copy.
+`checks sync` names each file elsewhere in the repository that has the name of one of these
+checks, because such a file is often an older copy.
 
 `portals` compiles AGENTS.md, from portals of helen and portals of the repository:
 
@@ -223,7 +223,7 @@ from pathlib import Path
 
 # The version of everything that helen shares, and its day. `scripts/stamp.py update`
 # changes both, and CI fails when a shared file changed and they did not.
-VERSION = "0.3.2"
+VERSION = "0.3.3"
 VERSION_DATE = "2026-12-31"
 
 CONFIG_DIRS = (".helen", ".agents/.helen")
@@ -651,7 +651,7 @@ def newer_own_skills(target, sources, replaced):
             continue
         source = sources[path.name]
         day, shared = last_day(path), stamp_of(source)[1] or last_day(source)
-        # Two changes on one day can have either order.
+        # With the same day, the repository's change can be the later one.
         if day and day >= shared:
             rows.append(f"{path.relative_to(top)} is from {day}, and helen's "
                         f"{path.name} is from {shared or 'an unknown day'}")
@@ -1132,7 +1132,7 @@ def written_setup(kind, target, name):
     """A file in the repository that lists the files and versions."""
     path = target.top / name
     table = {key: value for key, value in read_toml(path, name).items()
-             # One file can hold the setup of several kinds.
+             # One file can hold the setup of several kinds, so leave out the other lists.
              if key not in {other.listing for other in KINDS.values()}
              - {kind.listing}}
     listed = table.get(kind.listing, {})
@@ -1596,7 +1596,7 @@ class Managed:
                 and self.source != HERE:
             found.append(f"{shown} was synced from uncommitted edits; land them "
                          f"and {command} --update")
-        # ManagedPortals finds this by itself, for each portal.
+        # ManagedPortals finds its own stale files, for each portal.
         if self.source == HERE and self.kind.name != "portals":
             found += self.stale()
         if self.pins:

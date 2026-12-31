@@ -3,7 +3,7 @@
 
   check_handoff.py [--repo DIR] --title TITLE [--leave PATH]... <note-file>
 
-It commits, pushes and opens nothing. Fails when:
+It commits, pushes and opens nothing. It fails when:
   - HEAD is detached, or the branch is one that work never lands on directly;
   - the branch has no commit that its base lacks;
   - a file is changed or untracked. The next session cannot see it. --leave
@@ -49,7 +49,8 @@ DEFAULTS = {"repo": "", "base": "", "protected": [],
 LONG_NOTE = 60
 SHOWN = 20
 SLUG = r"[A-Za-z0-9][\w.-]*/[\w.-]+"
-# The rest of the line has no backtick. With one it is inline code, as in ```x```.
+# A fence of backticks has no other backtick on its line. A line with one is inline code, as
+# in ```x```.
 FENCE = re.compile(r"^ {0,3}(`{3,}(?!.*`)|~{3,})")
 HEADING = re.compile(r"^ {0,3}(#{1,6})\s+(.*?)\s*#*\s*$")
 
@@ -189,7 +190,7 @@ def note_problems(note, settings):
         if settings[key] and line.strip() != settings[key]:
             found.append(f"note: does not {place} with \"{settings[key]}\"")
     if settings["last-line"] and lines[-1].strip() == settings["last-line"]:
-        lines.pop()     # so that it does not count as a section's text
+        lines.pop()     # the last line is no text of a section
     texts = sections("\n".join(lines))
     for name in settings["sections"]:
         if name not in texts:

@@ -12,8 +12,8 @@ newest first:
 The date is the committer date, which is when the commit landed. What
 happened is `added`, `removed`, or `removed+added` when the commit took the text
 out of one file and put it in another as often. That is a move, or a removal
-that a document in the same commit quotes: the file names tell which. A merge is
-listed only when the merge itself changed the text, for example while resolving a
+of text that a document in the same commit quotes, and the file names show which.
+A merge is listed only when the merge itself changed the text, for example while resolving a
 conflict.
 
 A line moved within one file is not listed, because the number of times the

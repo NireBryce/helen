@@ -3,8 +3,9 @@
 
   compare_guards.py [--base REF] [--count N] [--seed N] [--show N]
 
-A review finds a mistake in one command, and the tests have the commands that somebody thought
-of. This script writes many commands. It starts with each subcommand in each wrapper, such as
+A review finds a mistake only in a command that the reviewer looks at, and the tests have only
+the commands that somebody thought of. This script writes many commands. It starts with each
+subcommand in each wrapper, such as
 `bash -c`. Then it puts commands together by chance, from options, wrappers, lines that go on
 after a backslash, and texts that only mention git. Both versions of the guard answer each one,
 in a repository with something to lose and in one without, and also for a program that does not
@@ -56,7 +57,8 @@ SETTINGS = {"trunks": "main experimental", "message-commands": ["just agent comm
 BATCH = 250
 SIMPLE = "simple-"
 RANK = {"": 0, "ask": 1, "deny": 2}
-# Long enough to tell the reasons of the guard apart, and without the names in them.
+# This many characters of a reason tell the reasons of the guard apart, and end before the
+# names in them.
 REASON_START = 30
 DELIBERATE = re.compile(r"^Guard-weaker: *([0-9a-f]{10}) +(\S.*)$", re.M)
 # The folders have no name that the guard could take for a word of git, such as `clean`.
@@ -77,8 +79,8 @@ def load(path, name=None):
 
 # ---- the commands --------------------------------------------------------
 
-# Each rule of the guard needs one. tests/test_compare_guards.py finds a reason that no command
-# causes.
+# Each rule of the guard needs a command here. tests/test_compare_guards.py fails for a reason
+# that no command causes.
 SUBCOMMANDS = (
     "reset --hard", "reset --hard HEAD~1", "reset --hard x", "reset --merge", "checkout .",
     "checkout -f main", "checkout -f x", "checkout -- f", "checkout HEAD f", "checkout x -- f",
@@ -201,7 +203,7 @@ def answers(job):
             answer = guard.decide({"tool_name": "Bash", "tool_input": {"command": command},
                                    "cwd": places[state],
                                    **({} if waits else {"hookEventName": "x"})}) or {}
-        except Exception as error:  # The hook asks then too, in its `main`.
+        except Exception as error:  # The hook's `main` asks after an error too.
             answer = guard.answer("ask", "", "git-guard stopped with an error "
                                   f"({type(error).__name__}: {error})")
         given = answer.get("hookSpecificOutput", {})

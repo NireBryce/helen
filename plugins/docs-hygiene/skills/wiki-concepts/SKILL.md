@@ -155,5 +155,5 @@ This finds concepts that a change brought without an entry.
 | an entry lacks its dates, definition, `Where` or `Anchor` | complete it |
 | the line with the date of the last sweep is missing, or in the future | write it with the real date |
 
-_Version: 1_
-_Last modified: 2026-12-27_
+_Version: 2_
+_Last modified: 2026-12-31_

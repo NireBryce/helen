@@ -63,11 +63,12 @@ DATE = r"(\d{4}-\d{2}-\d{2})"
 # What can be between a label and its date: signs, and no letters or digits.
 BETWEEN = r"[^\w\n]{1,12}"
 EXPIRES = re.compile(rf"\b(?:expires|expiry|valid until)\b{BETWEEN}{DATE}\b", re.I)
-# Code in a line that holds words, such as an example of a label with its date.
+# Inline code that has a letter in it, such as an example of a label with its date.
 CODE_WITH_WORDS = re.compile(r"`[^`\n]*[A-Za-z][^`\n]*`")
-# The rest of the line has no backtick. With one it is inline code, as in ```x```.
+# A fence of backticks has no other backtick on its line. A line with one is inline code, as
+# in ```x```.
 FENCE = re.compile(r"^ {0,3}(`{3,}(?!.*`)|~{3,})")
-NETWORK_SECONDS = 5         # for the one question that --brief asks
+NETWORK_SECONDS = 5         # the time limit for asking helen under --brief
 
 
 class NotChecked(Exception):
@@ -125,8 +126,8 @@ class Status:
         self.top = Path(result.stdout.rstrip("\n"))
         self.offline, self.brief = offline, brief
         self.today = datetime.datetime.now(datetime.timezone.utc).date()
-        # What is due: (days that it is overdue or old, text). What was looked at, and
-        # what could not be.
+        # `due` has what is due, as (days that it is overdue or old, text). `looked_at` has what
+        # was looked at, and `not_checked` what could not be checked.
         self.due, self.looked_at, self.not_checked = [], [], []
         self.read_config()
 
@@ -202,7 +203,7 @@ class Status:
             try:
                 newest = self.newest_helen()
             except NotChecked as error:
-                # The days still say that somebody has to look.
+                # The `helen-days` still make the files due, though helen gave no answer.
                 self.not_checked.append(f"helen: {error}")
             else:
                 old = [lock for lock in old if lock[2] != newest]
@@ -218,7 +219,7 @@ class Status:
     def newest_helen(self):
         source, ref = str(self.config.get("source", HELEN)), str(self.config.get("ref", "main"))
         if re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", ref):
-            return ref                  # the config asks for this commit
+            return ref                  # `ref` is a commit already
         result = run(["git", "ls-remote", "--", source, ref, f"{ref}^{{}}"],
                      NETWORK_SECONDS if self.brief else 60)
         if result.returncode:
@@ -324,7 +325,7 @@ class Status:
         limit = self.settings["drift-score"]
         changed = [doc for doc in docs if doc["score"] >= limit]
         if changed:
-            # It has no number of days, so it comes last.
+            # The line about docs has no number of days, so it is sorted last.
             self.due.append((float("-inf"), f"{plural(len(changed), 'doc')} may be out of "
                              "date: files that they cite changed since. The first: "
                              + ", ".join(doc["doc"] for doc in changed[:3])))

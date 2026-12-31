@@ -186,7 +186,7 @@ def main(argv=None):
         pages = [page for page in sorted(
             path.relative_to(top).as_posix()
             for path in (top / settings["wiki"]).rglob("*.md")
-            if not path.is_symlink())       # a second name of a page
+            if not path.is_symlink())       # a link is another name of a page
             if not matches(page, settings["skip"])]
     rows = []
     for page in pages:
