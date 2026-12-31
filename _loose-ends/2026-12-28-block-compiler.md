@@ -85,7 +85,8 @@ As of 2026-12-28:
 
 - **An older checkout of factcheck can refuse helen's settings**, because it does not know the
   plugin `lesson-refs`. Run the commit that CI uses.
-- **Some files in `hooks/` are not valid Python until `hooks sync` has filled in settings**
+- **Some files in `managed-files/hooks/` are not valid Python until `hooks sync` has filled in
+  settings**
   such as `@message-commands@`. Test the copy that sync writes.
 - **Two scripts that share a function each have a copy.** List it in `SHARED` in
   `tests/test_copies.py`, which also reads the hooks since #86.

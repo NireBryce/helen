@@ -1,4 +1,4 @@
-"""`helen.py checks`, and each check in `checks/`, as `sync` writes it."""
+"""`helen.py checks`, and each check in `managed-files/checks/`, as `sync` writes it."""
 import datetime
 import importlib.util
 import json

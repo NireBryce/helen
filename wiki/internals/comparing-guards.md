@@ -21,7 +21,7 @@ stopped before. The tests of the guard have only the commands that somebody thou
 
 ## Run the script
 
-When you change `hooks/git-guard/`, run this script before you open the pull request:
+When you change `managed-files/hooks/git-guard/`, run this script before you open the pull request:
 
 ```sh
 python3 scripts/compare_guards.py

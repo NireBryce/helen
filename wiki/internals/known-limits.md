@@ -97,7 +97,7 @@ GitHub accepts a workflow.
 
 ## A new version of an action does not reach helen's own workflows
 
-The workflow `update-pins` changes `actions/pins.toml`, and not the workflows in
+The workflow `update-pins` changes `managed-files/actions/pins.toml`, and not the workflows in
 `.github/workflows/`, because its token has no permission for them. When the versions differ,
 the job of `update-pins` for the lane `own` fails, and the workflow opens an issue.
 

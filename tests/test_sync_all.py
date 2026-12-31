@@ -13,14 +13,14 @@ TABLES = ('[hooks]\nscripts = ["guard"]\n[rules]\ntopics = ["nix"]\n'
 class SyncAllTest(HooksBase):
     def setUp(self):
         super().setUp()
-        write(self.source / "checks/look.py", CHECK)
+        write(self.source / "managed-files/checks/look.py", CHECK)
         self.commit("a check")
         self.table(TABLES)
 
     def newest(self):
-        write(self.source / "checks/look.py", CHECK + "# newer\n")
-        write(self.source / "rules/nix.md",
-              (self.source / "rules/nix.md").read_text() + "Newer.\n")
+        write(self.source / "managed-files/checks/look.py", CHECK + "# newer\n")
+        write(self.source / "managed-files/rules/nix.md",
+              (self.source / "managed-files/rules/nix.md").read_text() + "Newer.\n")
         return self.commit("newer")
 
     def lock(self, name):
@@ -121,14 +121,14 @@ class SyncAllTest(HooksBase):
 
     def test_a_line_ends_only_at_a_newline(self):
         text = CHECK + 'PAGE = "one\x0ctwo\u2028three"\n'
-        write(self.source / "checks/look.py", text)
+        write(self.source / "managed-files/checks/look.py", text)
         self.commit("other separators")
         self.ok("checks", "sync")
         self.assertIn('PAGE = "one\x0ctwo\u2028three"\n',
                       (self.repo / ".agents/checks/look.py").read_text())
 
     def test_from_a_checkout_with_changes(self):
-        write(self.source / "checks/look.py", CHECK + "# changed\n")
+        write(self.source / "managed-files/checks/look.py", CHECK + "# changed\n")
         said = self.ok("checks", "sync", "--from", str(self.source))
         self.assertIn("synced 1 check(s) from uncommitted edits", said)
 

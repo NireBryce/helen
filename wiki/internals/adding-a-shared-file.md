@@ -12,7 +12,7 @@ _Last modified: 2026-12-29_
 
 This page gives the steps for adding a file that `helen.py` writes into other
 repositories, and for adding a setting to one. [`AGENTS.md`](../../AGENTS.md) has more
-rules, in its sections about `actions/`, `hooks/`, `rules/`, `checks/` and `templates/`.
+rules, in its sections about the folders of `managed-files/`.
 
 ## Contents
 
@@ -28,12 +28,12 @@ The type of a shared file decides its path in helen and in the other repository:
 
 | File | Path in helen | Path in the other repository |
 | --- | --- | --- |
-| workflow | `actions/workflows/<name>.yml` | `.github/workflows/<name>.yml` |
-| template | `templates/<name>.md` or `.yml` | the path in its `#: path:` line |
-| hook | `hooks/<name>/`, with all the scripts that it needs | the path in the `#: path:` line of each script |
-| rule | `rules/<name>.md` | `.claude/rules/helen/<name>.md` |
-| check | `checks/<name>.py` | the path in its `#: path:` line, in `.agents/checks/` |
-| portal | `portals/<name>.md` | a passage of `AGENTS.md` |
+| workflow | `managed-files/actions/workflows/<name>.yml` | `.github/workflows/<name>.yml` |
+| template | `managed-files/templates/<name>.md` or `.yml` | the path in its `#: path:` line |
+| hook | `managed-files/hooks/<name>/`, with all the scripts that it needs | the path in the `#: path:` line of each script |
+| rule | `managed-files/rules/<name>.md` | `.claude/rules/helen/<name>.md` |
+| check | `managed-files/checks/<name>.py` | the path in its `#: path:` line, in `.agents/checks/` |
+| portal | `managed-files/portals/<name>.md` | a passage of `AGENTS.md` |
 
 People write `<name>` in their `config.toml`. Use only lower-case letters, digits and
 hyphens.
@@ -50,7 +50,7 @@ To add a file that `helen.py` writes into other repositories:
    lines](setting-lines.md) explains all the lines that start with `#:`.
 3. Add what this type of file needs:
    - In a workflow, write `@helen` as the version of each action, and add the action to
-     `actions/pins.toml`.
+     `managed-files/actions/pins.toml`.
    - In a hook, add an `#: on:` line to the script that Claude Code should run. Leave
      the line out of scripts that only help that one.
    - In a portal, put each rule in a [nested portal](../../book/src/portals.md#change-a-rule-of-a-shared-portal)

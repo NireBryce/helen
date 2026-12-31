@@ -92,7 +92,7 @@ skill cannot be reached through it. With an [actions], [templates],
   base = "main"
 
 `source` is one of these:
-  "helen"        the workflows and versions in helen's `actions/`
+  "helen"        the workflows and versions in helen's `managed-files/actions/`
   "owner/name"   another repository on GitHub. Its workflows are copied as they
                  are, and its versions are the ones that they use. Another owner
                  than this repository's has to be in `trusted`, because a workflow
@@ -186,7 +186,8 @@ at the end of the skill, in `skills/compiled/<name>/`, and links that one. The c
 `skills/remote/` stays as it is.
 
 `source = "here"` in [portals] is for helen itself, or a fork: the shared portals are in
-`portals/` of the same repository. sync copies none of them, and the lock file has no commit.
+`managed-files/portals/` of the same repository, or in `portals/` when it does not have that
+folder. sync copies none of them, and the lock file has no commit.
 
 When the two texts of a rule differ, sync takes helen's only if git says that it changed on a
 later day. Otherwise it keeps the text of the repository and prints a finding, also when helen
@@ -220,7 +221,7 @@ from pathlib import Path
 
 # The version of everything that helen shares, and its day. `scripts/stamp.py update`
 # changes both, and CI fails when a shared file changed and they did not.
-VERSION = "0.2.17"
+VERSION = "0.3.0"
 VERSION_DATE = "2026-12-31"
 
 CONFIG_DIRS = (".helen", ".agents/.helen")
@@ -971,6 +972,8 @@ def find_checks(top):
     return names_of(sorted((top / CHECKS).glob("*.py")), top)
 
 
+# The folder in helen that has the folders of all kinds.
+MANAGED = "managed-files"
 KINDS = {kind.name: kind for kind in (
     Kind("actions", "workflows", "workflow", "actions/workflows",
          WORKFLOWS + "/{name}.yml", find_workflows, pins=True),
@@ -1055,6 +1058,13 @@ def place_of(kind, name, text, origin):
     return place
 
 
+def shared_folder(checkout, folder):
+    """The path of a folder with shared files, from the top of a checkout of helen. Before
+    0.3.0 these folders were at the top, and a lock file can name a commit from then."""
+    moved = f"{MANAGED}/{folder}"
+    return moved if (checkout / moved).is_dir() else folder
+
+
 def listed_files(folder):
     """What a folder holds, without what a computer puts there by itself."""
     return sorted(path for path in folder.iterdir()
@@ -1062,9 +1072,9 @@ def listed_files(folder):
 
 
 def helen_setup(kind, checkout):
-    folder = checkout / kind.folder
+    folder = checkout / shared_folder(checkout, kind.folder)
     if not folder.is_dir():
-        sys.exit(f"this helen has no {kind.folder}/; take a newer commit with "
+        sys.exit(f"this helen has no {MANAGED}/{kind.folder}/; take a newer commit with "
                  "--update")
     texts, bundles, pins = {}, {}, {}
     for path in listed_files(folder):
@@ -1074,7 +1084,8 @@ def helen_setup(kind, checkout):
         bundles[path.name if path.is_dir() else path.stem] = list(found)
         texts.update(found)
     if "pins" in kind.defaults:
-        pins = read_pins(read_toml(checkout / "actions/pins.toml", "pins.toml"),
+        pins = read_pins(read_toml(checkout / shared_folder(checkout, "actions") / "pins.toml",
+                                   "pins.toml"),
                          "pins.toml")
     setup = Setup("helen", pins, texts, {
         name: place_of(kind, name, text, "helen") for name, text in texts.items()},
@@ -2324,9 +2335,10 @@ class Portals:
 
     def path_of(self, kind, name):
         """`portals/local/<name>.md` in the config folder, from the top. The shared portals of
-        this repository itself are in `portals/`."""
+        this repository itself are in `managed-files/portals/`."""
         if kind == "shared" and self.managed.source == HERE:
-            return f"portals/{name}.md"
+            top = self.managed.target.top
+            return f"{shared_folder(top, 'portals')}/{name}.md"
         folder = self.managed.target.folder.relative_to(self.managed.target.top)
         return f"{folder}/portals/{kind}/{name}.md"
 
@@ -2625,7 +2637,7 @@ class ManagedPortals(Managed):
 
     def folder(self, kind):
         if kind == "shared" and self.source == HERE:
-            return self.target.top / "portals"
+            return self.target.top / shared_folder(self.target.top, "portals")
         return self.target.folder / "portals" / kind
 
     def on_disk(self):
@@ -2756,7 +2768,7 @@ def finding(portals, name, rule):
             "  here    " + (portals.path_of("local", name) if here is not None else
                             f"dropped by [portals.{portal}] in config.toml"),
             *([f"          {rule['here-changed']}"] if rule.get("here-changed") else []),
-            f"  helen   portals/{portal}.md" + (f", rule {part}" if dot else ""),
+            f"  helen   {MANAGED}/portals/{portal}.md" + (f", rule {part}" if dot else ""),
             *([f"          {rule['helen-changed']}"] if rule.get("helen-changed") else []),
             *(f"  {line}" for line in list(difflib.unified_diff(
                 bare(here or ""), bare(portals.helen_text(name, rendered=True)),
@@ -2885,7 +2897,8 @@ class PortalPlan:
         portal, dot, _ = name.partition(".")
         text = self.setup.texts[portal]
         lines = [portals_in(text)[name].first, portals_in(text)[name].last] if dot else []
-        return passage_day(self.checkout, f"portals/{portal}.md", *lines)
+        return passage_day(self.checkout, f"{shared_folder(self.checkout, 'portals')}/{portal}.md",
+                           *lines)
 
     def changed(self, name):
         """When both texts of a finding changed, in words."""
