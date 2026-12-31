@@ -1,6 +1,6 @@
 # Developing helen
 
-_Last modified: 2026-12-29_
+_Last modified: 2026-12-31_
 
 <!-- block:llm-notice -- from .agents/blocks/llm-notice.md; edit it there -->
 
@@ -72,6 +72,10 @@ The text at the top of each test file says what the file covers. There are four 
 `tests/__init__.py` removes the environment variables that git sets when it runs a hook.
 If you run the tests from a git hook, these variables would otherwise make the tests
 change your real repository.
+
+The same file keeps git from reading your own config, because a config that signs commits would
+ask you for an approval at each commit of a test. A test that needs a setting, such as
+`user.name`, sets it in the repository that it creates.
 
 ## What CI runs
 
