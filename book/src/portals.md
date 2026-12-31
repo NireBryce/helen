@@ -161,6 +161,19 @@ skills = ["boyscouting"]
 `.agents/skills/`. `ship` stays an unchanged copy. Edit the extension as before, and run
 `portals sync` afterwards: `check` fails until you do.
 
+You can compile several files into one skill, for example one that your organization shares
+and one of this repository:
+
+```toml
+[portals]
+skills = ["boyscouting"]
+extensions = { boyscouting = ["org.md", "boyscouting.md"] }
+```
+
+The files are in `skills/extensions/`, and go into the skill in the order of the list. A file
+that is missing is left out. Only a compiled skill has all of them: an agent that works from
+another repository reads `skills/extensions/boyscouting.md` there.
+
 An agent can also use the compiled skill for work on another repository. The skill names your
 repository, and tells the agent to read the extension of the other one there. The name comes from
 the remote `origin`, and the lock file keeps it. After you rename the repository, run
