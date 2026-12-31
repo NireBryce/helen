@@ -1197,7 +1197,6 @@ class CompiledSkillTest(CompiledSkillBase):
         self.ok("sync")
         for line, listed, message in (
                 ('skills = ["gone"]', ("one",), "gone is not in `skills` at the top"),
-                ('skills = ["two"]', ("one", "two"), "two has no extension here"),
                 ('skills = "one"', ("one",), "wrong type")):
             with self.subTest(message=message):
                 self.configure_skills(line, listed)
@@ -1231,7 +1230,10 @@ class LayeredExtensionTest(CompiledSkillBase):
         self.ok("sync", "--all")
         self.assertIn("- Do it twice.", self.skill())
         self.extension.unlink()
-        self.fails("has no extension here", "sync", "--all")
+        self.ok("sync", "--all")
+        self.assertNotIn("Additions of", self.skill())
+        self.assertIn("take it out of `skills`", self.sync())
+        self.ok("check")
 
     def test_what_extensions_takes(self):
         for line, message in (
@@ -1345,6 +1347,134 @@ class OtherSourceTest(PortalsBase):
             with self.subTest(message=message):
                 self.table(table)
                 self.fails(message, "portals", "sync")
+
+
+STEPS_SKILL = """\
+---
+name: one
+description: Does one.
+---
+
+# One
+
+## Steps
+
+1. **Fetch first.** Run it,
+   and read it:
+
+   ```sh
+   2. not a step
+   ```
+
+2. **Test it.** Run the tests.
+
+3. **Push it.** See [the page](../../../docs/a.md).
+
+Then stop.
+
+_Version: 3_
+_Last modified: 2026-01-01_
+"""
+
+
+class SkillStepsTest(CompiledSkillBase):
+    """Steps of a compiled skill that a repository replaces, drops or adds to."""
+
+    def setUp(self):
+        super().setUp()
+        write(self.source / "plugins/plug/skills/one/SKILL.md", STEPS_SKILL)
+        self.commit_on("2026-01-12", self.source)
+        self.extension.unlink()
+        self.folder_of_steps = self.folder / "portals/skill-steps/one"
+
+    def steps(self, table="", **files):
+        self.configure_skills('skills = ["one"]' + table)
+        for name, text in files.items():
+            write(self.folder_of_steps / f"{name.removeprefix('step_')}.md", text)
+
+    def helen_changes(self, old, new, day="2026-03-01"):
+        path = self.source / "plugins/plug/skills/one/SKILL.md"
+        text = path.read_text()
+        self.assertIn(old, text)
+        write(path, text.replace(old, new))
+        self.commit_on(day, self.source)
+
+    def update(self):
+        self.ok("sync", "--update")
+        return self.sync("--update")
+
+    def test_replace_drop_and_add(self):
+        self.steps('\n[portals.skill-steps.one]\ndrop = [3]\nafter = { 1 = ["more"] }',
+                   step_2="**Test here.** Run `make`.\nThen [read](../../../../docs/b.md).\n",
+                   more="- And this.\n")
+        self.ok("sync", "--all")
+        text = self.skill()
+        self.assertIn('<!-- block:one.step-2 source=".helen/portals/skill-steps/one/2.md" -->\n'
+                      "2. **Test here.** Run `make`.\n   Then [read](", text)
+        self.assertNotIn("Run the tests", text)
+        self.assertNotIn("Push it", text)
+        self.assertIn("   2. not a step", text)
+        self.assertLess(text.index("   - And this."), text.index("2. **Test here.**"))
+        self.assertIn("read `.helen/skills/remote/one/SKILL.md` of `me/mine`", text)
+        self.assertIn("Then stop.", text)
+        self.ok("check")
+        self.steps('\n[portals.skill-steps.one]\ndrop = [3]\nafter = { 1 = ["more"] }',
+                   more="- And that.\n")
+        self.fails("skill one or its extension", "check")
+
+    def test_with_the_extension(self):
+        write(self.source / "plugins/plug/skills/one/SKILL.md",
+              STEPS_SKILL.replace("## Steps", "<!-- block:one.extension -->\nRead it.\n"
+                                  "<!-- /block:one.extension -->\n\n## Steps"))
+        self.commit_on("2026-01-13", self.source)
+        write(self.extension, EXTENSION)
+        self.steps(step_2="**Test here.**\n")
+        self.ok("sync", "--all")
+        self.assertIn("2. **Test here.**", self.skill())
+        self.assertIn("## Additions of `me/mine`", self.skill())
+        self.ok("check")
+
+    def test_helen_changes_a_replaced_step(self):
+        self.steps(step_2="**Test here.**\n")
+        self.ok("sync", "--all")
+        self.commit_on("2026-02-01", self.repo)
+        self.helen_changes("Run the tests.", "Run all the tests.")
+        said = self.update()
+        self.assertIn("REVIEW  one.step-2: helen changed the text", said)
+        self.assertIn("helen   skill one, step 2", said)
+        self.assertIn("+**Test it.** Run all the tests.", said)
+        self.assertIn("2. **Test here.**", self.skill())
+        self.ok("portals", "decide", "one.step-2", "take-helen")
+        self.assertIn("Run all the tests.", self.skill())
+        self.assertFalse((self.folder_of_steps / "2.md").exists())
+        self.assertNotIn("REVIEW", self.ok("check"))
+
+    def test_helen_gives_a_step_another_number(self):
+        self.steps(step_2="**Test here.**\n")
+        self.ok("sync", "--all")
+        self.helen_changes("2. **Test it.**", "2. **Look.** At it.\n\n3. **Test it.**")
+        self.helen_changes("3. **Push it.**", "4. **Push it.**")
+        self.ok("sync", "--update")
+        self.fails("helen moved step 2 of one to 3", "portals", "sync")
+        os.rename(self.folder_of_steps / "2.md", self.folder_of_steps / "3.md")
+        self.assertNotIn("REVIEW", self.sync())
+        self.assertIn("3. **Test here.**", self.skill())
+        self.assertIn("2. **Look.** At it.", self.skill())
+        self.ok("check")
+
+    def test_what_is_refused(self):
+        self.ok("sync")
+        for table, files, message in (
+                ("", {"step_9": "x\n"}, "has no step 9"),
+                ("", {"notes": "x\n"}, "notes.md is not used"),
+                ("\n[portals.skill-steps.one]\ndrop = [2]", {"step_2": "x\n"}, "drops 2, and"),
+                ('\n[portals.skill-steps.one]\nafter = { 2 = ["gone"] }', {}, "there is no"),
+                ('\n[portals.skill-steps.one]\ndrop = ["2"]', {}, "takes drop"),
+                ("\n[portals.skill-steps.two]\ndrop = [1]", {}, "two is not in `skills`")):
+            with self.subTest(message=message):
+                self.steps(table, **files)
+                self.fails(message, "portals", "sync")
+                shutil.rmtree(self.folder_of_steps, ignore_errors=True)
 
 
 class SharedPortalsTest(unittest.TestCase):
