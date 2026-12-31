@@ -539,6 +539,127 @@ class CarryTest(PortalsBase):
         self.assertIn("is the same as helen's text now", said)
 
 
+class ReviewTest(PortalsBase):
+    """Ways in which a text of the repository could be lost, or a change not seen."""
+
+    NEW = "- Write absolute dates, with the zone.\n"
+
+    def copy_of_helens(self, here=DATES):
+        self.local("style.dates", here)
+        self.sync()
+
+    def helen_rewords(self):
+        self.change_style(DATES, self.NEW)
+        return self.sync("--update")
+
+    def test_an_edit_of_a_base_deletes_nothing(self):
+        self.local("style.dates", OWN_DATES)
+        self.sync()
+        write(self.folder / "portals/base/style.dates.md", OWN_DATES)
+        self.fails("edit .helen/portals/local/style.dates.md", "portals", "sync")
+        self.sync("--force")
+        self.assertEqual(self.path("style.dates").read_text(), OWN_DATES)
+        self.assertEqual((self.folder / "portals/base/style.dates.md").read_text(), DATES)
+
+    def test_only_the_lines_of_the_base_are_deleted(self):
+        for here in (DATES.replace("dates in", "dates\n  in"),
+                     "<!-- block:mine -->\n" + DATES + "<!-- /block:mine -->\n",
+                     DATES.replace("page", "page  \n ")):
+            with self.subTest(here=here):
+                self.copy_of_helens(here)
+                self.helen_rewords()
+                self.assertEqual(self.path("style.dates").read_text(), here)
+                self.path("style.dates").unlink()
+                self.change_style(self.NEW, DATES, "2026-04-01")
+                self.sync("--update")
+
+    def test_an_addition_with_markers_is_not_carried(self):
+        for added in ("<!-- block:mine -->\n- Mine.\n<!-- /block:mine -->\n",
+                      "<!-- block:mine -->\n- Mine.\n<!-- /block:mine -->\n- More.\n"):
+            with self.subTest(added=added):
+                self.copy_of_helens(DATES + added)
+                self.assertIn("REVIEW  style.dates", self.helen_rewords())
+                self.assertEqual(self.path("style.dates").read_text(), DATES + added)
+                self.path("style.dates").unlink()
+                self.change_style(self.NEW, DATES, "2026-04-01")
+                self.sync("--update")
+
+    def rename(self, text=DATES):
+        self.change_style("block:style.dates -->\n" + DATES + "<!-- /block:style.dates",
+                          "block:style.days -->\n" + text + "<!-- /block:style.days")
+        os.rename(self.path("style.dates"), self.path("style.days"))
+        return self.sync("--update")
+
+    def test_renamed_and_reworded_gives_a_finding(self):
+        self.replaced()
+        self.assertIn("REVIEW  style.days", self.rename(DATES.replace("every", "each")))
+        self.check()
+
+    def test_a_finding_stays_after_a_rename(self):
+        self.replaced()
+        self.helen_rewords()
+        self.change_style("block:style.dates -->\n" + self.NEW + "<!-- /block:style.dates",
+                          "block:style.days -->\n" + self.NEW + "<!-- /block:style.days",
+                          "2026-04-01")
+        os.rename(self.path("style.dates"), self.path("style.days"))
+        said = self.sync("--update")
+        self.assertIn("REVIEW  style.days", said)
+        self.assertEqual((self.folder / "portals/base/style.days.md").read_text(), DATES)
+        self.assertFalse((self.folder / "portals/base/style.dates.md").exists())
+        self.check()
+
+    def test_a_setting_of_this_repository_deletes_nothing(self):
+        self.change_style(DATES, "- Dates on @branch@.\n")
+        self.local("style.dates", "- Dates on main.\n")
+        self.sync("--update")
+        self.table('agents = ["about", "style"]\n[portals.style]\nbranch = "trunk"\n')
+        self.sync()
+        self.assertEqual(self.path("style.dates").read_text(), "- Dates on main.\n")
+
+    def test_a_text_written_since_the_last_sync_is_not_deleted(self):
+        self.replaced()
+        self.local("style.dates", DATES)
+        self.assertIn("REVIEW  style.dates", self.helen_rewords())
+        self.assertEqual(self.path("style.dates").read_text(), DATES)
+
+    def test_a_new_value_with_a_new_text_deletes_nothing(self):
+        self.change_style(DATES, "- Dates on @branch@.\n")
+        self.local("style.dates", "- Dates on main.\n")
+        self.sync("--update")
+        self.table('agents = ["about", "style"]\n[portals.style]\nbranch = "trunk"\n')
+        self.change_style("Dates on", "Date on", "2026-04-01")
+        self.assertIn("REVIEW  style.dates", self.sync("--update"))
+        self.assertEqual(self.path("style.dates").read_text(), "- Dates on main.\n")
+
+    def test_a_bad_marker_in_an_addition_is_refused_in_words(self):
+        self.copy_of_helens(DATES + "- Mine.\n")
+        self.local("style.dates", DATES + "<!-- block:my+rule -->\n")
+        self.change_style(DATES, self.NEW)
+        done = self.run_("portals", "sync", "--update")
+        self.assertNotIn("Traceback", done.stderr)
+
+    def test_an_addition_to_a_rule_with_a_hard_line_break(self):
+        self.copy_of_helens(DATES + "- Mine.\n")
+        self.change_style(DATES, "- Write dates.  \nWith the zone.\n")
+        self.assertNotIn("REVIEW", self.sync("--update"))
+        self.assertIn("dates.  \nWith the zone.\n- Mine.", self.path("style.dates").read_text())
+
+    def test_a_decision_leaves_the_other_bases(self):
+        self.change_style("in any language", "in @branch@")
+        self.local("style.names", "- Name variables for what they hold, in main.\n")
+        self.local("style.dates", OWN_DATES)
+        self.sync("--update")
+        self.commit_on("2026-02-01", self.repo)
+        base = self.folder / "portals/base/style.names.md"
+        before = base.read_text()
+        self.change_style(DATES, self.NEW)
+        self.sync("--update")
+        self.table('agents = ["about", "style"]\n[portals.style]\nbranch = "trunk"\n')
+        self.ok("portals", "decide", "style.dates", "local")
+        self.assertEqual(base.read_text(), before)
+        self.assertIn("portals/base/style.names.md", " ".join(self.lock()["files"]))
+
+
 class DecideTest(PortalsBase):
     def setUp(self):
         super().setUp()
@@ -1182,6 +1303,22 @@ class OtherSourceTest(PortalsBase):
         self.assertIn('source="portals/style.md"', self.agents())
         self.assertFalse((self.folder / "portals/shared/style.md").exists())
         self.check()
+
+    def test_a_source_that_sync_has_not_read(self):
+        self.local("style.dates", OWN_DATES)
+        self.sync()
+        self.commit_on("2026-02-01", self.repo)
+        self.change_style(DATES, "- Write dates.\n")
+        self.sync("--update")
+        self.table(self.TABLE + 'ref = "v2"\n')
+        self.fails("the source of portal units", "portals", "check")
+        self.fails("run portals check", "portals", "decide", "style.dates", "local")
+
+    def test_a_marker_with_another_name(self):
+        write(self.theirs / "portals/units.md", UNITS.replace("units.metric", "style.names"))
+        self.commit_on("2026-03-01", self.theirs)
+        self.fails("them/theirs's portal units has a marker named style.names",
+                   "portals", "sync")
 
     def test_what_is_refused(self):
         for table, message in (

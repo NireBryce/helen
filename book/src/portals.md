@@ -118,7 +118,7 @@ REVIEW  write-plainly.dates: the text here is newer than helen's
 
 helen keeps its own text of each rule that you replace or drop in `portals/base/`. That is the
 **base**: the text that your version and helen's changed from. A finding shows how helen's text
-differs from it. When your local portal still says what the base says, you changed nothing, so
+differs from it. When your local portal still has the lines of the base, you changed nothing, so
 `sync` deletes your file and takes helen's new text without a finding. A local portal therefore
 cannot hold an older text of helen's in place.
 

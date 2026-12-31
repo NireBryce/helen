@@ -648,6 +648,23 @@ class PortalRefsTest(CheckCase):
                    "```md\n[f](../AGENTS.md#no)\n```\n[g](../AGENTS.md#no) portal-refs: allow\n")
         self.assertEqual(self.run_check(), (0, "portal_refs ok\n"))
 
+    def test_the_other_forms_of_an_anchor(self):
+        self.write("AGENTS.md", "Under\n-----\n\n## The _big_ rule\n\n## Tom &amp; co\n\n"
+                   "<a name='single'></a>\n<h2 id=\"html\">x</h2>\n\n- ### In a list\n\n"
+                   "<!--\n## Hidden\n-->\n")
+        self.write("docs/a.md", "".join(f"[a](/AGENTS.md#{anchor})\n" for anchor in (
+            "under", "the-big-rule", "tom--co", "single", "html", "in-a-list")))
+        self.assertEqual(self.run_check(), (0, "portal_refs ok\n"))
+        self.write("AGENTS.md", "## `__init__` method\n## The `<name>` option\n## Use a < b and c > d\n"
+                   "```\n<!--\n```\n## After\n<!-- one line -->\n")
+        self.write("docs/a.md", "[a](/AGENTS.md#__init__-method) [b](/AGENTS.md#the-name-option) "
+                   "[c](/AGENTS.md#use-a--b-and-c--d) [d](/AGENTS.md#after)\n[^1]: #42 fixed it\n")
+        self.assertEqual(self.run_check(), (0, "portal_refs ok\n"))
+        self.write("docs/b.md", "[x][r]\n\n[r]: ../AGENTS.md#hidden\n")
+        status, said = self.run_check()
+        self.assertEqual(status, 1)
+        self.assertIn("docs/b.md:3", said)
+
     def test_a_link_to_a_heading_that_is_gone(self):
         self.write("docs/a.md", "[a](../AGENTS.md#in-code)\n")
         self.write("docs/b.md", "[b](../AGENTS.md#gone)\n")
