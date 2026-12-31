@@ -633,6 +633,39 @@ class TrailersTest(CheckCase):
         self.assertEqual(self.run_check()[0], 2)
 
 
+class PortalRefsTest(CheckCase):
+    config = '[checks]\nnames = ["portal-refs"]\n'
+    file = "portal_refs.py"
+
+    def setUp(self):
+        super().setUp()
+        self.write("AGENTS.md", "# Mine\n\n## Before `push`, run it!\n\n## Twice\n\n## Twice\n"
+                   "\n```md\n## In code\n```\n")
+
+    def test_links_that_lead_to_a_heading(self):
+        self.write("docs/a.md", "[a](../AGENTS.md#before-push-run-it) [b](../AGENTS.md#twice-1)\n"
+                   "[c](../other.md#no) [d](https://x.test/AGENTS.md#no) `[e](../AGENTS.md#no)`\n"
+                   "```md\n[f](../AGENTS.md#no)\n```\n[g](../AGENTS.md#no) portal-refs: allow\n")
+        self.assertEqual(self.run_check(), (0, "portal_refs ok\n"))
+
+    def test_a_link_to_a_heading_that_is_gone(self):
+        self.write("docs/a.md", "[a](../AGENTS.md#in-code)\n")
+        self.write("docs/b.md", "[b](../AGENTS.md#gone)\n")
+        status, said = self.run_check()
+        self.assertEqual(status, 1)
+        self.assertIn("docs/a.md:1: AGENTS.md has no heading with the anchor #in-code", said)
+        self.assertIn("docs/b.md:1", said)
+
+    def test_a_dropped_rule(self):
+        self.write("docs/a.md", "See `style.dates` and `style.names`.\n")
+        config = self.repo / ".helen/config.toml"
+        config.write_text(config.read_text() + '[portals.style]\ndrop = ["dates"]\n')
+        status, said = self.run_check()
+        self.assertEqual(status, 1)
+        self.assertIn("docs/a.md:1: the rule style.dates is dropped", said)
+        self.assertNotIn("style.names", said)
+
+
 class StepRefsTest(CheckCase):
     config = '[checks]\nnames = ["step-refs"]\n[checks.step-refs]\nexclude = ["vendor/"]\n'
     file = "step_refs.py"
