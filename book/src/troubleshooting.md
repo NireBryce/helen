@@ -66,6 +66,7 @@ helen prints these messages about workflows, templates, hooks, rules and checks:
 
 | Message | Cause | What to do |
 | --- | --- | --- |
+| `it had the text that helen's had before` | your local portal had helen's old text, and helen's text changed | this is no error. Commit the change |
 | `REVIEW …` | your text and helen's differ, and helen cannot tell which one should stay | this is no error. Settle it with [`portals decide`](portals.md#when-your-text-and-helens-differ) |
 | `portal …: edit …` | somebody edited the portal in `AGENTS.md` | make the change in the file that the message names. Then run `portals sync --force`, which replaces the edit |
 | `the edit is outside every portal` | somebody added text to `AGENTS.md` between or after the portals | put the text in a local portal |

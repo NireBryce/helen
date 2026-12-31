@@ -424,6 +424,65 @@ class RenameTest(PortalsBase):
         self.assertNotIn("new name", said)
 
 
+class BaseTest(PortalsBase):
+    """helen's text as it was at the last sync, which both sides changed from."""
+
+    def base(self):
+        return (self.folder / "portals/base/style.dates.md")
+
+    def test_a_local_copy_that_nobody_changed_takes_helens_text(self):
+        self.local("style.dates", DATES)
+        self.sync()
+        self.assertEqual(self.base().read_text(), DATES)
+        self.change_style(DATES, "- Write absolute dates, with the zone.\n")
+        said = self.ok("portals", "compare", "--update")
+        self.assertIn("style.dates.md would be removed", said)
+        said = self.sync("--update")
+        self.assertIn("removed .helen/portals/local/style.dates.md", said)
+        self.assertNotIn("REVIEW", said)
+        self.assertIn("with the zone", self.agents())
+        self.assertFalse(self.path("style.dates").exists())
+        self.assertFalse(self.base().exists())
+        self.check()
+
+    def test_the_base_of_a_finding_stays_until_the_decision(self):
+        self.replaced()
+        self.assertEqual(self.base().read_text(), DATES)
+        self.change_style(DATES, "- Write absolute dates, with the zone.\n")
+        said = self.sync("--update")
+        self.assertIn("base    .helen/portals/base/style.dates.md", said)
+        self.assertIn("+- Write absolute dates, with the zone.", said)
+        self.change_style("with the zone", "with its zone", "2026-04-01")
+        self.assertIn("REVIEW", self.sync("--update"))
+        self.assertEqual(self.base().read_text(), DATES)
+        self.ok("portals", "decide", "style.dates", "local")
+        self.assertIn("with its zone", self.base().read_text())
+        self.check()
+
+    def test_the_base_goes_with_the_local_portal(self):
+        self.replaced()
+        self.path("style.dates").unlink()
+        self.sync()
+        self.assertFalse(self.base().exists())
+        self.check()
+
+    def test_an_edit_of_a_base_is_found(self):
+        self.replaced()
+        write(self.base(), "- Other.\n")
+        self.fails("edited: .helen/portals/base/style.dates.md", "portals", "check")
+
+    def test_a_lock_file_without_bases(self):
+        self.replaced()
+        lock = self.lock()
+        del lock["files"][".helen/portals/base/style.dates.md"]
+        write(self.folder / "portals-lock.json", json.dumps(lock))
+        self.base().unlink()
+        self.change_style(DATES, "- Write absolute dates, with the zone.\n")
+        said = self.sync("--update")
+        self.assertIn("REVIEW  style.dates", said)
+        self.assertNotIn("base    ", said)
+
+
 class DecideTest(PortalsBase):
     def setUp(self):
         super().setUp()

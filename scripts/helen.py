@@ -177,6 +177,10 @@ checks, because such a file is often an older copy.
   drop = ["variables"]          # rules to leave out
   after = { dates = ["zones"] } # local portals to put behind a rule
 
+`portals/base/` has helen's text of each rule that the repository replaces or drops, as it was
+at the last sync without a finding. A local portal that still says that text is removed when
+helen changes it.
+
 A portal of the repository is `portals/local/<name>.md` in the config folder. With the name of
 a shared portal, or `<portal>.<rule>.md`, it replaces that text. sync copies the shared ones to
 `portals/shared/`. In an AGENTS.md that helen did not write, it takes the text between markers
@@ -223,7 +227,7 @@ from pathlib import Path
 
 # The version of everything that helen shares, and its day. `scripts/stamp.py update`
 # changes both, and CI fails when a shared file changed and they did not.
-VERSION = "0.3.6"
+VERSION = "0.3.7"
 VERSION_DATE = "2026-12-31"
 
 CONFIG_DIRS = (".helen", ".agents/.helen")
@@ -2467,6 +2471,23 @@ class Portals:
                 sys.exit(f"[portals.{name}] is for a portal that helen does not have")
         self.check_names()
 
+    def base_of(self, name):
+        """helen's text of a replaced or dropped rule, as it was when this repository last
+        had no open finding about it, or None."""
+        path = self.managed.folder("base") / f"{name}.md"
+        return path.read_text() if path.is_file() else None
+
+    def new_bases(self, rules):
+        """{path from the top: text} of the bases that the lock file's `rules` need."""
+        found = {}
+        for name, rule in rules.items():
+            # While a finding is open, the base stays what both texts changed from.
+            text = self.base_of(name) if rule["open"] else \
+                self.helen_text(name, rendered=True) + "\n"
+            if text is not None:
+                found[self.path_of("base", name)] = text
+        return found
+
     def path_of(self, kind, name):
         """`portals/local/<name>.md` in the config folder, from the top. The shared portals of
         this repository itself are in `managed-files/portals/`."""
@@ -2918,9 +2939,18 @@ def passage_day(top, path, first=1, last=None):
                  else f"changed {day}, not committed")
 
 
+def diff_rows(old, new):
+    lines = difflib.unified_diff(bare(old), bare(new), lineterm="", n=1)
+    return [f"  {line}" for line in list(lines)[2:] if not line.startswith("@@")]
+
+
 def finding(portals, name, rule):
     """What a person or an agent needs in order to decide between two texts."""
-    here = portals.overrides()[name]
+    here, base = portals.overrides()[name], portals.base_of(name)
+    helen = portals.helen_text(name, rendered=True)
+    changed = [] if base is None or same_words(base, helen) else [
+        f"  base    {portals.path_of('base', name)}, helen's text before. helen changed it:",
+        *diff_rows(base, helen)]
     portal, dot, part = name.partition(".")
     rows = [f"REVIEW  {name}: {rule['open']}",
             "  here    " + (portals.path_of("local", name) if here is not None else
@@ -2928,9 +2958,9 @@ def finding(portals, name, rule):
             *([f"          {rule['here-changed']}"] if rule.get("here-changed") else []),
             f"  helen   {MANAGED}/portals/{portal}.md" + (f", rule {part}" if dot else ""),
             *([f"          {rule['helen-changed']}"] if rule.get("helen-changed") else []),
-            *(f"  {line}" for line in list(difflib.unified_diff(
-                bare(here or ""), bare(portals.helen_text(name, rendered=True)),
-                lineterm="", n=1))[2:] if not line.startswith("@@")),
+            *changed,
+            *(["  here to helen:"] if changed else []),
+            *diff_rows(here or "", helen),
             "  kept    " + ("the text here (-), until somebody decides" if here is not None
                             else "it is left out, until somebody decides"),
             f"  decide  helen.py portals decide {name} <choice>",
@@ -3011,6 +3041,12 @@ class PortalPlan:
             old = {} if managed.source == HERE else read_portals(managed.folder("shared"))
             self.portals = Portals(managed, self.setup.texts, {**self.local, **self.adopted},
                                    old)
+            self.outdated = self.outdated_copies()
+            if self.outdated:
+                for name in self.outdated.values():
+                    del self.local[name]
+                self.portals = Portals(managed, self.setup.texts,
+                                       {**self.local, **self.adopted}, old)
             self.rules = judged(self.portals, managed.lock.get("rules", {}), self.reasons,
                                 self.changed)
         # Another source than the one of the lock file is read at its newest commit.
@@ -3021,8 +3057,23 @@ class PortalPlan:
         self.shared = {} if managed.source == HERE else {
             self.portals.path_of("shared", name): text
             for name, text in self.portals.shared.items()}
-        self.removed = sorted(set(owned) - {self.place, *self.shared, *self.skills})
+        self.bases = self.portals.new_bases(self.rules)
+        self.removed = sorted(set(owned) - {self.place, *self.shared, *self.skills,
+                                            *self.bases})
         self.gives_up = not managed.names and self.place in owned
+
+    def outdated_copies(self):
+        """{path from the top: name} of the local portals that say what helen's text said
+        before it changed. The repository changed nothing there, so helen's text wins."""
+        known, found = self.managed.lock.get("rules", {}), {}
+        for name, text in self.portals.overrides().items():
+            rule, base = known.get(name), self.portals.base_of(name)
+            if text is None or name in self.adopted or base is None or not rule \
+                    or rule["open"] or not same_words(text, base):
+                continue
+            if not same_words(base, self.portals.helen_text(name, rendered=True)):
+                found[self.portals.path_of("local", name)] = name
+        return found
 
     def adopt(self):
         """Take over the portals that somebody marked in the file that is there."""
@@ -3183,12 +3234,14 @@ def cmd_portals_compare(args):
                     content.decode(errors="replace"))
     for shown in plan.removed:
         print(f"{shown}, which sync wrote, would be removed")
+    for shown in plan.outdated:
+        print(f"{shown} would be removed: it has the text that helen's had before")
     for name in plan.new_findings():
         print("\n" + finding(plan.portals, name, plan.rules[name]))
     if plan.key():
         print("\nA passage that is left out is gone after the sync, except in git. To go on, "
               "run portals sync\nwith the same options and --seen " + plan.key())
-    elif plan.text == plan.old and not plan.removed and not skills:
+    elif plan.text == plan.old and not plan.removed and not plan.outdated and not skills:
         print(f"nothing changes in {plan.place}")
     else:
         print("\nTo go on, run portals sync with the same options")
@@ -3274,9 +3327,13 @@ def cmd_portals_sync(args):
         print(f"wrote {shown}")
     for name, text in plan.adopted.items():
         write_changed(top, plan.portals.path_of("local", name), text)
-    for shown, text in plan.shared.items():
+    for shown in plan.outdated:
+        (top / shown).unlink()
+        print(f"removed {shown}: it had the text that helen's had before, so helen's new "
+              "text replaces it")
+    for shown, text in {**plan.shared, **plan.bases}.items():
         write_changed(top, shown, text)
-    written = [*plan.shared, *plan.skills]
+    written = [*plan.shared, *plan.bases, *plan.skills]
     if managed.names:
         write_changed(top, plan.place, plan.text)
         written.append(plan.place)
@@ -3336,10 +3393,17 @@ def cmd_portals_decide(args):
         rules[name] = {"helen": rule["helen"], "here": rule["here"], "open": "",
                        "decision": args.choice}
     write_changed(top, managed.lock["agents"], portals.compiled())
-    lock = managed.lock
+    lock, bases = managed.lock, portals.new_bases(rules)
+    folder = str(Path(portals.path_of("base", "x")).parent)
+    for path, text in bases.items():
+        write_changed(top, path, text)
+    old = [path for path in lock["files"] if str(Path(path).parent) == folder]
+    for path in sorted(set(old) - set(bases)):
+        (top / path).unlink(missing_ok=True)
     write_portals_lock(managed, {key: lock[key] for key in ("commit", "version", "updated")
                                  if key in lock}, portals, rules,
-                       [lock["agents"], *lock["files"]])
+                       [lock["agents"], *(path for path in lock["files"] if path not in old),
+                        *bases])
     print(f"decided {name}: {args.choice}")
     if args.choice == "to-helen":
         print(f"left to do: open a pull request to helen with the text of {shown}. When "
