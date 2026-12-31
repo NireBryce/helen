@@ -179,7 +179,8 @@ checks, because such a file is often an older copy.
 
 `portals/base/` has helen's text of each rule that the repository replaces or drops, as it was
 at the last sync without a finding. A local portal that still says that text is removed when
-helen changes it.
+helen changes it. One that has that text with whole paragraphs before or after it gets helen's
+new text in its place, and keeps the paragraphs.
 
 A portal of the repository is `portals/local/<name>.md` in the config folder. With the name of
 a shared portal, or `<portal>.<rule>.md`, it replaces that text. sync copies the shared ones to
@@ -227,7 +228,7 @@ from pathlib import Path
 
 # The version of everything that helen shares, and its day. `scripts/stamp.py update`
 # changes both, and CI fails when a shared file changed and they did not.
-VERSION = "0.3.8"
+VERSION = "0.3.9"
 VERSION_DATE = "2026-12-31"
 
 CONFIG_DIRS = (".helen", ".agents/.helen")
@@ -2975,16 +2976,50 @@ CHOICES = {"take-helen": "helen's text (+) is right",
            "setting": "only a value differs, and config.toml sets it now"}
 
 
+def carried(here, base, helen):
+    """helen's new text with what the repository added to the old one, or None. `here` has to
+    be `base` with whole paragraphs before or after it, which `helen` does not have."""
+    parts, old, new = paragraphs(here), paragraph_texts(base), paragraph_texts(helen)
+    keys, count = [key for key, _, _ in parts], len(old)
+    if not old or len(keys) <= count:
+        return None
+    if keys[:count] == old:
+        added, first, last = keys[count:], parts[count][1], parts[-1][2]
+        gap = first - parts[count - 1][2] - 1
+    elif keys[-count:] == old:
+        added, first, last = keys[:-count], parts[0][1], parts[-count - 1][2]
+        gap = parts[-count][1] - last - 1
+    else:
+        return None
+    at_end = keys[:count] == old
+    lines = lines_of(here)[first:last + 1]
+    # An indented line belongs to the list item above it, which can be another one now.
+    if lines[0][:1] in (" ", "\t") or set(added) & set(new):
+        return None
+    # Without a blank line, two paragraphs can become one.
+    for blank in dict.fromkeys((min(gap, 1), 1)):
+        text = [*bare(helen), *[""] * blank, *lines] if at_end else \
+            [*lines, *[""] * blank, *bare(helen)]
+        text = "\n".join(text) + "\n"
+        if paragraph_texts(text) == (new + added if at_end else added + new):
+            return text
+    return None
+
+
 def merged(here, base, helen):
     """The merge of one rule before a finding is thought of: ("helen", None) when helen's text
-    replaces the text here, and (None, None) when `judged` decides. `base` is helen's text at
-    the last sync without a finding."""
-    if base is not None and same_words(here, base) and not same_words(base, helen):
+    replaces the text here, ("carried", text) when the text here becomes helen's new text with
+    the repository's addition, and (None, None) when `judged` decides. `base` is helen's text
+    at the last sync without a finding."""
+    if base is None or same_words(base, helen) or same_words(here, helen):
+        return None, None
+    if same_words(here, base):
         return "helen", None
-    return None, None
+    text = carried(here, base, helen)
+    return ("carried", text) if text else (None, None)
 
 
-def judged(portals, known, adopted, changed):
+def judged(portals, known, adopted, changed, carries=()):
     """The entry of the lock file for each portal or rule of helen's that this repository
     replaces or drops. `known` has the entries from before, `adopted` why a text that sync
     found here was kept, and `changed(name)` gives the days of both texts."""
@@ -2998,7 +3033,8 @@ def judged(portals, known, adopted, changed):
             # has not changed.
             before = {**before, **{side: now[side] for side, words in texts.items()
                                    if before[side] == text_digest(words)}}
-        if text is not None and same_words(text, portals.helen_text(name, rendered=True)):
+        if name in carries or (text is not None
+                               and same_words(text, portals.helen_text(name, rendered=True))):
             reason = ""
         elif before is None:
             reason = adopted.get(name, "")
@@ -3007,12 +3043,13 @@ def judged(portals, known, adopted, changed):
         elif before["helen"] != now["helen"]:
             reason = "helen changed the text that this repository " + (
                 "replaces" if text is not None else "drops")
-        elif before["decision"] and before["here"] != now["here"]:
+        # "carried" is no decision: the repository can edit what it added.
+        elif before["decision"] not in ("", "carried") and before["here"] != now["here"]:
             reason = f"the text here changed after the decision {before['decision']}"
         else:
             reason = ""
-        rules[name] = {**now, "open": reason,
-                       "decision": "" if reason or not before else before["decision"],
+        decision = "carried" if name in carries else before["decision"] if before else ""
+        rules[name] = {**now, "open": reason, "decision": "" if reason else decision,
                        **(changed(name) if reason else {})}
     return rules
 
@@ -3050,14 +3087,15 @@ class PortalPlan:
             old = {} if managed.source == HERE else read_portals(managed.folder("shared"))
             self.portals = Portals(managed, self.setup.texts, {**self.local, **self.adopted},
                                    old)
-            self.outdated = self.outdated_copies()
-            if self.outdated:
+            self.outdated, self.carries = self.merges()
+            if self.outdated or self.carries:
                 for name in self.outdated.values():
                     del self.local[name]
+                self.local.update(self.carries)
                 self.portals = Portals(managed, self.setup.texts,
                                        {**self.local, **self.adopted}, old)
             self.rules = judged(self.portals, managed.lock.get("rules", {}), self.reasons,
-                                self.changed)
+                                self.changed, self.carries)
         # Another source than the one of the lock file is read at its newest commit.
         self.at_locked_commit = managed.lock and not args.update and not args.source_dir \
             and managed.lock.get("source") == managed.source
@@ -3071,18 +3109,22 @@ class PortalPlan:
                                             *self.bases})
         self.gives_up = not managed.names and self.place in owned
 
-    def outdated_copies(self):
-        """{path from the top: name} of the local portals that say what helen's text said
-        before it changed. The repository changed nothing there, so helen's text wins."""
-        known, found = self.managed.lock.get("rules", {}), {}
+    def merges(self):
+        """What `merged` does without a finding, for the local portals that had none:
+        ({path from the top: name} of those that helen's text replaces, {name: new text} of
+        those that keep an addition)."""
+        known, gone, carries = self.managed.lock.get("rules", {}), {}, {}
         for name, text in self.portals.overrides().items():
-            rule, base = known.get(name), self.portals.base_of(name)
+            rule = known.get(name)
             if text is None or name in self.adopted or not rule or rule["open"]:
                 continue
-            side, _ = merged(text, base, self.portals.helen_text(name, rendered=True))
+            side, new = merged(text, self.portals.base_of(name),
+                               self.portals.helen_text(name, rendered=True))
             if side == "helen":
-                found[self.portals.path_of("local", name)] = name
-        return found
+                gone[self.portals.path_of("local", name)] = name
+            elif side == "carried":
+                carries[name] = new
+        return gone, carries
 
     def adopt(self):
         """Take over the portals that somebody marked in the file that is there."""
@@ -3245,12 +3287,16 @@ def cmd_portals_compare(args):
         print(f"{shown}, which sync wrote, would be removed")
     for shown in plan.outdated:
         print(f"{shown} would be removed: it has the text that helen's had before")
+    for name, text in plan.carries.items():
+        shown = plan.portals.path_of("local", name)
+        print(f"{shown} would get helen's new text, with what was added here:")
+        show_change((managed.target.top / shown).read_text(), text)
     for name in plan.new_findings():
         print("\n" + finding(plan.portals, name, plan.rules[name]))
     if plan.key():
         print("\nA passage that is left out is gone after the sync, except in git. To go on, "
               "run portals sync\nwith the same options and --seen " + plan.key())
-    elif plan.text == plan.old and not plan.removed and not plan.outdated and not skills:
+    elif plan.text == plan.old and not (plan.removed or plan.outdated or plan.carries or skills):
         print(f"nothing changes in {plan.place}")
     else:
         print("\nTo go on, run portals sync with the same options")
@@ -3340,6 +3386,10 @@ def cmd_portals_sync(args):
         (top / shown).unlink()
         print(f"removed {shown}: it had the text that helen's had before, so helen's new "
               "text replaces it")
+    for name, text in plan.carries.items():
+        shown = plan.portals.path_of("local", name)
+        write_changed(top, shown, text)
+        print(f"carried: {shown} now has helen's new text, and what was added here")
     for shown, text in {**plan.shared, **plan.bases}.items():
         write_changed(top, shown, text)
     written = [*plan.shared, *plan.bases, *plan.skills]
