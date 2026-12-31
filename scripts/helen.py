@@ -188,6 +188,9 @@ a shared portal, or `<portal>.<rule>.md`, it replaces that text. sync copies the
 (`<!-- block:<name> -->` to `<!-- /block:<name> -->`) for the local portals, and needs the key
 that compare prints. CLAUDE.md has to be a link to AGENTS.md, or not there.
 
+`extensions = { <skill> = ["org.md", "<skill>.md"] }` in [portals] compiles several files of
+skills/extensions/ into one skill, in that order.
+
 `skills` in [portals] lists skills to compile. sync then puts the extension of this repository
 at the end of the skill, in `skills/compiled/<name>/`, and links that one. The copy in
 `skills/remote/` stays as it is.
@@ -228,7 +231,7 @@ from pathlib import Path
 
 # The version of everything that helen shares, and its day. `scripts/stamp.py update`
 # changes both, and CI fails when a shared file changed and they did not.
-VERSION = "0.3.10"
+VERSION = "0.3.11"
 VERSION_DATE = "2026-12-31"
 
 CONFIG_DIRS = (".helen", ".agents/.helen")
@@ -367,6 +370,10 @@ class Target:
         portals = config.get("portals")
         listed = portals.get("skills") if isinstance(portals, dict) else None
         self.compiled_skills = listed if isinstance(listed, list) else []
+        layers = portals.get("extensions") if isinstance(portals, dict) else None
+        self.layers = {file for files in layers.values() if isinstance(files, list)
+                       for file in files if isinstance(file, str)} \
+            if isinstance(layers, dict) else set()
         for key in ("source", "ref"):
             value = getattr(self, key)
             if not isinstance(value, str) or value.startswith("-"):
@@ -876,7 +883,8 @@ def copy_problems(target):
         if path.name not in target.skills:
             problems.append(f"synced but not listed: {path.name}")
     for path in (target.folder / "skills" / "extensions").glob("*"):
-        if path.suffix != ".md" or path.stem not in target.skills:
+        if path.name not in target.layers \
+                and (path.suffix != ".md" or path.stem not in target.skills):
             problems.append(f"extension of no listed skill: {path.name}")
     return problems
 
@@ -997,7 +1005,7 @@ KINDS = {kind.name: kind for kind in (
     Kind("checks", "names", "check", "checks", CHECKS + "/{name}.py", find_checks),
     # Compiled into one file, by ManagedPortals and PortalPlan.
     Kind("portals", "agents", "portal", "portals", "{name}.md", None, source="helen",
-         skills=[]))}
+         skills=[], extensions={}))}
 SETTINGS = ".claude/settings.json"
 RULE_FOLDERS = (".agents/rules", ".claude/rules")
 REPOSITORY = re.compile(r"[A-Za-z0-9][\w.-]*/[\w.-]+")
@@ -1545,8 +1553,10 @@ class Managed:
         table, kind, shown = self.table, self.kind, f"[{self.kind.name}]"
         if not isinstance(table, dict):
             sys.exit(f"config.toml has no {shown} table")
+        # A key of the kind can have a table as its value, as `extensions` of [portals].
         self.settings = {key: value for key, value in table.items()
-                         if isinstance(value, dict)}
+                         if isinstance(value, dict)
+                         and not isinstance(kind.defaults.get(key), dict)}
         plain = {key: value for key, value in table.items()
                  if key not in self.settings}
         if set(plain) - set(kind.defaults):
@@ -2628,16 +2638,21 @@ class Portals:
         return text
 
 
-def compiled_skill(target, name, repository):
-    """The text of a shared skill with the extension of this repository at its end."""
+def compiled_skill(target, name, repository, layers=()):
+    """The text of a shared skill with the extension of this repository at its end. `layers`
+    has the files of skills/extensions/ to put there, in order, in place of <name>.md."""
     shown = f"helen's skill {name}"
-    source, extension = target.remote / name / "SKILL.md", extension_of(target, name)
+    source = target.remote / name / "SKILL.md"
+    paths = [target.folder / "skills" / "extensions" / layer for layer in layers] \
+        or [extension_of(target, name)]
+    # A layer can be missing, such as one of an organization that not each repository has.
+    present = [path for path in paths if path.is_file()]
     if not source.is_file():
         sys.exit(f"[portals] skills: {name} is not in {target.remote}. List it in `skills` at "
                  "the top of config.toml, and run sync")
-    if not extension.is_file():
+    if not present:
         sys.exit(f"[portals] skills: {name} has no extension here, so there is nothing to "
-                 f"compile into it. Write {extension.relative_to(target.top)}, or take the "
+                 f"compile into it. Write {paths[-1].relative_to(target.top)}, or take the "
                  "name out of the list")
     text = source.read_text()
     step = readable_portals(text, shown).get(f"{name}.extension")
@@ -2648,15 +2663,22 @@ def compiled_skill(target, name, repository):
     end = text[:stamp.start()].count("\n") if stamp else len(lines)
     front = lines.index("---", 1) + 1
     title = f"Additions of `{repository}`"
-    where = str(extension.relative_to(target.top))
-    body = moved_text(extension.read_text(), extension.parent, target.compiled / name)
+    names = [str(path.relative_to(target.top)) for path in present]
+    blocks, markers = [], []
+    for number, path in enumerate(present, 1):
+        marker = f"{name}.here" + (f"-{number}" if number > 1 else "")
+        markers.append(marker)
+        blocks.append([f'<!-- block:{marker} source="{names[number - 1]}" -->', "",
+                       *([f"## {title}", ""] if number == 1 else []),
+                       *moved_text(path.read_text(), path.parent, target.compiled / name), "",
+                       f"<!-- /block:{marker} -->", ""])
+    where = " and ".join(names)
     text = "\n".join([
         *lines[:front], SKILL_NOTE.format(source=source.relative_to(target.top), local=where),
         *lines[front:step.first - 2],
         *SKILL_STEP.format(repository=repository, title=title, name=name).split("\n"),
         *lines[step.last + 1:end],
-        f'<!-- block:{name}.here source="{where}" -->', "", f"## {title}", "", *body, "",
-        f"<!-- /block:{name}.here -->", "", *lines[end:]]) + "\n"
+        *(line for block in blocks for line in block), *lines[end:]]) + "\n"
     # An open block of code, or a marker, in the extension would take in the end of the skill.
     # The specification of text portals does not count a fence that opens after a list marker,
     # so each program that reads the markers would take its end for the start of a block.
@@ -2664,7 +2686,7 @@ def compiled_skill(target, name, repository):
         found = portals_in(text)
     except PortalError:
         found = {}
-    if f"{name}.here" not in found:
+    if not set(markers) <= set(found):
         sys.exit(f"{where} cannot be compiled, because the end of the skill would be inside its "
                  "text. Close each block of code, open it on a line of its own and not after a "
                  "list marker, and take out markers of portals")
@@ -2795,6 +2817,17 @@ class ManagedPortals(Managed):
         for name in self.skills:
             if name not in self.target.skills:
                 sys.exit(f"[portals] skills: {name} is not in `skills` at the top of config.toml")
+        layers = self.table.get("extensions", {})
+        self.extensions = layers if "extensions" not in self.settings else {}
+        for name, files in self.extensions.items():
+            if name not in self.skills:
+                sys.exit(f"[portals] extensions: {name} is not in `skills` of [portals]")
+            if not isinstance(files, list) or not files or not all(
+                    isinstance(file, str) and re.fullmatch(r"\w[\w.-]*\.md", file)
+                    for file in files) or len(set(files)) != len(files):
+                sys.exit(f"[portals] extensions: {name} takes a list of names of files in "
+                         "skills/extensions/, each once, such as [\"org.md\", "
+                         f"\"{name}.md\"]")
         self.repository = self.lock.get("repository") or repository_name(self.target)
 
     def source_of(self, shown):
@@ -2810,7 +2843,8 @@ class ManagedPortals(Managed):
                     place = self.target.compiled / name / path.relative_to(
                         self.target.remote / name)
                     found[str(place.relative_to(self.target.top))] = path.read_bytes()
-            text = compiled_skill(self.target, name, self.repository)
+            text = compiled_skill(self.target, name, self.repository,
+                                  self.extensions.get(name, ()))
             found[str((self.target.compiled / name / "SKILL.md").relative_to(
                 self.target.top))] = text.encode()
         return found
@@ -2833,8 +2867,10 @@ class ManagedPortals(Managed):
                 rows += self.edited_portals()
             elif re.search(r"/skills/compiled/([^/]+)/SKILL\.md$", row):
                 name = row.split("/")[-2]
-                rows.append("  edit " + str(extension_of(self.target, name).relative_to(
-                    self.target.top)))
+                folder = (self.target.folder / "skills" / "extensions").relative_to(
+                    self.target.top)
+                rows += [f"  edit {folder / file}" for file in
+                         getattr(self, "extensions", {}).get(name, [f"{name}.md"])]
         return rows
 
     def edited_portals(self):

@@ -86,7 +86,8 @@ on GitHub, or from files in your own repository. Choose with these keys in `[act
 | `trusted` | `[]` | repositories of other owners that you accept files from, as `owner/name` |
 
 Portals come only from helen, so `[portals]` has neither `ref` nor `trusted`. It has a
-second list, [`skills`](portals.md#compile-a-skill-with-its-extension). Its `source` is
+second list, [`skills`](portals.md#compile-a-skill-with-its-extension), and the table
+[`extensions`](portals.md#compile-a-skill-with-its-extension). Its `source` is
 `"helen"`, or [`"here"`](portals.md#share-portals-from-your-own-repository) in helen itself and
 in a fork.
 

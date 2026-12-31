@@ -721,7 +721,7 @@ EXTENSION = """\
 """
 
 
-class CompiledSkillTest(PortalsBase):
+class CompiledSkillBase(PortalsBase):
     def setUp(self):
         super().setUp()
         write(self.source / "plugins/plug/skills/one/SKILL.md", SKILL)
@@ -739,6 +739,9 @@ class CompiledSkillTest(PortalsBase):
     def skill(self, name="one"):
         return (self.repo / f".agents/skills/{name}/SKILL.md").read_text()
 
+
+
+class CompiledSkillTest(CompiledSkillBase):
     def test_the_extension_is_in_the_skill(self):
         self.ok("sync", "--all")
         text = self.skill()
@@ -1067,6 +1070,43 @@ class CompiledSkillTest(PortalsBase):
         write(self.folder / "skills/extensions/two.md", "x\n")
         self.configure_skills('skills = ["two"]')
         self.fails("does not mark the step that reads the extension", "portals", "sync")
+
+
+class LayeredExtensionTest(CompiledSkillBase):
+    """Several files of skills/extensions/ in one compiled skill."""
+
+    LAYERS = 'skills = ["one"]\nextensions = { one = ["org.md", "one.md"] }'
+
+    def test_two_layers_in_order(self):
+        write(self.folder / "skills/extensions/org.md",
+              "# The organization\n\n- Ask first. See [the rules](../../../docs/org.md).\n")
+        self.configure_skills(self.LAYERS)
+        self.ok("sync", "--all")
+        text = self.skill()
+        self.assertLess(text.index("- Ask first."), text.index("- Do it twice."))
+        self.assertEqual(text.count("## Additions of `me/mine`"), 1)
+        self.assertIn("[the rules](../../../../docs/org.md)", text)
+        self.assertIn('<!-- block:one.here-2 source=".helen/skills/extensions/one.md" -->', text)
+        self.ok("check")
+        write(self.folder / "skills/extensions/org.md", "- Ask twice.\n")
+        self.fails("skill one or its extension", "check")
+
+    def test_a_layer_that_is_missing(self):
+        self.configure_skills(self.LAYERS)
+        self.ok("sync", "--all")
+        self.assertIn("- Do it twice.", self.skill())
+        self.extension.unlink()
+        self.fails("has no extension here", "sync", "--all")
+
+    def test_what_extensions_takes(self):
+        for line, message in (
+                ('extensions = { two = ["a.md"] }', "two is not in `skills` of [portals]"),
+                ('skills = ["one"]\nextensions = { one = ["../a.md"] }', "takes a list of names"),
+                ('skills = ["one"]\nextensions = { one = [] }', "takes a list of names"),
+                ('skills = ["one"]\nextensions = { one = ["a.md", "a.md"] }', "each once")):
+            with self.subTest(line=line):
+                self.configure_skills(line)
+                self.fails(message, "portals", "sync")
 
 
 class SharedPortalsTest(unittest.TestCase):
