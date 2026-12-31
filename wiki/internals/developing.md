@@ -69,13 +69,8 @@ The text at the top of each test file says what the file covers. There are four 
   skill, `tests/test_copies.py` checks functions that are copied between scripts, and
   `tests/test_docs.py` and `tests/test_book.py` check the [docs](../meta/00-INDEX.md).
 
-`tests/__init__.py` removes the environment variables that git sets when it runs a hook.
-If you run the tests from a git hook, these variables would otherwise make the tests
-change your real repository.
-
-The same file keeps git from reading your own config, because a config that signs commits would
-ask you for an approval at each commit of a test. A test that needs a setting, such as
-`user.name`, sets it in the repository that it creates.
+`tests/__init__.py` removes the variables that git sets for a hook, because with them tests
+would change your real repository. It also turns off your git config, which can sign commits.
 
 ## What CI runs
 
