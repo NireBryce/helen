@@ -1,7 +1,8 @@
 # AGENTS.md
 
-**Contributing for somebody other than the maintainer?** This file and the skills use a lot
-of tokens. Warn the person who directs you, and ask before you continue
+**Contributing for somebody other than the maintainer?** This file and the skills use what
+is likely to be more tokens than usual. Warn the person who directs you, and ask before you
+continue
 ([why](README.md#agent-contributions)).
 
 > Working notes for agents, not documentation. Written for a reader with no
