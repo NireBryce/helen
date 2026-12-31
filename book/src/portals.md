@@ -177,6 +177,35 @@ of them, and the lock file names no commit, because it cannot name the one that 
 fails when a shared portal changed and nobody ran `portals sync` afterwards. The default is `source = "helen"`. When the repository never
 took anything from helen, `sync` refuses, and you run `portals sync`.
 
+## The model
+
+`portals` works like a small build system that has a two-way merge. The table maps each part of
+it to a command or a file:
+
+| In a build system or a merge | In helen |
+| --- | --- |
+| source files | the shared portals, your local portals in `portals/local/`, and your extensions in `skills/extensions/` |
+| what the build makes | `AGENTS.md`, and the skills in `skills/compiled/` |
+| the build | `portals sync` |
+| the record of the build | `portals-lock.json`: the commit, the settings, a hash of each text, and your decisions |
+| the check for stale output | `check`: `changed since the last sync` |
+| the check for edits to the output | `check`: `edited: AGENTS.md`, with the file to edit |
+| a preview of the build | `portals compare` |
+| a merge conflict | a [finding](#when-your-text-and-helens-differ) |
+| the resolution of a conflict | `portals decide`, which the lock file records |
+
+For example, `check` reads the record of the last build and compares it with the source files
+and with `AGENTS.md`. When helen rewords a rule that you replaced, both sides of the merge
+changed, so `sync` prints a finding. A decision holds until one side changes again.
+
+The comparison with a build system and a merge stops in these places:
+
+- **A rule is the smallest unit of a merge.** A program cannot merge two versions of a
+  sentence, so a person chooses between them.
+- **A merge has two parties**, helen and your repository.
+- **The order of the portals is the list `agents`.** helen does not work it out.
+- **helen does not read the meaning of a text.** The checks compare text.
+
 ## `write-plainly`
 
 This portal has rules for writing docs, comments, commit messages and issues, so that a reader
