@@ -644,20 +644,33 @@ class ReviewTest(PortalsBase):
         self.assertNotIn("REVIEW", self.sync("--update"))
         self.assertIn("dates.  \nWith the zone.\n- Mine.", self.path("style.dates").read_text())
 
-    def test_a_decision_leaves_the_other_bases(self):
+    def two_rules_and_a_finding(self):
+        """`names` takes a setting, and `dates` has an open finding."""
         self.change_style("in any language", "in @branch@")
         self.local("style.names", "- Name variables for what they hold, in main.\n")
         self.local("style.dates", OWN_DATES)
         self.sync("--update")
         self.commit_on("2026-02-01", self.repo)
-        base = self.folder / "portals/base/style.names.md"
-        before = base.read_text()
         self.change_style(DATES, self.NEW)
         self.sync("--update")
-        self.table('agents = ["about", "style"]\n[portals.style]\nbranch = "trunk"\n')
+        return self.folder / "portals/base/style.names.md"
+
+    def test_a_decision_leaves_the_other_bases(self):
+        base = self.two_rules_and_a_finding()
+        before = base.read_text()
         self.ok("portals", "decide", "style.dates", "local")
         self.assertEqual(base.read_text(), before)
         self.assertIn("portals/base/style.names.md", " ".join(self.lock()["files"]))
+
+    def test_a_decision_after_a_new_value_deletes_nothing_later(self):
+        base = self.two_rules_and_a_finding()
+        self.table('agents = ["about", "style"]\n[portals.style]\nbranch = "trunk"\n')
+        self.ok("portals", "decide", "style.dates", "local")
+        self.assertIn("in trunk", base.read_text())
+        self.check()
+        self.change_style("Name variables", "Name each variable", "2026-04-01")
+        self.assertIn("REVIEW  style.names", self.sync("--update"))
+        self.assertIn("in main", self.path("style.names").read_text())
 
 
 class DecideTest(PortalsBase):

@@ -235,7 +235,7 @@ from pathlib import Path
 
 # The version of everything that helen shares, and its day. `scripts/stamp.py update`
 # changes both, and CI fails when a shared file changed and they did not.
-VERSION = "0.3.13"
+VERSION = "0.3.14"
 VERSION_DATE = "2026-12-31"
 
 CONFIG_DIRS = (".helen", ".agents/.helen")
@@ -3293,7 +3293,8 @@ class PortalPlan:
             side, new = merged(text, self.portals.base_of(name),
                                self.portals.helen_text(name, rendered=True))
             # Only a text that stayed as it was at the last sync is deleted. One that was
-            # written since can be there to say the old text on purpose.
+            # written since can be there to say the old text on purpose. A carried text is
+            # not held back, so that somebody can edit an addition and update in one step.
             if side == "helen" and rule["here"] in (meaning_digest(text), text_digest(text)):
                 gone[self.portals.path_of("local", name)] = name
             elif side == "carried":
@@ -3629,13 +3630,22 @@ def cmd_portals_decide(args):
         rules[name] = {"helen": rule["helen"], "here": rule["here"], "open": "",
                        "decision": args.choice}
     write_changed(top, managed.lock["agents"], portals.compiled())
-    lock, bases = managed.lock, portals.new_bases({name: rules[name]} if name in rules else {})
+    lock = managed.lock
+    # The lock file takes the settings of now. So each base of a portal whose table changed
+    # has to be rendered with them, as `sync` does, or `sync` would later take an old value
+    # for a text that nobody changed.
+    config = lock.get("config", {})
+    fresh = {entry: known for entry, known in rules.items()
+             if entry == name or not known["open"]
+             and config.get(entry.partition(".")[0])
+             != managed.table.get(entry.partition(".")[0])}
+    bases = portals.new_bases(fresh)
     folder = str(Path(portals.path_of("base", "x")).parent)
     for path, text in bases.items():
         write_changed(top, path, text)
     old = [path for path in lock["files"] if str(Path(path).parent) == folder]
     # The other rules keep theirs, so that the next sync merges them.
-    others = {portals.path_of("base", entry) for entry in rules if entry != name}
+    others = {portals.path_of("base", entry) for entry in rules if entry not in fresh}
     for path in sorted(set(old) - set(bases) - others):
         (top / path).unlink(missing_ok=True)
     write_portals_lock(managed, {key: lock[key] for key in ("commit", "version", "updated",
