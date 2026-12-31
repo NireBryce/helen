@@ -656,9 +656,13 @@ class PortalRefsTest(CheckCase):
             "under", "the-big-rule", "tom--co", "single", "html", "in-a-list")))
         self.assertEqual(self.run_check(), (0, "portal_refs ok\n"))
         self.write("AGENTS.md", "## `__init__` method\n## The `<name>` option\n## Use a < b and c > d\n"
-                   "```\n<!--\n```\n## After\n<!-- one line -->\n")
+                   "```\n<!--\n```\n## After\n<!-- one line -->\n"
+                   "## Contents <!-- omit in toc -->\n## _the `x` option_\n## __Use `foo`__\n"
+                   "<!-- x --><a id=\"kept\"></a>\n\n    <!--\n\n## Last\n")
         self.write("docs/a.md", "[a](/AGENTS.md#__init__-method) [b](/AGENTS.md#the-name-option) "
-                   "[c](/AGENTS.md#use-a--b-and-c--d) [d](/AGENTS.md#after)\n[^1]: #42 fixed it\n")
+                   "[c](/AGENTS.md#use-a--b-and-c--d) [d](/AGENTS.md#after)\n[^1]: #42 fixed it\n"
+                   "[e](/AGENTS.md#contents-) [f](/AGENTS.md#the-x-option) "
+                   "[g](/AGENTS.md#use-foo) [h](/AGENTS.md#kept) [i](/AGENTS.md#last)\n")
         self.assertEqual(self.run_check(), (0, "portal_refs ok\n"))
         self.write("docs/b.md", "[x][r]\n\n[r]: ../AGENTS.md#hidden\n")
         status, said = self.run_check()

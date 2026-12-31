@@ -50,8 +50,10 @@ def outside_code(text):
             fence, line = mark[1], ""
         elif mark and mark[1].startswith(fence) and line.strip() == mark[1]:
             fence = line = ""
-        elif not fence and (comment or line.lstrip().startswith("<!--")):
-            comment, line = "-->" not in line, ""
+        # Indented by 4 or more, it is code.
+        elif not fence and (comment or re.match(r" {0,3}<!--", line)):
+            end = line.find("-->")
+            comment, line = end < 0, "" if end < 0 else line[end + 3:]
         lines.append("" if fence or ALLOW_MARKER in line else line)
     return lines
 
@@ -73,12 +75,15 @@ def anchors(text):
     for heading in headings:
         # A link in a heading gives only its text, and emphasis none of its marks.
         words = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", heading)
-        # What is in backticks stays as it is.
-        parts = re.split(r"(`[^`]*`)", words)
-        for place in range(0, len(parts), 2):
-            part = re.sub(r"(?<!\w)(__?)(?=\S)(.+?)(?<=\S)\1(?!\w)", r"\2", parts[place])
-            parts[place] = html.unescape(re.sub(r"</?[A-Za-z][^>]*>", "", part))
-        words = "".join(parts)
+        # What is in backticks stays as it is, so it is put aside, and emphasis can still
+        # go around it.
+        code = re.findall(r"`[^`]*`", words)
+        words = re.sub(r"`[^`]*`", "\0", words)
+        words = re.sub(r"<!--.*?-->|</?[A-Za-z][^>]*>", "", words)
+        words = re.sub(r"(?<!\w)(__?)(?=\S)(.+?)(?<=\S)\1(?!\w)", r"\2", words)
+        words = html.unescape(words)
+        for span in code:
+            words = words.replace("\0", span, 1)
         slug = re.sub(r"[^\w\- ]", "", words.lower()).replace(" ", "-")
         found.add(f"{slug}-{seen[slug]}" if slug in seen else slug)
         seen[slug] = seen.get(slug, 0) + 1
