@@ -111,10 +111,10 @@ security notes before it is added.
 
 ## Working on helen
 
-This command runs helen's tests:
+Run helen's tests with this command, which runs the test files in parallel, as CI does:
 
 ```sh
-python3 -m unittest discover -t . -s tests
+python3 scripts/tests.py
 ```
 
 [`CONTRIBUTING.md`](CONTRIBUTING.md) says how to send a change from a fork.

@@ -49,7 +49,7 @@ them. To check the wording, follow the skill `plain-prose`.
 These commands run the checks on the docs:
 
 ```sh
-python3 -m unittest tests.test_book tests.test_docs
+python3 scripts/tests.py test_book test_docs
 scripts/factcheck.sh
 ```
 

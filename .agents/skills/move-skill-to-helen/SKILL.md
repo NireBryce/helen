@@ -127,7 +127,7 @@ repository that needed it.
    what it should catch:
 
    ```sh
-   python3 -m unittest discover -t . -s tests
+   python3 scripts/tests.py
    ```
 
    Then **compare the new script with each one that it replaces**, on the same
@@ -304,5 +304,5 @@ repository that needed it.
   as a citation of one of its lessons. Put it in the extension, and have the
   check read the extension too.
 
-_Version: 2_
+_Version: 3_
 _Last modified: 2026-12-31_

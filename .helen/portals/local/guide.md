@@ -45,6 +45,7 @@ below are for changes to helen.
 | `managed-files/templates/` | the templates for pull requests and issues that `helen.py templates sync` writes |
 | `managed-files/actions/` | the GitHub Actions workflows that `helen.py actions sync` writes, as templates, and `pins.toml`, the version of each action |
 | `nix/`, `scripts/factcheck.sh` | factcheck for checking helen, without an install |
+| `scripts/tests.py` | runs the tests, one process for each test file. Use it to run them |
 | `scripts/stamp.py` | sets the version and the date of each skill that changed, and the version of helen |
 | `scripts/compare_guards.py` | compares the answers of `git-guard` with those of the base branch, on generated commands |
 | `scripts/update_pins.py` | finds newer versions of the actions in `pins.toml`, and checks them against security advisories; `.github/workflows/update-pins.yml` runs it each day |
