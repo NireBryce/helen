@@ -126,8 +126,9 @@ skill](wiki/internals/adding-a-skill.md).
 
 <!-- block:agent-contributions -- from .agents/blocks/agent-contributions.md; edit it there -->
 
-helen's `AGENTS.md` and skills use a lot of tokens. The total is not much in the grand
-scheme, but a large part of it comes early in a session. Much of the work in the skills is
+helen's `AGENTS.md` and skills use a lot of tokens. It may not be much for one session, but
+it may add up, and a large part of it comes early in a session. The maintainer uses a
+subscription and does not mind the quota that it takes. Much of the work in the skills is
 handed to scripts, so a session may still come out ahead in cost, usage or context.
 
 - **Contributors:** if you do not want to spend those tokens, tell your agent to ignore
