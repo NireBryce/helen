@@ -9,8 +9,8 @@ continue
 > memory between sessions. `README.md` is the human entry point, `book/` is the
 > manual for using helen, and `wiki/00-INDEX.md` lists pages by task. This file is
 > canonical; `CLAUDE.md` is a symlink to it. Do not edit it here: `helen.py` compiles
-> it from `.helen/portals/local/` and `portals/`. Edit the file that the comment above
-> a section names, and run `python3 scripts/helen.py portals sync`.
+> it from `.helen/portals/local/` and `managed-files/portals/`. Edit the file that the
+> comment above a section names, and run `python3 scripts/helen.py portals sync`.
 
 ## What this repo is
 
@@ -37,12 +37,12 @@ below are for changes to helen.
 | `plugins/<plugin>/skills/<name>/` | one shared skill: `SKILL.md`, and `scripts/` when it needs them |
 | `.agents/skills/<name>/` | a link to each shared skill, and as real directories the skills for work on helen itself, which are not synced or published |
 | `scripts/helen.py` | `list`, `add`, `sync`, `check`, `actions`, `templates`, `hooks`, `rules`, `checks` and `portals`; its docstring defines a repo's config folder |
-| `hooks/<name>/` | the scripts of one Claude Code hook, which `helen.py hooks sync` writes |
-| `rules/` | the rules that `helen.py rules sync` writes |
-| `checks/` | the check scripts that `helen.py checks sync` writes |
-| `portals/` | the shared passages of an `AGENTS.md`, which `helen.py portals sync` compiles with those of a repository |
-| `templates/` | the templates for pull requests and issues that `helen.py templates sync` writes |
-| `actions/` | the GitHub Actions workflows that `helen.py actions sync` writes, as templates, and `pins.toml`, the version of each action |
+| `managed-files/hooks/<name>/` | the scripts of one Claude Code hook, which `helen.py hooks sync` writes |
+| `managed-files/rules/` | the rules that `helen.py rules sync` writes |
+| `managed-files/checks/` | the check scripts that `helen.py checks sync` writes |
+| `managed-files/portals/` | the shared passages of an `AGENTS.md`, which `helen.py portals sync` compiles with those of a repository |
+| `managed-files/templates/` | the templates for pull requests and issues that `helen.py templates sync` writes |
+| `managed-files/actions/` | the GitHub Actions workflows that `helen.py actions sync` writes, as templates, and `pins.toml`, the version of each action |
 | `scripts/stamp.py` | sets the version and the date of each skill that changed, and the version of helen |
 | `scripts/compare_guards.py` | compares the answers of `git-guard` with those of the base branch, on generated commands |
 | `scripts/update_pins.py` | finds newer versions of the actions in `pins.toml`, and checks them against security advisories; `.github/workflows/update-pins.yml` runs it each day |
@@ -210,12 +210,12 @@ back to that repo.
 - Link a new skill from `.agents/skills/<name>`; `tests/test_skills.py` fails
   until it is linked.
 
-## Workflows in `actions/`
+## Workflows in `managed-files/actions/`
 
 - A workflow here can read the secrets of each repo that uses it. Give each job only
   the permissions that it needs, and give a token only to the step that uses it.
-- Pin each action by its entry in `actions/pins.toml`, and write `@helen` as its version
-  in the template. Before you change a pin, check that the commit is a release or is on
+- Pin each action by its entry in `managed-files/actions/pins.toml`, and write `@helen` as
+  its version in the template. Before you change a pin, check that the commit is a release or is on
   the action's main branch, and read what changed.
 - `update-pins.yml` opens the pull requests that change a pin: one for the same major
   version, 10 days after its release, one for what a person has to read, and one to `main` for
@@ -235,7 +235,7 @@ back to that repo.
   `set +e` in a step that reads the exit status of a command afterwards (§28).
 - Run `actionlint` on the workflow that sync writes. No test here does that.
 
-## Files in `hooks/` and `rules/`
+## Files in `managed-files/hooks/` and `managed-files/rules/`
 
 - A hook runs on the user's computer without a question, in each repository that lists it.
   Read a change to one as you would read a change to a program with their rights.
@@ -248,7 +248,7 @@ back to that repo.
 - A rule holds in any repository, starts with `paths:`, and is short, because Claude Code
   reads all of it for each matching file.
 
-## Files in `checks/`
+## Files in `managed-files/checks/`
 
 - A check reads the repository and changes nothing, except its own baseline when somebody runs
   `update`. It uses only git and Python's standard library, because it runs in CI and in git
@@ -258,7 +258,7 @@ back to that repo.
 - Give the file a name that Python can import, with `#: path: `, because a repository's own
   scripts can use its functions.
 
-## Files in `portals/`
+## Files in `managed-files/portals/`
 
 - Each file is one portal. Put each rule in a nested portal, `<!-- block:<file>.<rule> -->`, so
   that a repository can replace or drop it. The heading and the introduction are a rule too,
@@ -266,10 +266,11 @@ back to that repo.
   text changes, because the files and settings of other repositories use it.
 - The markers have the keyword `block`, as the [text portal
   specification](https://github.com/NireBryce/text-portal/blob/main/SPEC.md) says.
-- helen's own `AGENTS.md` is compiled from `portals/write-plainly.md` too. After a change to it,
-  run `python3 scripts/helen.py portals sync`. `tests/test_portals.py` fails until you do.
+- helen's own `AGENTS.md` is compiled from `managed-files/portals/write-plainly.md` too. After
+  a change to it, run `python3 scripts/helen.py portals sync`. `tests/test_portals.py` fails
+  until you do.
 
-## Files in `templates/`
+## Files in `managed-files/templates/`
 
 - They use the same `#: ` lines as a workflow, and `#: path: ` for where the file goes.
 - A question that only one repository would ask is a setting there, and not a line here.

@@ -3,8 +3,8 @@
 # AGENTS.md has the rules for landing a change.
 skills = []
 
-# AGENTS.md is compiled from .helen/portals/local/ and portals/, in this order. Edit a file
-# there, and run `python3 scripts/helen.py portals sync`.
+# AGENTS.md is compiled from .helen/portals/local/ and managed-files/portals/, in
+# this order. Edit a file there, and run `python3 scripts/helen.py portals sync`.
 [portals]
 source = "here"
 agents = ["guide", "write-plainly", "chat-and-checks"]

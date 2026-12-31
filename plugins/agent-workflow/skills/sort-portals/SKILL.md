@@ -38,8 +38,8 @@ another one needs a change to helen.
 - Read whichever of these files exists, and follow it where it differs from this one:
   - `<repo>/.helen/skills/extensions/sort-portals.md`
   - `<repo>/.agents/.helen/skills/extensions/sort-portals.md`
-- `<helen>` is a checkout of helen, if you have one. Its folder `portals/` contains the shared
-  portals. Without one, read `<folder>/portals/shared/`, which has the portals that the
+- `<helen>` is a checkout of helen, if you have one. Its folder `managed-files/portals/`
+  contains the shared portals. Without one, read `<folder>/portals/shared/`, which has the portals that the
   repository uses.
 
 ## Decide a finding
@@ -84,8 +84,8 @@ another one needs a change to helen.
    python3 <folder>/helen.py portals decide <name> <choice> --repo <repo>
    ```
 
-   For `to-helen`, open a pull request in helen that puts the text into `portals/<portal>.md`.
-   Take out names that only this repository has, because helen is public.
+   For `to-helen`, open a pull request in helen that puts the text into
+   `managed-files/portals/<portal>.md`. Take out names that only this repository has, because helen is public.
 
 6. **Check the result.** `portals check` does not print the finding any more. Read `git -C <repo>
    diff`, which has to contain the choice and nothing else.
@@ -166,5 +166,5 @@ another one needs a change to helen.
 - **A finding comes back after a decision:** one of the two texts changed since then. Decide
   again, with the new diff.
 
-_Version: 2_
-_Last modified: 2026-12-29_
+_Version: 3_
+_Last modified: 2026-12-31_

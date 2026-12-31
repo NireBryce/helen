@@ -56,7 +56,7 @@ All the scripts of a hook take their settings from the same table in `config.tom
 Declare each setting in the script that uses it.
 
 `uses: owner/name@helen` in a workflow is not a placeholder. helen replaces `@helen`
-with the commit from `actions/pins.toml`.
+with the commit from `managed-files/actions/pins.toml`.
 
 ## Allowed values
 

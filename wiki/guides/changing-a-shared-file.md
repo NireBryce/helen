@@ -41,7 +41,8 @@ To change a file in helen, and test it in your repository before the merge:
 
 1. Create a worktree with a new branch in your helen checkout.
 2. Change the file there. Skills are in `plugins/<plugin>/skills/<name>/`. The other
-   files are in `actions/workflows/`, `templates/`, `hooks/`, `rules/` and `checks/`.
+   files are in `managed-files/`, in `actions/workflows/`, `templates/`, `hooks/`, `rules/` and
+   `checks/`.
    Follow helen's [`AGENTS.md`](../../AGENTS.md).
 3. Copy the changed file into your repository. You do not have to commit it in helen
    first:

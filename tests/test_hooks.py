@@ -39,9 +39,9 @@ class HooksBase(Base):
     def setUp(self):
         super().setUp()
         git(self.repo, "remote", "add", "origin", "https://github.com/me/mine")
-        write(self.source / "hooks/guard/guard.sh", GUARD)
-        write(self.source / "hooks/guard/lib.bash", "true\n")
-        write(self.source / "rules/nix.md", RULE)
+        write(self.source / "managed-files/hooks/guard/guard.sh", GUARD)
+        write(self.source / "managed-files/hooks/guard/lib.bash", "true\n")
+        write(self.source / "managed-files/rules/nix.md", RULE)
         self.commit("hooks")
         self.settings = self.repo / ".claude/settings.json"
 
@@ -66,17 +66,30 @@ class HooksTest(HooksBase):
         super().setUp()
         self.table('[hooks]\nscripts = ["guard"]\n')
 
+    def test_a_commit_from_before_the_folders_moved(self):
+        for name in ("hooks", "rules"):
+            git(self.source, "mv", f"managed-files/{name}", name)
+        self.commit("as before 0.3.0")
+        self.sync()
+        self.assertTrue((self.repo / ".agents/hooks/guard.sh").is_file())
+        self.ok("hooks", "check")
+
+    def test_a_helen_without_the_folder(self):
+        git(self.source, "mv", "managed-files/hooks", "managed-files/other")
+        self.commit("no hooks")
+        self.fails("this helen has no managed-files/hooks/", "hooks", "sync")
+
     def test_refuses_an_older_helen(self):
         tool = self.source / "scripts/helen.py"
         text = tool.read_text()
-        write(self.source / "hooks/guard/guard.sh", GUARD + "echo new\n")
+        write(self.source / "managed-files/hooks/guard/guard.sh", GUARD + "echo new\n")
         tool.write_text(re.sub(r'^VERSION = ".*"', 'VERSION = "9.0.0"', text, flags=re.M))
         self.commit("newer")
         self.sync()
         lock = self.folder / "hooks-lock.json"
         self.assertEqual(json.loads(lock.read_text())["version"], "9.0.0")
         tool.write_text(text)
-        write(self.source / "hooks/guard/guard.sh", GUARD)
+        write(self.source / "managed-files/hooks/guard/guard.sh", GUARD)
         self.commit("older")
         self.fails("helen: version 9.0.0 is here", "hooks", "sync", "--update")
         self.assertIn("echo new", (self.repo / ".agents/hooks/guard.sh").read_text())
@@ -245,7 +258,7 @@ class HooksTest(HooksBase):
         self.sync()
         self.assertIn("nothing that this repository has changes",
                       self.ok("hooks", "compare", "--update"))
-        write(self.source / "hooks/guard/guard.sh", GUARD.replace("echo", "printf"))
+        write(self.source / "managed-files/hooks/guard/guard.sh", GUARD.replace("echo", "printf"))
         self.commit("newer")
         said = self.ok("hooks", "compare", "--update")
         self.assertIn(".agents/hooks/guard.sh, which sync wrote, would change:", said)
@@ -342,8 +355,8 @@ class HooksTest(HooksBase):
         self.assertFalse((self.repo / ".agents/hooks").exists())
 
     def test_files_that_are_not_text(self):
-        for place in ("hooks/.DS_Store", "hooks/guard/.DS_Store",
-                      "hooks/__pycache__/lib.pyc"):
+        for place in ("managed-files/hooks/.DS_Store", "managed-files/hooks/guard/.DS_Store",
+                      "managed-files/hooks/__pycache__/lib.pyc"):
             path = self.source / place
             path.parent.mkdir(exist_ok=True)
             path.write_bytes(b"\xff\xfe")
@@ -408,7 +421,7 @@ class RulesTest(HooksBase):
 class ShippedTest(HooksBase):
     def test_every_rule_has_paths_and_every_hook_runs(self):
         for kind, listing in (("rules", "topics"), ("hooks", "scripts")):
-            folder = ROOT / kind
+            folder = ROOT / "managed-files" / kind
             names = sorted(path.stem for path in folder.iterdir())
             self.assertTrue(names)
             self.table(f"[{kind}]\n{listing} = {json.dumps(names)}\n")

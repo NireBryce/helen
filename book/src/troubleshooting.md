@@ -97,4 +97,6 @@ The tables above do not contain these messages:
 - **`this file is not in a helen checkout` from a `list` command.** `list` works only in a
   helen checkout.
 - **`this helen has no …/` from another command.** The commit in the lock file is older
-  than that kind of file. Use `--update`.
+  than that kind of file. Use `--update`. When you see it with `--update` too, your copy of `helen.py`
+  is older than 0.3.0, which moved these files to `managed-files/`. Run
+  `sync --all --update`, which gets the newest copy first.
