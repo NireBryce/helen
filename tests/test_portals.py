@@ -483,6 +483,61 @@ class BaseTest(PortalsBase):
         self.assertNotIn("base    ", said)
 
 
+class CarryTest(PortalsBase):
+    """A paragraph that a repository put before or after helen's text."""
+
+    ZONE = "- Give the time zone too.\n"
+    NEW = "- Write absolute dates, with the zone.\n"
+
+    def carried(self, here, expected):
+        self.local("style.dates", here)
+        self.sync()
+        self.change_style(DATES, self.NEW)
+        self.assertIn("would get helen's new text", self.ok("portals", "compare", "--update"))
+        said = self.sync("--update")
+        self.assertNotIn("REVIEW", said)
+        self.assertEqual(self.path("style.dates").read_text(), expected)
+        self.assertEqual(self.lock()["rules"]["style.dates"]["decision"], "carried")
+        self.check()
+        self.assertNotIn("REVIEW", self.sync())
+
+    def test_after_and_before(self):
+        self.carried(DATES + self.ZONE, self.NEW + self.ZONE)
+
+    def test_before(self):
+        self.carried(self.ZONE + "\n" + DATES, self.ZONE + "\n" + self.NEW)
+
+    def test_again_and_an_edit_of_the_addition(self):
+        self.carried(DATES + self.ZONE, self.NEW + self.ZONE)
+        self.local("style.dates", self.NEW + "- Give UTC.\n")
+        self.assertNotIn("REVIEW", self.sync())
+        self.change_style("with the zone", "with its zone", "2026-04-01")
+        self.assertNotIn("REVIEW", self.sync("--update"))
+        self.assertIn("with its zone.\n- Give UTC.", self.agents())
+
+    def test_what_is_not_carried(self):
+        for here in (DATES.replace("every page", "each page") + self.ZONE,
+                     DATES + "  And the zone.\n", DATES + "  - Also the zone.\n",
+                     DATES + self.NEW + self.ZONE):
+            with self.subTest(here=here):
+                self.local("style.dates", here)
+                self.sync("--update")
+                self.change_style(DATES, self.NEW)
+                self.assertIn("REVIEW  style.dates", self.sync("--update"))
+                self.assertEqual(self.path("style.dates").read_text(), here)
+                self.change_style(self.NEW, DATES, "2026-04-01")
+                self.path("style.dates").unlink()
+                self.sync("--update")
+
+    def test_helen_has_the_addition_now(self):
+        self.local("style.dates", DATES + self.ZONE)
+        self.sync()
+        self.change_style(DATES, DATES + self.ZONE)
+        said = self.sync("--update")
+        self.assertNotIn("REVIEW", said)
+        self.assertIn("is the same as helen's text now", said)
+
+
 class DecideTest(PortalsBase):
     def setUp(self):
         super().setUp()

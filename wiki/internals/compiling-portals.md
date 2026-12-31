@@ -69,7 +69,7 @@ scripts. `portals sync` does not write into a folder of `skills/compiled/` that 
 
 `tests/test_portals_merge.py` builds rules from a list of words, changes helen's copy and the
 repository's copy in each pair of ways that its table `EXPECTED` lists, and compares what
-`merged` and `judged` do with the table. An example that a person writes shows only the case that
+`merged` and `judged` do with the table. `git merge-file` is a second opinion on the carried case. An example that a person writes shows only the case that
 the person thought of (§24 in [lessons learned](lessons-learned.md)). After you change the merge,
 add the new kind of change to `HELENS` or `HERES`, with its rows in `EXPECTED`.
 
@@ -91,6 +91,13 @@ shared text and the text of the repository into one
 - **helen's own `AGENTS.md` has `source = "here"`.** The lock file of another repository names the
   commit of helen that its portals came from. In helen, that would be the commit that is being
   written. The lock file has a hash of each shared portal in place of the commit.
+- **helen keeps the base of each replaced rule.** Days tell which of two texts is newer, and not
+  which one somebody changed. `git blame` stays for the first adoption, where there is no base
+  (2026-12-31).
+- **A repository's own paragraph is carried.** helen attaches it before or after its new text,
+  and never splices inside its own text. So this is not the dropped idea of changes to single
+  lines, which would let a repository edit helen's lines. The plan of the portals model proposed
+  it (2026-12-31).
 - **The compiled file has no markers around unchanged rules.** Agents read it in each session,
   and two comments for each rule would make it much longer.
 - **`sync` writes the text that it keeps to a local portal at once**, also while the finding is

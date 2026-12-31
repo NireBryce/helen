@@ -120,7 +120,15 @@ helen keeps its own text of each rule that you replace or drop in `portals/base/
 **base**: the text that your version and helen's changed from. A finding shows how helen's text
 differs from it. When your local portal still says what the base says, you changed nothing, so
 `sync` deletes your file and takes helen's new text without a finding. A local portal therefore
-cannot hold an older text of helen's in place. In the first `sync` there is no base yet, and helen
+cannot hold an older text of helen's in place.
+
+helen also needs no finding when your local portal is the base with whole paragraphs before or
+after it, such as one more list item. `sync` writes helen's new text into your file, keeps your
+paragraphs, and records the rule as **carried**. It never puts a paragraph between two of
+helen's. A change inside helen's text, an indented line under it, or a paragraph that helen's
+new text has too still gives a finding.
+
+In the first `sync` there is no base yet, and helen
 compares the days.
 
 `check` prints the open findings again, and does not fail because of them. Settle one with

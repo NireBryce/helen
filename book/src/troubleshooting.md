@@ -66,6 +66,7 @@ helen prints these messages about workflows, templates, hooks, rules and checks:
 
 | Message | Cause | What to do |
 | --- | --- | --- |
+| `carried: …` | helen changed a rule that you added a paragraph to, and `sync` put helen's new text into your local portal | this is no error. Read the file, and commit it |
 | `it had the text that helen's had before` | your local portal had helen's old text, and helen's text changed | this is no error. Commit the change |
 | `REVIEW …` | your text and helen's differ, and helen cannot tell which one should stay | this is no error. Settle it with [`portals decide`](portals.md#when-your-text-and-helens-differ) |
 | `portal …: edit …` | somebody edited the portal in `AGENTS.md` | make the change in the file that the message names. Then run `portals sync --force`, which replaces the edit |

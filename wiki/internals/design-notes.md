@@ -27,7 +27,6 @@ mechanism before you change it. The commit in parentheses introduced the decisio
 - [`ship` asks one question](#ship-asks-one-question)
 - [`git-guard` has its own reader of shell commands](#git-guard-has-its-own-reader-of-shell-commands)
 - [`portals` compares paragraphs](#portals-compares-paragraphs)
-- [A base for each replaced rule](#a-base-for-each-replaced-rule)
 
 ## Skills are copied into each repository
 
@@ -121,12 +120,6 @@ them.
 Two texts of a rule are compared paragraph by paragraph, so that a new wrapping does not open a
 decision again. The hashes of the files stay hashes of the lines, because a new wrapping changes
 what `sync` writes, and `check` has to report that (2026-12-31).
-
-## A base for each replaced rule
-
-Days tell which of two texts is newer, and not which one somebody changed. `sync` therefore
-keeps helen's text of each replaced rule. `git blame` stays for the first adoption, where there is
-no base (2026-12-31).
 
 See also: [lessons-learned.md](lessons-learned.md) · [known-limits.md](known-limits.md)
 · [changing helen](00-INDEX.md)
