@@ -49,6 +49,22 @@ from the git hook `commit-msg` to refuse such a commit.
 
 To allow a face, write `no-faces: allow` in its line. The check has no settings.
 
+## `portal-refs`
+
+`portal_refs.py` fails when a Markdown file points at a part of `AGENTS.md` that is gone. A new
+version of a [portal](portals.md), or `drop` in `config.toml`, can remove a heading or a rule
+that another file names. The check finds two forms:
+
+- a link to a heading that `AGENTS.md` or `CLAUDE.md` does not have, such as
+  `[the rules](AGENTS.md#hard-rules)`
+- the full name of a dropped rule in backticks, such as `write-plainly.dates`
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `exclude` | `[]` | the check does not read files whose path starts with one of these |
+
+To allow a line, write `portal-refs: allow` in it.
+
 ## `short-names`
 
 `short_names.py check` fails when a Python file gets a new variable, parameter, function,
