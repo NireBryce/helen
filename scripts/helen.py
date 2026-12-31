@@ -589,7 +589,8 @@ def sync_kinds(target, args):
     """Run the sync of each kind that config.toml has a table for, with the helen.py that
     was just written."""
     tool, options = target.folder / "helen.py", ["--repo", str(target.top)]
-    options += [word for word, given in (("--update", args.update), ("--force", args.force))
+    options += [word for word, given in (("--update", args.update), ("--force", args.force),
+                                        ("--renumbered", getattr(args, "renumbered", False)))
                 if given]
     kinds = getattr(load_tool(tool), "KINDS", None)
     if kinds is None:
@@ -3030,7 +3031,7 @@ class ManagedPortals(Managed):
             drop, after = given.get("drop", []), given.get("after", {})
             if not isinstance(drop, list) or not isinstance(after, dict) \
                     or not all(type(number) is int for number in drop) \
-                    or not all(re.fullmatch(r"\d+", key, re.ASCII) and isinstance(names, list)
+                    or not all(re.fullmatch(r"[1-9]\d*", key, re.ASCII) and isinstance(names, list)
                                and all(isinstance(item, str) and SKILL_NAME.fullmatch(item)
                                        and item not in ("here", "extension")
                                        and not item.isdigit() and not item.startswith("step-")
@@ -3081,7 +3082,7 @@ class ManagedPortals(Managed):
                     continue
                 text = path.read_text()
                 # A file that starts with its number is read as the step without it.
-                numbered = re.match(rf"{path.stem}\.[ \t]+", text)
+                numbered = re.match(r"\d+\.[ \t]+", text)
                 if numbered:
                     lines, width = lines_of(text[numbered.end():]), numbered.end()
                     text = "\n".join([lines[0]] + [
@@ -3109,90 +3110,63 @@ class ManagedPortals(Managed):
                 found[number] = [meaning_digest(words), step_title(words)]
         return found
 
-    def changes_of(self, skill, replaced):
-        """[(kind, number, key)] of what this repository does to the steps of a skill. The key
-        says which change it is: a hash of the file, nothing, or the name of an added text."""
-        changes = self.step_changes[skill]
-        return [
-            *(("replace", int(match["number"]), meaning_digest(text))
-              for name, text in replaced.items()
+    def moves_of(self, skill):
+        """Where each step that the skill had at the last sync is now: {number then: number
+        now, or None}. It looks only at helen's skill, never at the files of the repository."""
+        steps = self.helen_steps(skill)
+        before = {int(number): step for number, step
+                  in self.lock.get("skill-steps", {}).get(skill, {}).items() if number.isdigit()}
+        found = {number: number for number, step in before.items()
+                 if steps.get(number) == step}
+        # By its text, and by its title when helen has reworded it.
+        for part in (0, 1):
+            for number, step in before.items():
+                if number in found:
+                    continue
+                places = [place for place, there in steps.items()
+                          if there[part] == step[part] and place not in found.values()]
+                if places:
+                    found[number] = number if number in places else places[0]
+        return {number: found.get(number) for number in before}
+
+    def check_numbers(self, skill, replaced):
+        """Refuse when a number that the repository uses had another step at the last sync.
+        No program can tell whether somebody wrote that number before or after."""
+        moves, changes = self.moves_of(skill), self.step_changes[skill]
+        used = [
+            *((int(match["number"]), f"{match['number']}.md") for name in replaced
               if (match := STEP_NAME.fullmatch(name)) and match["skill"] == skill),
-            *(("drop", number, "") for number in changes["drop"]),
-            *(("after", number, added) for number, names in changes["after"].items()
-              for added in names)]
-
-    def identify(self, skill, replaced):
-        """Which step each change was written for, by what the lock file has. Returns
-        ({number now: number then}, {numbers that nobody can be sure of}, [why])."""
-        steps, known = self.helen_steps(skill), self.lock.get("skill-steps", {}).get(skill, {})
-
-        def where(record):
-            # By its text, and by its title when helen has reworded it.
-            return [number for number, step in steps.items() if step[0] == record["step"]] \
-                or [number for number, step in steps.items() if step[1] == record["title"]]
-
-        moved, unsure, why = {}, set(), []
-        for kind, number, key in sorted(self.changes_of(skill, replaced),
-                                        key=lambda change: change[1]):
-            records = {int(entry["number"]): entry for entry in known.get(kind, [])}
-            if kind == "after":
-                records = {entry["number"]: entry for entry in known.get(kind, [])
-                           if entry["key"] == key}
-                then = next(iter(records), None)
-            else:
-                # A file keeps its text when it is renamed.
-                then = next((old for old, entry in records.items()
-                             if key and entry["key"] == key), None)
-                if then is None and number in records and number in where(records[number]):
-                    then = number
-                if then is None:
-                    then = next((old for old, entry in records.items()
-                                 if where(entry) == [number]), None)
-                if then is None and number in records:
-                    then = number
-            if then is None:
+            *((number, f"drop of {number}") for number in changes["drop"]),
+            *((number, f"{added}.md after {number}")
+              for number, names in changes["after"].items() for added in names)]
+        why = []
+        for number, what in sorted(used):
+            if moves.get(number, number) == number:
                 continue
-            found = where(records[then])
-            if found == [number]:
-                if then != number:
-                    moved[number] = then
-                continue
-            unsure.add(number)
-            what = {"replace": f"{number}.md", "drop": f"drop of {number}",
-                    "after": f"{key}.md after {number}"}[kind]
-            why.append(f"{what}: " + (f"the step that it was written for is now {found[0]}"
-                                      if len(found) == 1 else
-                                      "the step that it was written for is gone, or has "
-                                      "another title"))
-        return moved, unsure, why
-
-    def refuse_moved(self, skill, why):
-        folder = self.step_file(skill, "x").parent.relative_to(self.target.top)
-        sys.exit(f"the steps of {skill} changed in helen:\n  " + "\n  ".join(why)
-                 + f"\nChange the names of files in {folder}, or the numbers in "
-                 f"[portals.skill-steps.{skill}]. When two steps swap, rename through another "
-                 "name. To keep the numbers as they are, run portals sync --force")
+            title = self.lock["skill-steps"][skill][str(number)][1]
+            then = (f"is now step {moves[number]}" if moves[number] else
+                    "is gone, or has another title")
+            why.append(f"{what}: at the last sync step {number} was `{title}`, which {then}")
+        if why:
+            folder = self.step_file(skill, "x").parent.relative_to(self.target.top)
+            sys.exit(f"the steps of {skill} changed in helen:\n  " + "\n  ".join(why)
+                     + f"\nIn {folder} and [portals.skill-steps.{skill}], use the numbers that "
+                     "the skill has now, and delete what was for a removed step. Then run "
+                     "portals sync --renumbered, also when your numbers are already right")
 
     def steps_of_skill(self, skill, replaced, check):
-        """What `compiled_skill` takes as `steps`, and the records for the lock file."""
+        """What `compiled_skill` takes as `steps`, and the steps for the lock file."""
         changes = self.step_changes.get(skill)
         if not changes:
             return None, {}
         if check:
-            why = self.identify(skill, replaced)[2]
-            if why:
-                self.refuse_moved(skill, why)
+            self.check_numbers(skill, replaced)
         here = lambda name: str(self.step_file(skill, name).relative_to(self.target.top))
-        steps, records = self.helen_steps(skill), {}
-        for kind, number, key in self.changes_of(skill, replaced):
-            if number in steps:
-                records.setdefault(kind, []).append(
-                    {"number": number, "key": key, "step": steps[number][0],
-                     "title": steps[number][1]})
         numbers = {int(match["number"]): text for name, text in replaced.items()
                    if (match := STEP_NAME.fullmatch(name)) and match["skill"] == skill}
         after = {number: [(name, here(name), self.step_file(skill, name).read_text())
                           for name in names] for number, names in changes["after"].items()}
+        records = {str(number): step for number, step in self.helen_steps(skill).items()}
         return (changes["drop"], after,
                 {number: (here(number), words) for number, words in numbers.items()}), records
 
@@ -3564,12 +3538,14 @@ class PortalPlan:
             steps = managed.step_files()
             self.step_moves, self.unsure = {}, set()
             for skill in managed.step_changes:
-                moves, unsure, why = managed.identify(skill, steps)
-                if why and not getattr(args, "force", False):
-                    managed.refuse_moved(skill, why)
-                self.step_moves.update((f"{skill}.step-{new}", f"{skill}.step-{old}")
-                                       for new, old in moves.items())
-                self.unsure |= {f"{skill}.step-{number}" for number in unsure}
+                if not getattr(args, "renumbered", False):
+                    managed.check_numbers(skill, steps)
+                # What the lock file has for a step follows that step of helen's skill.
+                for then, now in managed.moves_of(skill).items():
+                    if now is None:
+                        self.unsure.add(f"{skill}.step-{then}")
+                    elif now != then:
+                        self.step_moves[f"{skill}.step-{now}"] = f"{skill}.step-{then}"
             self.portals = Portals(managed, self.setup.texts, {**self.local, **self.adopted},
                                    old, steps)
             self.known, moved = self.followed()
@@ -3635,7 +3611,9 @@ class PortalPlan:
         before = self.managed.lock.get("rules", {})
         known, moved = dict(before), {}
         # All steps at once, because two can swap their numbers.
-        for name in [*self.step_moves, *self.step_moves.values()]:
+        # What was for a removed step stays, and gives a finding, unless another step's
+        # record takes its name.
+        for name in self.step_moves.values():
             known.pop(name, None)
         for new, old in self.step_moves.items():
             if old in before:
@@ -4084,6 +4062,8 @@ def add_kind(commands, kind):
                              help="take them from this checkout of the source")
     made["sync"].add_argument("--force", action="store_true",
                               help="overwrite edited files that sync wrote, and newer ones")
+    made["sync"].add_argument("--renumbered", action="store_true",
+                              help="your numbers of skill steps are those of the newer skill")
     made["sync"].add_argument("--seen", metavar="KEY",
                               help="the key that compare printed")
     if portals:

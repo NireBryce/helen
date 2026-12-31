@@ -1455,9 +1455,10 @@ class SkillStepsTest(CompiledSkillBase):
         self.helen_changes("2. **Test it.**", "2. **Look.** At it.\n\n3. **Test it.**")
         self.helen_changes("3. **Push it.**", "4. **Push it.**")
         self.ok("sync", "--update")
-        self.fails("2.md: the step that it was written for is now 3", "portals", "sync")
+        self.fails("2.md: at the last sync step 2 was `**Test it.**`, which is now step 3",
+                   "portals", "sync")
         os.rename(self.folder_of_steps / "2.md", self.folder_of_steps / "3.md")
-        self.assertNotIn("REVIEW", self.sync())
+        self.assertNotIn("REVIEW", self.sync("--renumbered"))
         self.assertIn("3. **Test here.**", self.skill())
         self.assertIn("2. **Look.** At it.", self.skill())
         self.ok("check")
@@ -1476,11 +1477,12 @@ class SkillStepsTest(CompiledSkillBase):
         self.ok("sync", "--all")
         self.insert_a_step()
         said = self.run_("portals", "sync").stderr
-        self.assertIn("2.md: the step that it was written for is now 3", said)
-        self.assertIn("3.md: the step that it was written for is now 4", said)
+        self.assertIn("which is now step 3", said)
+        self.assertIn("which is now step 4", said)
         self.rename(3, 4)
         self.rename(2, 3)
-        self.assertNotIn("REVIEW", self.sync())
+        self.fails("sync --renumbered", "portals", "sync")
+        self.assertNotIn("REVIEW", self.sync("--renumbered"))
         self.assertIn("3. **Test here.**", self.skill())
         self.assertIn("4. **Push here.**", self.skill())
         self.ok("check")
@@ -1493,11 +1495,11 @@ class SkillStepsTest(CompiledSkillBase):
                            "3. **Test it.** Run the tests.")
         self.helen_changes("2. **Swap.**", "2. **Push it.** See [the page](../../../docs/a.md).")
         self.ok("sync", "--update")
-        self.fails("is now 3", "portals", "sync")
+        self.fails("is now step 3", "portals", "sync")
         self.rename(2, "x")
         self.rename(3, 2)
         self.rename("x", 3)
-        self.assertNotIn("REVIEW", self.sync())
+        self.assertNotIn("REVIEW", self.sync("--renumbered"))
         self.ok("check")
 
     def test_a_step_that_helen_removes(self):
@@ -1508,7 +1510,8 @@ class SkillStepsTest(CompiledSkillBase):
         self.helen_changes("3. **Push it.**", "2. **Push it.**")
         self.ok("sync", "--update")
         self.fails("gone, or has another title", "portals", "sync")
-        self.assertIn("REVIEW  one.step-2", self.sync("--force"))
+        self.fails("gone, or has another title", "portals", "sync", "--force")
+        self.assertIn("REVIEW  one.step-2", self.sync("--renumbered"))
         self.assertEqual((self.folder_of_steps / "2.md").read_text(), here)
 
     def test_an_added_text_does_not_move_by_itself(self):
@@ -1519,15 +1522,50 @@ class SkillStepsTest(CompiledSkillBase):
         self.ok("sync", "--update")
         self.fails("more.md after 2", "portals", "sync")
 
+    def test_one_of_two_drops_renumbered(self):
+        self.steps("\n[portals.skill-steps.one]\ndrop = [2, 3]")
+        self.ok("sync", "--all")
+        self.insert_a_step()
+        said = self.run_("portals", "sync").stderr
+        self.assertIn("drop of 2", said)
+        self.assertIn("drop of 3", said)
+        self.steps("\n[portals.skill-steps.one]\ndrop = [3]")
+        self.fails("drop of 3", "portals", "sync")
+
+    def test_edited_files_of_steps_that_helen_swaps(self):
+        self.steps(step_2="**Test here.**\n", step_3="**Push here.**\n")
+        self.ok("sync", "--all")
+        (self.folder_of_steps / "2.md").write_text("**Test there.**\n")
+        (self.folder_of_steps / "3.md").write_text("**Push there.**\n")
+        self.helen_changes("2. **Test it.** Run the tests.", "2. **Swap.**")
+        self.helen_changes("3. **Push it.** See [the page](../../../docs/a.md).",
+                           "3. **Test it.** Run the tests.")
+        self.helen_changes("2. **Swap.**",
+                           "2. **Push it.** See [the page](../../../docs/a.md).")
+        self.ok("sync", "--update")
+        self.fails("which is now step 3", "portals", "sync")
+
+    def test_the_same_text_in_two_files(self):
+        self.steps(step_2="Not used here.\n", step_3="Not used here.\n")
+        self.ok("sync", "--all")
+        self.sync()
+        self.ok("check")
+
+    def test_a_number_that_this_repository_changes(self):
+        self.steps('\n[portals.skill-steps.one]\nafter = { 2 = ["more"] }', more="- And.\n")
+        self.ok("sync", "--all")
+        self.steps('\n[portals.skill-steps.one]\nafter = { 1 = ["more"] }', more="- And.\n")
+        self.sync()
+
     def test_a_step_that_moves_and_changes_gives_a_finding(self):
         self.steps(step_2="**Test here.**\n")
         self.ok("sync", "--all")
         self.commit_on("2026-02-01", self.repo)
         self.helen_changes("Run the tests.", "Run all the tests twice.")
         self.insert_a_step()
-        self.fails("is now 3", "portals", "sync")
+        self.fails("is now step 3", "portals", "sync")
         self.rename(2, 3)
-        self.assertIn("REVIEW  one.step-3", self.sync())
+        self.assertIn("REVIEW  one.step-3", self.sync("--renumbered"))
 
     def test_decide_refuses_before_it_deletes(self):
         self.local("style.dates", OWN_DATES)
@@ -1537,8 +1575,8 @@ class SkillStepsTest(CompiledSkillBase):
         self.change_style(DATES, "- Write dates.\n")
         self.insert_a_step()
         # A sync that stops at the steps leaves the rule without a finding.
-        self.fails("is now 3", "portals", "sync", "--update")
-        self.sync("--update", "--force")
+        self.fails("is now step 3", "portals", "sync", "--update")
+        self.sync("--update", "--renumbered")
         self.helen_changes("**Look.** At it.\n\n2.", "**Look.** At it.\n\n2. **New.**\n\n3.",
                            "2026-04-01")
         self.helen_changes("3. **Test it.**", "4. **Test it.**", "2026-04-02")

@@ -80,9 +80,11 @@ are in `portals/skill-steps/`, and not in `portals/local/`, because no list in `
 them.
 
 A number alone does not say which step a change is for, because helen can insert or remove
-steps. For each change, the lock file keeps a hash and the title of the step that it was
-written for, and `identify` looks for that step before anything is merged: first by its text,
-then by its title. When the step is not at the number of the change, `sync` refuses.
+steps. The lock file keeps a hash and the title of every step of a changed skill. `moves_of`
+compares them with helen's skill, by text and then by title, and the decisions of the lock
+file follow each step. helen never infers which step a number in the repository's files means:
+`check_numbers` refuses when a used number had another step, until `--renumbered` confirms the
+numbers.
 
 ## The generated tests of the merge
 

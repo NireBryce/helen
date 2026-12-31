@@ -231,11 +231,12 @@ The other steps keep their numbers, so that a reference to a step still finds it
 changes a step that you replaced or dropped, you get a [finding](#when-your-text-and-helens-differ),
 as for a rule. Its name is `ship.step-4`.
 
-`sync` also remembers which step each change is for, by the text of the step and then by its
-title: the bold text that it starts with, or else its first six words. When a newer version of
-the skill moved or removed that step, `sync` writes nothing and lists your files and numbers
-to change. Change them and run `sync` again. If the numbers are right as they are, run
-`portals sync --force`.
+helen can also insert, move or remove steps, and then a number of yours means another step.
+`sync` remembers the steps of the skill at the last sync. When a number that you use had
+another step then, `sync` writes nothing and says where that step is now. Change your files
+and numbers to those that the skill has now, then run `portals sync --renumbered`. Run it too
+when your numbers are already right, because helen cannot tell whether you wrote a number
+before or after the skill changed. What you decided about a step stays with that step.
 
 The compiled skill tells an agent that works on another repository to read the unchanged copy
 in `skills/remote/`, so your steps apply only to your repository. helen cannot change a step
