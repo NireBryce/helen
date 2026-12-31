@@ -72,11 +72,11 @@ Anchor: `--seen KEY`
 _Introduced: 2026-12-26 · Checked: 2026-12-27_
 
 A pin is the commit that helen uses for a GitHub Action, with its version.
-`actions/pins.toml` lists the pins, and `actions sync` writes them into the workflows of
+`managed-files/actions/pins.toml` lists the pins, and `actions sync` writes them into the workflows of
 a repository. A pin is a commit because the owner of an action can move a tag to a
 different commit.
 
-Where: `actions/pins.toml`, `scripts/helen.py`
+Where: `managed-files/actions/pins.toml`, `scripts/helen.py`
 Anchor: `def read_pins`
 
 ### Setting line

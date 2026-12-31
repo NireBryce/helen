@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Find newer versions of the actions in actions/pins.toml, and check them against the
+"""Find newer versions of the actions in managed-files/actions/pins.toml, and check them against the
 security advisories on GitHub.
 
   update_pins.py routine  [--days N] [--write] [--pins FILE]
@@ -45,7 +45,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 HELEN = Path(__file__).resolve().parent.parent
-PINS = HELEN / "actions/pins.toml"
+PINS = HELEN / "managed-files/actions/pins.toml"
 WORKFLOWS = HELEN / ".github/workflows"
 # An advisory that is known. When it cannot be found, an empty answer says nothing.
 KNOWN = ("tj-actions/changed-files", "v45.0.7")

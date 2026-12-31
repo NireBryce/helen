@@ -50,7 +50,8 @@ from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-HOOK = "hooks/git-guard"
+HOOK = "managed-files/hooks/git-guard"
+HOOK_BEFORE = "hooks/git-guard"     # where a base from before 0.3.0 has it
 SETTINGS = {"trunks": "main experimental", "message-commands": ["just agent commit"]}
 BATCH = 250
 SIMPLE = "simple-"
@@ -308,8 +309,9 @@ def fill_in(texts, folder):
 
 
 def scripts_at(repo, commit):
-    names = git(repo, "ls-tree", "--name-only", f"{commit}:{HOOK}").split()
-    return {name: git(repo, "show", f"{commit}:{HOOK}/{name}")
+    hook = HOOK if git(repo, "ls-tree", commit, HOOK) else HOOK_BEFORE
+    names = git(repo, "ls-tree", "--name-only", f"{commit}:{hook}").split()
+    return {name: git(repo, "show", f"{commit}:{hook}/{name}")
             for name in names if name.endswith(".py")}
 
 
@@ -352,7 +354,7 @@ def main():
     args = parser.parse_args()
     for name in set(os.environ) - set(without_git_variables(os.environ)):
         del os.environ[name]
-    base = load(ROOT / "checks/skill-stamps.py").find_base(ROOT, args.base)
+    base = load(ROOT / "managed-files/checks/skill-stamps.py").find_base(ROOT, args.base)
     old, new = scripts_at(ROOT, base), scripts_here(ROOT)
     if git(ROOT, "diff", "--name-only", base, "--", f"{HOOK}/*.sh"):
         print("The shell script that starts git-guard changed. It is not compared here: "
