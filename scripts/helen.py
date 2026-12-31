@@ -191,6 +191,10 @@ that compare prints. CLAUDE.md has to be a link to AGENTS.md, or not there.
 `extensions = { <skill> = ["org.md", "<skill>.md"] }` in [portals] compiles several files of
 skills/extensions/ into one skill, in that order.
 
+`source = "owner/name"` in the table of a portal takes that portal from another repository,
+at its `ref`, "main" without one. It has the file in `managed-files/portals/` or `portals/`.
+An owner other than that of this repository has to be in `trusted`.
+
 `skills` in [portals] lists skills to compile. sync then puts the extension of this repository
 at the end of the skill, in `skills/compiled/<name>/`, and links that one. The copy in
 `skills/remote/` stays as it is.
@@ -231,7 +235,7 @@ from pathlib import Path
 
 # The version of everything that helen shares, and its day. `scripts/stamp.py update`
 # changes both, and CI fails when a shared file changed and they did not.
-VERSION = "0.3.11"
+VERSION = "0.3.12"
 VERSION_DATE = "2026-12-31"
 
 CONFIG_DIRS = (".helen", ".agents/.helen")
@@ -1005,7 +1009,7 @@ KINDS = {kind.name: kind for kind in (
     Kind("checks", "names", "check", "checks", CHECKS + "/{name}.py", find_checks),
     # Compiled into one file, by ManagedPortals and PortalPlan.
     Kind("portals", "agents", "portal", "portals", "{name}.md", None, source="helen",
-         skills=[], extensions={}))}
+         skills=[], extensions={}, trusted=[]))}
 SETTINGS = ".claude/settings.json"
 RULE_FOLDERS = (".agents/rules", ".claude/rules")
 REPOSITORY = re.compile(r"[A-Za-z0-9][\w.-]*/[\w.-]+")
@@ -2472,8 +2476,12 @@ class Portals:
         self.old_shared = old_shared or {}
         self.shared = {name: shared[name] for name in managed.names if name in shared}
         self.changes, self.rendered = {}, {}
+        # {name of a portal: (owner/name, ref)} of those that do not come from `source`.
+        self.origins = managed.origins
         for name in self.names:
             given = dict(managed.settings.get(name, {}))
+            given.pop("source", None)
+            given.pop("ref", None)
             changes = {key: given.pop(key, kind()) for key, kind in CHANGES.items()}
             self.changes[name] = self.checked_changes(name, changes)
             if name in self.shared:
@@ -2502,7 +2510,7 @@ class Portals:
     def path_of(self, kind, name):
         """`portals/local/<name>.md` in the config folder, from the top. The shared portals of
         this repository itself are in `managed-files/portals/`."""
-        if kind == "shared" and self.managed.source == HERE:
+        if kind == "shared" and self.managed.source == HERE and name not in self.origins:
             top = self.managed.target.top
             return f"{shared_folder(top, 'portals')}/{name}.md"
         folder = self.managed.target.folder.relative_to(self.managed.target.top)
@@ -2580,6 +2588,11 @@ class Portals:
                          f"move {rule} from [portals.{portal}] to [portals.{new_portal}], "
                          f"as {new_rule}")
         return f". helen renamed it to {new}" + (": " + ", and ".join(steps) if steps else "")
+
+    def giver(self, name):
+        """Who a shared portal or rule is from, in words: "helen", or "owner/name"."""
+        origin = self.origins.get(name.partition(".")[0])
+        return origin[0] if origin else "helen"
 
     def helen_text(self, name, rendered=False):
         """helen's text of a portal or a rule, as it is there or with the settings."""
@@ -2817,6 +2830,7 @@ class ManagedPortals(Managed):
         for name in self.skills:
             if name not in self.target.skills:
                 sys.exit(f"[portals] skills: {name} is not in `skills` at the top of config.toml")
+        self.origins = self.read_origins()
         layers = self.table.get("extensions", {})
         self.extensions = layers if "extensions" not in self.settings else {}
         for name, files in self.extensions.items():
@@ -2829,6 +2843,32 @@ class ManagedPortals(Managed):
                          "skills/extensions/, each once, such as [\"org.md\", "
                          f"\"{name}.md\"]")
         self.repository = self.lock.get("repository") or repository_name(self.target)
+
+    def read_origins(self):
+        """{portal: (owner/name, ref)} from `source` and `ref` in the table of a portal."""
+        found = {}
+        for name in self.names:
+            given = self.settings.get(name, {})
+            source, ref = given.get("source"), given.get("ref", "main")
+            if source is None:
+                if "ref" in given:
+                    sys.exit(f"[portals.{name}] has a `ref` without a `source`")
+                continue
+            if not isinstance(source, str) or not isinstance(ref, str) or ref.startswith("-") \
+                    or not REPOSITORY.fullmatch(source):
+                sys.exit(f"[portals.{name}] takes source = \"owner/name\" and a `ref`")
+            if source.split("/")[0].lower() != self.owner() and source not in self.trusted:
+                sys.exit(f"{source} belongs to another owner, who could change what an agent "
+                         "reads here. Read what you would take from it, and then add it to "
+                         "`trusted` in [portals]")
+            found[name] = source, ref
+        return found
+
+    def locked_origin(self, name):
+        """What the lock file has about the source of a portal, if it is still the same."""
+        known = self.lock.get("sources", {}).get(name, {})
+        same = (known.get("source"), known.get("ref")) == self.origins[name]
+        return known if same else {}
 
     def source_of(self, shown):
         """The file in skills/remote/ from which sync makes this file of a compiled skill."""
@@ -2854,10 +2894,18 @@ class ManagedPortals(Managed):
             return self.target.top / shared_folder(self.target.top, "portals")
         return self.target.folder / "portals" / kind
 
+    def shared_texts(self):
+        """The shared portals as the last sync left them."""
+        found = read_portals(self.folder("shared"))
+        if self.source == HERE:
+            # The copies of the portals that come from elsewhere.
+            copies = read_portals(self.target.folder / "portals" / "shared")
+            found.update((name, copies[name]) for name in self.origins if name in copies)
+        return found
+
     def on_disk(self):
         """The portals as the last sync left them, with the local ones as they are."""
-        return Portals(self, read_portals(self.folder("shared")),
-                       read_portals(self.folder("local")))
+        return Portals(self, self.shared_texts(), read_portals(self.folder("local")))
 
     def edited(self):
         rows = []
@@ -2903,7 +2951,7 @@ class ManagedPortals(Managed):
         for kind in ("local", "shared") if self.source == HERE else ("local",):
             known, folder = self.lock.get(kind, {}), self.folder(kind)
             here = {name: text_digest(text) for name, text in read_portals(folder).items()
-                    if kind == "local" or name in self.names}
+                    if kind == "local" or name in self.names and name not in self.origins}
             found += [f"changed since the last sync: portal {name} in "
                       f"{folder.relative_to(self.target.top)}; run portals sync"
                       for name in sorted({*known, *here}) if known.get(name) != here.get(name)]
@@ -2993,7 +3041,9 @@ def finding(portals, name, rule):
             "  here    " + (portals.path_of("local", name) if here is not None else
                             f"dropped by [portals.{portal}] in config.toml"),
             *([f"          {rule['here-changed']}"] if rule.get("here-changed") else []),
-            f"  helen   {MANAGED}/portals/{portal}.md" + (f", rule {part}" if dot else ""),
+            (f"  helen   {MANAGED}/portals/{portal}.md" if portals.giver(name) == "helen" else
+             f"  theirs  {portals.giver(name)}: portals/{portal}.md")
+            + (f", rule {part}" if dot else ""),
             *([f"          {rule['helen-changed']}"] if rule.get("helen-changed") else []),
             *changed,
             *(["  here to helen:"] if changed else []),
@@ -3077,7 +3127,7 @@ def judged(portals, known, adopted, changed, carries=()):
         elif before["open"]:
             reason = before["open"]
         elif before["helen"] != now["helen"]:
-            reason = "helen changed the text that this repository " + (
+            reason = f"{portals.giver(name)} changed the text that this repository " + (
                 "replaces" if text is not None else "drops")
         # "carried" is no decision: the repository can edit what it added.
         elif before["decision"] not in ("", "carried") and before["here"] != now["here"]:
@@ -3117,10 +3167,11 @@ class PortalPlan:
                 self.setup, self.commit = load_setup(managed, args, scratch)
                 self.checkout = Path(git("rev-parse", "--show-toplevel", cwd=args.source_dir)
                                      if args.source_dir else Path(scratch) / "source")
+            self.sources, self.checkouts = self.load_origins(args, Path(scratch))
             self.local = read_portals(managed.folder("local"))
             if self.replaces:
                 self.adopt()
-            old = {} if managed.source == HERE else read_portals(managed.folder("shared"))
+            old = read_portals(managed.target.folder / "portals" / "shared")
             self.portals = Portals(managed, self.setup.texts, {**self.local, **self.adopted},
                                    old)
             self.outdated, self.carries = self.merges()
@@ -3137,13 +3188,37 @@ class PortalPlan:
             and managed.lock.get("source") == managed.source
         # With an empty list, the file stays as it is and belongs to the repository.
         self.text = self.portals.compiled() if managed.names else self.old
-        self.shared = {} if managed.source == HERE else {
+        # helen has no copy of its own portals.
+        self.shared = {
             self.portals.path_of("shared", name): text
-            for name, text in self.portals.shared.items()}
+            for name, text in self.portals.shared.items()
+            if managed.source != HERE or name in managed.origins}
         self.bases = self.portals.new_bases(self.rules)
         self.removed = sorted(set(owned) - {self.place, *self.shared, *self.skills,
                                             *self.bases})
         self.gives_up = not managed.names and self.place in owned
+
+    def load_origins(self, args, scratch):
+        """Put the portals that come from other repositories into `setup`. Returns
+        ({portal: what the lock file keeps about its source}, {portal: its checkout})."""
+        managed, clones, sources, checkouts = self.managed, {}, {}, {}
+        for name, (source, ref) in managed.origins.items():
+            commit = None if args.update else managed.locked_origin(name).get("commit")
+            key = source, ref, commit
+            if key not in clones:
+                folder = scratch / f"other-{len(clones)}"
+                folder.mkdir()
+                clones[key] = clone(f"https://github.com/{source}", ref, commit, folder)
+            checkout, commit = clones[key]
+            path = checkout / shared_folder(checkout, "portals") / f"{name}.md"
+            if not path.is_file():
+                sys.exit(f"{source} has no portal {name}")
+            if not Path(os.path.realpath(path)).is_relative_to(os.path.realpath(checkout)):
+                sys.exit(f"{name}.md is a link out of {source}")
+            self.setup.texts[name] = path.read_text()
+            sources[name] = {"source": source, "ref": ref, "commit": commit}
+            checkouts[name] = checkout
+        return sources, checkouts
 
     def merges(self):
         """What `merged` does without a finding, for the local portals that had none:
@@ -3200,8 +3275,8 @@ class PortalPlan:
         portal, dot, _ = name.partition(".")
         text = self.setup.texts[portal]
         lines = [portals_in(text)[name].first, portals_in(text)[name].last] if dot else []
-        return passage_day(self.checkout, f"{shared_folder(self.checkout, 'portals')}/{portal}.md",
-                           *lines)
+        checkout = self.checkouts.get(portal, self.checkout)
+        return passage_day(checkout, f"{shared_folder(checkout, 'portals')}/{portal}.md", *lines)
 
     def changed(self, name):
         """When both texts of a finding changed, in words."""
@@ -3354,7 +3429,8 @@ def write_portals_lock(managed, origin, portals, rules, files):
     """`origin` is what the lock file says about the commit of helen."""
     # The hashes of the copies in the config folder are in `files`.
     shared = {} if managed.source != HERE else {"shared": {
-        name: text_digest(text) for name, text in sorted(portals.shared.items())}}
+        name: text_digest(text) for name, text in sorted(portals.shared.items())
+        if name not in managed.origins}}
     managed.lock_file.write_text(json.dumps({
         "source": managed.source, **origin, "format": PORTALS, "config": managed.table,
         "agents": files[0], "rules": rules, **shared,
@@ -3434,10 +3510,12 @@ def cmd_portals_sync(args):
         written.append(plan.place)
     elif plan.gives_up:
         print(f"{plan.place} stays as it is, and helen does not write it any more")
-    write_portals_lock(managed, {} if managed.source == HERE else {
+    write_portals_lock(managed, {"sources": plan.sources} if managed.source == HERE
+                       and plan.sources else {} if managed.source == HERE else {
         "commit": plan.commit,
         **({"version": plan.setup.version} if plan.setup.version else {}),
-        **compared(managed.lock, plan.at_locked_commit)}, plan.portals, plan.rules,
+        **compared(managed.lock, plan.at_locked_commit),
+        **({"sources": plan.sources} if plan.sources else {})}, plan.portals, plan.rules,
         [plan.place, *written])
     for link, skill in managed.target.links().items():
         if link.name in relinked and skill.is_dir():
@@ -3495,8 +3573,8 @@ def cmd_portals_decide(args):
     old = [path for path in lock["files"] if str(Path(path).parent) == folder]
     for path in sorted(set(old) - set(bases)):
         (top / path).unlink(missing_ok=True)
-    write_portals_lock(managed, {key: lock[key] for key in ("commit", "version", "updated")
-                                 if key in lock}, portals, rules,
+    write_portals_lock(managed, {key: lock[key] for key in ("commit", "version", "updated",
+                                                   "sources") if key in lock}, portals, rules,
                        [lock["agents"], *(path for path in lock["files"] if path not in old),
                         *bases])
     print(f"decided {name}: {args.choice}")
