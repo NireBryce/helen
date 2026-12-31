@@ -1798,6 +1798,37 @@ class ReadsLikeBash(unittest.TestCase):
                 self.assertFalse(command.words[1].sure)
 
 
+class InheritsFromReader(unittest.TestCase):
+    """A repository's own guards can inherit from `Reader`, and have attributes of their own."""
+
+    def test_a_subclass_can_count_its_groups(self):
+        git_guard = types.ModuleType("git_guard")
+        exec(compile((HOOKS / "git_guard.py").read_text(), "git_guard.py", "exec"),
+             git_guard.__dict__)
+
+        # From a hook of a repository that uses helen.
+        class CountingReader(git_guard.Reader):
+            def __init__(self, text):
+                super().__init__(text)
+                self.groups, self.opened = (), 0
+
+            def finish(self, operator):
+                super().finish(operator)
+                if operator == "(":
+                    self.opened += 1
+                    self.groups += (self.opened,)
+                elif operator == ")":
+                    self.groups = self.groups[:-1]
+
+        text = "one; (two; { three; }) | four"
+        reader = CountingReader(text)
+        read = [(command.raw, command.in_piped_group) for command in reader.read()]
+        self.assertEqual(read, [(command.raw, command.in_piped_group)
+                                for command in git_guard.Reader(text).read()])
+        self.assertEqual([raw for raw, piped in read if piped], ["two", "three"])
+        self.assertEqual((reader.groups, reader.opened), ((), 1))
+
+
 class ShellVars(unittest.TestCase):
     """shell_vars.py, which git-guard uses to follow a path the command
     assigns at its start. Wrong output there makes the guard check the

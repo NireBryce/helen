@@ -226,6 +226,8 @@ def substitutions(text):
 class Reader:
     """Splits a text into commands. It raises Unsure when the text has no end where the
     shell would look for one."""
+    # A repository's own guards can inherit from this class. A new attribute or method here
+    # breaks a subclass that uses its name for something else, so choose a specific name.
 
     until = float("inf")        # when the guard stops to read texts again; `decide` sets it
 
@@ -233,7 +235,7 @@ class Reader:
         self.text, self.position = text, 0
         self.commands, self.command, self.start = [], Command(), 0
         self.heredocs = []      # (command, the word that ends it, tabs allowed, quoted)
-        self.opened, self.closed = [], 0    # where the open groups start, and the last one did
+        self.open_groups, self.last_group = [], 0  # where those start, and the last ended one
         self.grouped = False    # a `(`, a loop or a condition is somewhere in the text
 
     def read(self):
@@ -280,7 +282,7 @@ class Reader:
         command.piped = operator in ("|", "|&")
         if command.piped and not command.words:
             # The end of a group or a loop: each command in it can print into the pipe.
-            for before in self.commands[self.closed:]:
+            for before in self.commands[self.last_group:]:
                 before.in_piped_group = True
         self.group(operator)
         self.command = Command()
@@ -300,9 +302,9 @@ class Reader:
     def group(self, sign):
         """Remember where a group or a loop starts and ends."""
         if sign in ("(", "{", "for", "while", "until", "if", "case", "select"):
-            self.opened.append(len(self.commands))
+            self.open_groups.append(len(self.commands))
         elif sign in (")", "}", "done", "fi", "esac"):
-            self.closed = self.opened.pop() if self.opened else 0
+            self.last_group = self.open_groups.pop() if self.open_groups else 0
 
     def redirect(self, sign):
         command = self.command
