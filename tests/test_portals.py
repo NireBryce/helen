@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from tests.test_docs import HELEN, load
 from tests.test_helen import ENV, Base, git, write
@@ -1106,6 +1107,93 @@ class LayeredExtensionTest(CompiledSkillBase):
                 ('skills = ["one"]\nextensions = { one = ["a.md", "a.md"] }', "each once")):
             with self.subTest(line=line):
                 self.configure_skills(line)
+                self.fails(message, "portals", "sync")
+
+
+UNITS = """\
+<!-- block:units.metric -->
+- Give each number its unit.
+<!-- /block:units.metric -->
+"""
+
+
+class OtherSourceTest(PortalsBase):
+    """A portal that comes from a repository that is not helen."""
+
+    TABLE = ('agents = ["about", "style", "units"]\ntrusted = ["them/theirs"]\n'
+             '[portals.units]\nsource = "them/theirs"\n')
+
+    def setUp(self):
+        super().setUp()
+        self.theirs = self.tmp / "theirs"
+        self.theirs.mkdir()
+        git(self.theirs, "init", "-q", "-b", "main")
+        write(self.theirs / "portals/units.md", UNITS)
+        self.commit_on("2026-01-05", self.theirs)
+        self.table(self.TABLE)
+
+    def run_(self, *args, **kwargs):
+        with mock.patch.dict(ENV, GIT_CONFIG_COUNT="1",
+                             GIT_CONFIG_KEY_0=f"url.{self.theirs}.insteadOf",
+                             GIT_CONFIG_VALUE_0="https://github.com/them/theirs"):
+            return super().run_(*args, **kwargs)
+
+    def change_units(self):
+        write(self.theirs / "portals/units.md", UNITS.replace("its unit", "a unit"))
+        self.commit_on("2026-03-01", self.theirs)
+
+    def test_two_sources(self):
+        self.sync()
+        self.assertIn("Give each number its unit.", self.agents())
+        self.assertIn("Work lands on main.", self.agents())
+        self.assertEqual((self.folder / "portals/shared/units.md").read_text(), UNITS)
+        self.assertEqual(self.lock()["sources"]["units"]["source"], "them/theirs")
+        self.check()
+        # At the commit of the lock file until --update.
+        self.change_units()
+        self.sync()
+        self.assertIn("its unit", self.agents())
+        self.sync("--update")
+        self.assertIn("a unit", self.agents())
+
+    def test_a_finding_for_each_and_decide_offline(self):
+        self.local("style.dates", OWN_DATES)
+        self.local("units.metric", "- Give units.\n")
+        self.sync()
+        self.commit_on("2026-02-01", self.repo)
+        self.change_units()
+        self.change_style(DATES, "- Write absolute dates, with the zone.\n")
+        said = self.sync("--update")
+        self.assertIn("them/theirs changed the text", said)
+        self.assertIn("theirs  them/theirs: portals/units.md, rule metric", said)
+        self.assertIn("helen changed the text", said)
+        os.rename(self.theirs, self.tmp / "away")
+        self.ok("portals", "decide", "units.metric", "take-helen")
+        self.ok("portals", "decide", "style.dates", "local")
+        self.assertIn("a unit", self.agents())
+        self.assertIn("sources", self.lock())
+        self.check()
+
+    def test_with_source_here(self):
+        write(self.repo / "portals/style.md", STYLE)
+        self.table('source = "here"\n' + self.TABLE)
+        self.sync()
+        self.assertIn('source=".helen/portals/shared/units.md"', self.agents())
+        self.assertIn('source="portals/style.md"', self.agents())
+        self.assertFalse((self.folder / "portals/shared/style.md").exists())
+        self.check()
+
+    def test_what_is_refused(self):
+        for table, message in (
+                (self.TABLE.replace('trusted = ["them/theirs"]\n', ""), "another owner"),
+                (self.TABLE.replace('source = "them/theirs"\n', 'ref = "x"\n'),
+                 "without a `source`"),
+                (self.TABLE.replace('source = "them/theirs"', 'source = "nope"'),
+                 'takes source = "owner/name"'),
+                (self.TABLE.replace('"units"]', '"units", "gone"]')
+                 + '[portals.gone]\nsource = "them/theirs"\n', "them/theirs has no portal gone")):
+            with self.subTest(message=message):
+                self.table(table)
                 self.fails(message, "portals", "sync")
 
 

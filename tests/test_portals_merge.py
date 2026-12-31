@@ -75,6 +75,9 @@ class Rules:
     def overrides(self):
         return {"style.dates": self.here}
 
+    def giver(self, name):
+        return "helen"
+
     def helen_text(self, name, rendered=False):
         return self.helen
 

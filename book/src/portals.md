@@ -143,6 +143,27 @@ compares the days.
 
 A decision holds until one of the two texts changes.
 
+## Take a portal from another repository
+
+A portal can come from a repository that is not helen, such as one that your organization shares.
+Give the portal its own `source`:
+
+```toml
+[portals]
+agents = ["about", "write-plainly", "team"]
+trusted = ["example/portals"]
+
+[portals.team]
+source = "example/portals"
+ref = "main"
+```
+
+That repository has `portals/team.md`, or `managed-files/portals/team.md`, with its rules marked
+as helen's are. `sync` copies it to `portals/shared/`, and the lock file names its commit. You
+replace and drop its rules, and get findings and decisions, as for helen's. `portals sync
+--update` moves to its newest commit. An owner other than that of your repository has to be in
+`trusted`, because an agent reads that text.
+
 ## Compile a skill with its extension
 
 An agent can skip the step of a skill that tells it to read your
@@ -231,7 +252,7 @@ The comparison with a build system and a merge stops in these places:
 
 - **A rule is the smallest unit of a merge.** A program cannot merge two versions of a
   sentence, so a person chooses between them.
-- **A merge has two parties**, helen and your repository.
+- **The merge of a rule has two parties**, your repository and the one that the portal is from.
 - **The order of the portals is the list `agents`.** helen does not work it out.
 - **helen does not read the meaning of a text.** The checks compare text.
 
