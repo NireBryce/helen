@@ -555,7 +555,9 @@ class ListTest(unittest.TestCase):
         result = subprocess.run(["python3", str(TOOL), "list"],
                                 capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
-        for path in ROOT.glob("plugins/*/skills/*/SKILL.md"):
+        paths = [path.resolve() for path in ROOT.glob("plugins/*/skills/*/SKILL.md")]
+        self.assertTrue(paths)
+        for path in paths:
             self.assertIn(str(path), result.stdout)
 
 

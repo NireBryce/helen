@@ -78,6 +78,19 @@ class StampTest(unittest.TestCase):
         self.assertEqual(self.run_("check"), "")
         self.assertEqual(self.run_("update"), "")
 
+    def test_a_skill_that_a_plugin_links_is_shared(self):
+        self.write(".agents/skills/two/scripts/run.py", "1\n")
+        link = self.repo / "plugins/plug/skills/two"
+        link.symlink_to("../../../.agents/skills/two")
+        self.commit()
+        self.git("update-ref", "refs/remotes/origin/experimental", "HEAD")
+        self.write(".agents/skills/two/scripts/run.py", "2\n")
+        self.assertIn(".agents/skills/two/scripts/run.py changed", self.run_("check", 1))
+
+    def test_a_skill_that_no_plugin_links_is_not_shared(self):
+        self.write(".agents/skills/own/scripts/run.py", "1\n")
+        self.assertEqual(self.run_("check"), "")
+
     def test_another_shared_file_changed(self):
         self.write("managed-files/hooks/guard/guard.sh", "x\n")
         self.assertIn("managed-files/hooks/guard/guard.sh changed", self.run_("check", 1))

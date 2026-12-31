@@ -94,9 +94,10 @@ repository that needed it.
    version. A claim you cannot run goes in the PR as not run. Trying the
    mistakes a claim warns about also shows traps the old text missed.
 
-5. **Write the shared skill** in the plugin for the tool it is about, as
-   `AGENTS.md` says: first step reads the extension, no repository's names, no
-   incident history. Link it from `.agents/skills/<name>`. A new plugin needs a
+5. **Write the shared skill** in `.agents/skills/<name>/`, as `AGENTS.md`
+   says: first step reads the extension, no repository's names, no
+   incident history. Link it from the plugin for the tool it is about:
+   `ln -s ../../../.agents/skills/<name> plugins/<plugin>/skills/<name>`. A new plugin needs a
    `plugin.json`, an entry in `.claude-plugin/marketplace.json`, a section in
    `book/src/skills.md` and a row in `README.md`. Add the skill to
    `book/src/skills.md`, in the table of its plugin, and its settings below.
@@ -304,5 +305,5 @@ repository that needed it.
   as a citation of one of its lessons. Put it in the extension, and have the
   check read the extension too.
 
-_Version: 3_
+_Version: 4_
 _Last modified: 2026-12-31_

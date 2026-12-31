@@ -12,7 +12,7 @@ _Last modified: 2026-12-28_
 
 This page has pairs of passages. The first of each pair is what an agent wrote, and the
 second is the same passage in plain prose. Read it when a problem in the table of the
-skill [`plain-prose`](../../plugins/docs-hygiene/skills/plain-prose/SKILL.md) is not
+skill [`plain-prose`](../../.agents/skills/plain-prose/SKILL.md) is not
 clear. The passages are from the docs, issues and pull requests of helen, factcheck and
 nixos-configs.
 

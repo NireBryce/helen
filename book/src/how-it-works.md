@@ -20,7 +20,7 @@ that you write yourself:
 ```text
 helen                                    your repository
 -----                                    ---------------
-plugins/<plugin>/skills/<name>/  ----->  .helen/skills/remote/<name>/         an exact copy
+.agents/skills/<name>/           ----->  .helen/skills/remote/<name>/         an exact copy
                                          .helen/skills/extensions/<name>.md   yours
                                          .helen/skills/local/<name>/          yours
 managed-files/

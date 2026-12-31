@@ -11,8 +11,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SKILLS = ROOT / "plugins/agent-workflow/skills"
-DOCS = ROOT / "plugins/docs-hygiene/skills"
+SKILLS = DOCS = ROOT / ".agents/skills"
 SHIP = SKILLS / "ship/scripts/ship.py"
 READ_HANDOFF = SKILLS / "handoff/scripts/read_handoff.py"
 STOP_HOOKS = [ROOT / "managed-files/hooks/choices-reminder/choices-reminder-stop.py",
@@ -25,7 +24,7 @@ SHARED = {"visible": [SHIP, READ_HANDOFF,
                          SKILLS / "propose-issue/scripts/check_draft.py",
                          SKILLS / "repo-status/scripts/repo_status.py",
                          SKILLS / "use-a-worktree/scripts/worktree.py",
-                         ROOT / "plugins/nix-flakes/skills/new-flake-input/scripts/"
+                         SKILLS / "new-flake-input/scripts/"
                                 "lock_changes.py",
                          DOCS / "docs-audit-all/scripts/docscope.py",
                          DOCS / "wiki-concepts/scripts/concepts.py",
@@ -90,7 +89,7 @@ class CopiesTest(unittest.TestCase):
     def test_every_script_that_has_a_copy_is_listed(self):
         for function, paths in SHARED.items():
             holders = [path for path
-                       in [*ROOT.glob("plugins/*/skills/*/scripts/*.py"),
+                       in [*SKILLS.glob("*/scripts/*.py"),
                            *ROOT.glob("managed-files/hooks/*/*.py")]
                        if copy_of(function, source_of(path))]
             self.assertEqual(sorted(holders), sorted(paths))

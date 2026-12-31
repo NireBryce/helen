@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SCRIPT = ROOT / "plugins/docs-hygiene/skills/plain-prose/scripts/comments.py"
+SCRIPT = ROOT / ".agents/skills/plain-prose/scripts/comments.py"
 ENV = dict(os.environ, GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
 PYTHON = '''"""Module doc,
 second line."""

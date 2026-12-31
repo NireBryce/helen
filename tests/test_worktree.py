@@ -15,7 +15,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-WT = (ROOT / 'plugins/agent-workflow/skills/use-a-worktree'
+WT = (ROOT / '.agents/skills/use-a-worktree'
       / 'scripts/worktree.py')
 
 # Answers the REST path for a branch's pull requests from $FAKE_PRS

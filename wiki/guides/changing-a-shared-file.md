@@ -40,7 +40,7 @@ helen is public. Do not write the names of your machines, accounts or networks i
 To change a file in helen, and test it in your repository before the merge:
 
 1. Create a worktree with a new branch in your helen checkout.
-2. Change the file there. Skills are in `plugins/<plugin>/skills/<name>/`. The other
+2. Change the file there. Skills are in `.agents/skills/<name>/`. The other
    files are in `managed-files/`, in `actions/workflows/`, `templates/`, `hooks/`, `rules/` and
    `checks/`.
    Follow helen's [`AGENTS.md`](../../AGENTS.md).

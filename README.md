@@ -40,7 +40,8 @@ is added when more than one repo would use it.
 
 ## What it has
 
-helen groups its skills into plugins, one for each kind of work:
+helen's skills are in [.agents/skills/](.agents/skills/). helen groups them into plugins,
+one for each kind of work, and each plugin in `plugins/` holds links to its skills:
 
 | Plugin | For |
 | --- | --- |

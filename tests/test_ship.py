@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SCRIPT = ROOT / "plugins/agent-workflow/skills/ship/scripts/ship.py"
+SCRIPT = ROOT / ".agents/skills/ship/scripts/ship.py"
 BRANCH = "feat/thing"
 # Answers from state.json, and logs each request that changes something. A
 # merge moves the base branch of the bare repository to a new commit.

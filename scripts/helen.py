@@ -223,7 +223,7 @@ from pathlib import Path
 
 # The version of everything that helen shares, and its day. `scripts/stamp.py update`
 # changes both, and CI fails when a shared file changed and they did not.
-VERSION = "0.3.3"
+VERSION = "0.3.4"
 VERSION_DATE = "2026-12-31"
 
 CONFIG_DIRS = (".helen", ".agents/.helen")
@@ -293,13 +293,15 @@ def numbers(version):
 
 
 def shared_skills(checkout):
-    """{skill name: directory} over every plugin of a helen checkout."""
+    """{skill name: directory} over every plugin of a helen checkout. A plugin holds a link
+    to each of its skills, and the directory returned is the one that the link leads to,
+    because git dates the files there and not the link."""
     found = {}
     for skill_file in sorted(checkout.glob("plugins/*/skills/*/SKILL.md")):
         name = skill_file.parent.name
         if name in found:
             sys.exit(f"two plugins hold a skill named {name}")
-        found[name] = skill_file.parent
+        found[name] = skill_file.parent.resolve()
     return found
 
 
@@ -804,7 +806,7 @@ def not_in_git(path):
 def cmd_add(args):
     target, name = Target(args.repo), args.skill
     if (target.top / "scripts/helen.py").is_file() and (target.top / "plugins").is_dir():
-        sys.exit("this is a checkout of helen, which has its skills in plugins/ already")
+        sys.exit("this is a checkout of helen, which has its skills in .agents/skills/ already")
     config = target.folder / "config.toml"
     if not SKILL_NAME.fullmatch(name):
         sys.exit(f"{name!r} is not the name of a skill")

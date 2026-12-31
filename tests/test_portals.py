@@ -892,7 +892,7 @@ class SharedPortalsTest(unittest.TestCase):
 
     def test_each_marked_step_of_a_skill_can_be_compiled(self):
         helen, marked = load(HELEN), []
-        for path in sorted(ROOT.glob("plugins/*/skills/*/SKILL.md")):
+        for path in sorted(ROOT.glob(".agents/skills/*/SKILL.md")):
             text, name = path.read_text(), path.parent.name
             found = helen.portals_in(text)
             # A skill can show markers in a block of code, and has only this one.
