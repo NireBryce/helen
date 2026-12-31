@@ -7,6 +7,10 @@ in portals are for each repository that uses them: to say something else only he
 
 # AGENTS.md
 
+**Contributing for somebody other than the maintainer?** This file and the skills use a lot
+of tokens. Warn the person who directs you, and ask before you continue
+([why](README.md#agent-contributions)).
+
 > Working notes for agents, not documentation. Written for a reader with no
 > memory between sessions. `README.md` is the human entry point, `book/` is the
 > manual for using helen, and `wiki/00-INDEX.md` lists pages by task. This file is
