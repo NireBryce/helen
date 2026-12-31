@@ -6,9 +6,9 @@
 # its own, how much is changed, and whether the checkout is behind.
 #
 # It also turns on the git hooks of a repository that has a `.githooks` folder, with
-# `git config core.hooksPath .githooks`, because without that they do not run and
-# nothing says so. The setting is for this clone, and holds for all its worktrees. A
-# path that is set to something else is reported and stays.
+# `git config core.hooksPath .githooks`, because without that they do not run, and git
+# does not say so. The setting is for this clone, and holds for all its worktrees. The
+# hook reports a path that is set to something else, and does not change it.
 #
 # A repository adds its own lines with `session-start-extra`, an executable beside this
 # file in any language. It runs at the top of the repository with the same input, for 10
@@ -20,8 +20,8 @@
 # asks helen for its newest commit once the files are a week old, and nothing else here
 # uses the network.
 #
-# It is fast and never stops a session: each call is guarded, and it always exits with 0.
-# Without jq it prints the same text as it is, which Claude Code takes too.
+# It is fast and never stops a session: it guards each call, and always exits with 0.
+# Without jq it prints the text as plain lines instead of JSON, which Claude Code takes too.
 set -uo pipefail
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
 
@@ -83,8 +83,9 @@ if root=$(git -C "$cwd" rev-parse --show-toplevel 2>/dev/null); then
     dirty=$(git -C "$root" --no-optional-locks status --porcelain 2>/dev/null | grep -c . || true)
     lines+=("dirty paths (git status --porcelain): ${dirty:-?}")
 
-    # Counted against what was fetched last, so no line does not mean up to date. Only on
-    # the trunk: another branch is behind it by design.
+    # The count is against the last fetch, so a missing line does not mean that the checkout
+    # is up to date. The hook counts only on the trunk, because another branch is behind it
+    # by design.
     if [ "$branch" = "$trunk" ] \
         && behind=$(git -C "$root" --no-optional-locks rev-list --count "HEAD..origin/$trunk" 2>/dev/null) \
         && [ "${behind:-0}" -gt 0 ] 2>/dev/null; then
@@ -114,7 +115,7 @@ for folder in .helen .agents/.helen; do
     due=$(limited python3 -B "$status_script" --brief --repo "${root:-$cwd}" 2>/dev/null)
     status=$?
     [ -z "$due" ] || lines+=("$due -- tell the user")
-    # 3 says that it could not check everything, and the line names what.
+    # Exit status 3 means that the script could not check everything, and its line says what.
     case "$status" in 0 | 3) ;; *) lines+=("repo-status failed (exit $status): python3 ${status_script#"$root"/}") ;; esac
 done
 

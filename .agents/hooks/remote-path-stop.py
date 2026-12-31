@@ -16,8 +16,8 @@ own. In any other case it does nothing, so it cannot loop.
 Claude Code gives the last reply to the hook as `last_assistant_message`, also when it is not in
 the transcript yet (seen in 2.1.332, on 2026-12-29).
 
-The hook `git-guard` checks the commands that the agent runs itself. This one reads only
-text. It is a reminder and not a gate: when it cannot read its input, it does nothing.
+The hook `git-guard` checks the commands that the agent runs itself. This hook reads only the
+text of replies. It is a reminder and not a gate: when it cannot read its input, it does nothing.
 """
 import json
 import os
@@ -26,21 +26,22 @@ import sys
 
 # One word of a shell command. A part in quotes can have spaces, as in '/a b'.
 WORD = r"""(?:'[^']*'|"[^"]*"|[^\s`|;&'"])+"""
-# The options before `remote`, the name of the remote, and something with the signs of a
-# URL, or a variable. Without one, the text only mentions the command.
+# COMMAND matches the options before `remote`, the name of the remote, and then a variable or
+# a word with the signs of a URL. A text without those only mentions the command.
 COMMAND = re.compile(
     r"\bgit(?P<options>(?:[ \t]+-" + WORD
     + r"(?:[ \t]+(?!-|remote[ \t]+set-url\b)" + WORD + r")?)*)"
     r"[ \t]+remote[ \t]+set-url(?:[ \t]+--?[a-z]+)*[ \t]+['\"]?\w[\w./-]*['\"]?[ \t]+"
     r"(?=" + WORD + r")['\"]?(?:(?P<variable>\$)|[^\s`'\"]*[:/])")
-# `<` is for a placeholder, as in `-C <repo>`. Another variable than HOME can be empty, and git
-# then takes the folder of the terminal.
+# A `<` starts a placeholder, as in `-C <repo>`. HOME is the only variable that counts here,
+# because another one can be empty, and git then acts on the folder of the terminal.
 FULL_PATH = re.compile(
     r"""(?:^|\s)(?:-C[ \t]+|--git-dir[= \t]+)['"]?"""
     r"(?:/|~(?=/|\s|$)|(?:\$HOME|\$\{HOME\})(?=['\"]?(?:/|\s|$))"
     r"|<)")
-# The shell stops at `${repo:?}` when the variable is empty. This is for a line of a script, where
-# the URL is a variable too. A terminal can still have the variable from earlier work.
+# The shell stops at `${repo:?}` when the variable is empty. It counts only in a line of a
+# script, where the URL is a variable too. With a URL that is written out, it does not count,
+# because a terminal can still have the variable from earlier work.
 CHECKED_VARIABLE = re.compile(
     r"""(?:^|\s)(?:-C[ \t]+|--git-dir[= \t]+)['"]?\$\{(?!(?:OLD)?PWD\b)\w+:\?""")
 # Claude Code writes the message of a hook that stops a turn as an entry of the user.
@@ -74,9 +75,10 @@ def blocks_of(entry):
 
 
 def last_turn(entries):
-    """What came after the last message of the user. The results of tools are entries of
-    the user too, and have no text. The text of a skill that the agent loads is one with
-    text, and `sourceToolUseID` says that a tool put it there."""
+    """What came after the last message of the user. In the transcript, the results of tools
+    are also entries of type user, and they have no text. The entry with the text of a skill
+    that the agent loads does have text, and its `sourceToolUseID` shows that a tool put it
+    there."""
     start = 0
     for index, entry in enumerate(entries):
         if entry.get("type") == "user" and not entry.get("sourceToolUseID") \
@@ -94,8 +96,9 @@ def lacks_path(text):
 
 
 def stopped_by_others(entries):
-    """Whether other hooks have stopped this turn, and this one has not. After it asks, its own
-    message is the newest entry of the user, so it cannot take the turn for a new one."""
+    """Whether other hooks have stopped this turn, and this one has not. After this hook asks,
+    its own message is an entry of the user, and the function does not take that entry for the
+    start of a new turn."""
     messages = []
     for entry in entries:
         texts = [str(block.get("text", "")) for block in blocks_of(entry)

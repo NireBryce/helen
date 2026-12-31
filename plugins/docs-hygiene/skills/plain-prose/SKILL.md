@@ -1,7 +1,7 @@
 ---
 name: plain-prose
 description: Rewrites sentences in docs, skills, comments and messages so that a reader understands them on the first read, without changing what they say.
-when_to_use: Having written or rewritten a doc, a wiki page, a skill, an issue or a pull request body, before committing or sending it. Also when asked to make text plainer, or to lint prose that is mannered, indirect, unclear or sounds like an LLM.
+when_to_use: Having written or rewritten a doc, a wiki page, a skill, a code comment, an issue or a pull request body, before committing or sending it. Also when asked to make text plainer, or to lint prose that is mannered, indirect, unclear or sounds like an LLM.
 ---
 
 # Writing plain prose
@@ -13,7 +13,7 @@ when_to_use: Having written or rewritten a doc, a wiki page, a skill, an issue o
 Use this skill in two cases:
 
 - **You wrote text that other people or agents will read**, such as a doc, a wiki page, a
-  skill, an issue, a pull request body or a long comment. Follow the steps before you commit
+  skill, a code comment, an issue or a pull request body. Follow the steps before you commit
   or send it.
 - **The user asks you to improve text that exists**: to make it plainer, or to lint it for
   mannered, indirect or unclear wording. That rewrite is then the whole task.
@@ -178,5 +178,5 @@ yourself and compare the meaning, because an agent does not always report where 
 - **`comments.py` exits with 1.** It names the files that it could not read. Read the comments in those
   files yourself.
 
-_Version: 2_
-_Last modified: 2026-12-28_
+_Version: 3_
+_Last modified: 2026-12-31_

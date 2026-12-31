@@ -7,8 +7,8 @@ report without the list looks the same whether there were no choices or the agen
 
 When a turn edited a file or ran a command that changes something, and no text in it
 contains "Choices I made", the hook stops the agent once and asks for the list. The agent
-adds it, or ends the turn again as it is. The second time `stop_hook_active` is set, and
-the hook does nothing, so it cannot loop.
+adds it, or ends the turn again as it is. The second time, `stop_hook_active` is set in the
+input, and the hook does nothing, so it cannot loop.
 
 A turn is everything after the last message of the user. `git commit`, `push`, `merge`,
 `rebase` and `cherry-pick`, the `gh` commands that write to an issue or a pull request,
@@ -35,9 +35,9 @@ CHANGES = re.compile("|".join([
     r"|gh\s+api\b(?![^|;&\n]*\s(?:-X|--method)[\s=]*GET\b)"
     r"(?=[^|;&\n]*\s(?:-X|--method\b|-[fF]\b|--(?:raw-)?field\b|--input\b))"
     r"|ship\.py\s+(?:open|land)\b"
-    # The option can come after others, and a suffix can follow it, as in `-i.bak`.
+    # The `-i` of sed can come after other options, and a suffix can follow it, as in `-i.bak`.
     r"|sed(?:[ \t]+" + WORD + r")*?[ \t]+(?:-[nErsuz]*i|--in-place\b)"
-    # With one of these as its only target, it writes no file.
+    # `tee` writes no file when one of these is its only target.
     r"|tee(?!\s+(?:-\S+\s+)*/dev/(?:stderr|stdout|tty|null)\s*(?:$|[|;&)\n]))\s)",
     *(r"(?:^|[^\w-])" + r"\s+(?:\w+=\S+\s+)*".join(map(re.escape, command.split()))
       + r"(?![\w-])" for command in CHANGING_COMMANDS if command.split())]))
@@ -69,9 +69,10 @@ def blocks_of(entry):
 
 
 def last_turn(entries):
-    """What came after the last message of the user. The results of tools are entries of
-    the user too, and have no text. The text of a skill that the agent loads is one with
-    text, and `sourceToolUseID` says that a tool put it there."""
+    """What came after the last message of the user. In the transcript, the results of tools
+    are also entries of type user, and they have no text. The entry with the text of a skill
+    that the agent loads does have text, and its `sourceToolUseID` shows that a tool put it
+    there."""
     start = 0
     for index, entry in enumerate(entries):
         if entry.get("type") == "user" and not entry.get("sourceToolUseID") \

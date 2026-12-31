@@ -2,48 +2,52 @@
 #: path: .agents/hooks/git_guard.py
 #: trunks = "main"
 """Decide about one shell command, for git-guard-pretooluse.sh, whose header says what the
-hook does and for whom.
+hook stops and what it asks about.
 
   git_guard.py < input of a PreToolUse hook     prints the answer of the hook, or nothing
 
 It reads the command as the shell does: quotes, escapes, comments, heredocs, separators
 (`read_commands`). It does not run any part of it. Then it goes through three steps:
 
-1. SORT each command (`sort_commands`):
-   - git, with words that are certain, is checked word by word;
-   - a command that only prints or searches, such as `grep` or `echo`, is data. What it
-     says about git is no git command. When the same command line also has something that
-     could run it, such as `| bash`, it is read as code after all;
-   - every other command can do anything, such as `bash -c "..."`, `xargs` or a script. Its
-     text is searched for git commands (`read_text`), and never counts as certain. A search
-     cannot tell where a quoted word ends, so the text is also read as the shell reads it
-     (`shell_steps`), for the git commands with a word that is empty or has a space.
+1. SORT each command (`Line`). A word is certain when its text is what the program gets,
+   which is not so for a variable or a glob.
+   - The script checks a git command whose words are certain word by word.
+   - It treats a command that only prints or searches, such as `grep` or `echo`, as data:
+     git in its words is no git command. When the same command line also has something
+     that could run the data, such as `| bash`, it reads the data as code after all.
+   - Every other command, such as `bash -c "..."`, `xargs` or a script, can do anything.
+     The script searches its text for git commands (`read_text`), and never counts them as
+     certain. That search cannot tell where a quoted word ends, so `shell_steps` also
+     reads the text as the shell does, to find the git commands with a word that is empty
+     or has a space.
 
 2. FOLLOW the git commands in their order (`Walk`), with the folder of each. For one that
    discards something, `git status` says whether there is something to lose:
-   - there is: a deny, with the paths. An ask has no effect under `--permission-mode auto`,
-     and a deny reaches the agent in every mode;
-   - there is not, and every command is one that this script understands: no answer;
-   - it cannot be sure: an ask. This is so for a folder in a variable, a subshell, a loop,
-     a pipe, a redirect, or an unknown program beside the git command.
-   The status is from before the command (§22 in helen's lessons). So the files of a stash
-   that the same command restores first count as changes too, and a `reset` after a
-   `switch` is about the commits of the other branch.
+   - When there is, the answer is a deny that lists the paths. It is not an ask, because an
+     ask has no effect under `--permission-mode auto`, and a deny reaches the agent in every
+     mode.
+   - When there is not, and the script understands every command, it gives no answer.
+   - When the script cannot be sure, the answer is an ask. It cannot be sure with a folder in
+     a variable, a subshell, a loop, a pipe, a redirect, or an unknown program beside the git
+     command.
+   `git status` describes the tree from before the command runs (§22 in helen's lessons). So
+   `Walk` also counts the files of a stash that the same command restores first, and it
+   judges a `reset` after a `switch` by the commits of the branch that was switched to.
 
-3. ASK about what no status can settle (`ASKS`), such as a forced push. An ask has each reason
-   that there is, because the person sees only that.
+3. ASK about the commands that `git status` cannot judge (`ASKS`), such as a forced push.
+   The ask gives every reason, because the person sees only the text of the ask.
 
 Before these steps it denies a `git remote set-url` that does not name its repository with
 a full path (`unnamed_repository`), whatever the state of the tree (§30 in helen's lessons).
-When it is only in the text of another program, it asks after step 2, together with what
-step 3 finds.
+When the `set-url` is only in the text of another program, the script asks instead, after
+step 2, and adds the reasons of step 3.
 
-A deny wins over an ask. `stash push` is in neither list, because it moves work and does not
-drop it, and neither is `checkout <word>` when the word is a commit: git carries local
-changes over, or refuses.
+A deny wins over an ask. `stash push` is neither denied nor asked about, because it moves work
+and does not drop it. Neither is `checkout <word>` when the word is a commit, because git then
+carries local changes over, or refuses.
 
-It has to run with an old Python too, such as 3.9 of macOS: a guard that does not start
-checks nothing.
+The script also has to run with an old Python, such as the 3.9 of macOS, because a guard that
+does not start checks nothing.
 """
 import json
 import os
@@ -55,13 +59,15 @@ import time
 
 TRUNKS = "@trunks@".split()
 # Claude Code stops the hook after the seconds in its settings, and then runs the command
-# without a check. So ask before that (§23 in helen's lessons).
+# without a check (§23 in helen's lessons). So after this many seconds the guard stops
+# calling git, and asks.
 TIME_LIMIT = 20
-# Seconds until the hook has to answer. The program that runs it stops it after 30, and then
-# runs the command without an answer.
+# The program that runs the hook stops it after 30 seconds, and then runs the command without
+# an answer. So an alarm makes the script answer after this many seconds.
 ANSWER_LIMIT = 25
 SHOWN = 20
-# git acts on the repository that these name, and not on the one of the folder.
+# When one of these is set, git acts on the repository that it names, and not on the one of
+# the folder.
 REPOSITORY_VARIABLES = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE")
 
 
@@ -72,8 +78,8 @@ class Unsure(Exception):
 # ---- reading a command as the shell does --------------------------------
 
 class Word:
-    """A word as the program gets it. `sure` is false when only the shell knows it, as for
-    a variable or a glob."""
+    """A word as the program gets it. `sure` is false when only the shell knows the text, as
+    for a variable or a glob."""
 
     def __init__(self, text, sure=True):
         self.text, self.sure = text, sure
@@ -96,9 +102,9 @@ class Command:
 
 
 OPERATOR = re.compile(r"&&|\|\||;;&?|;&|\|&|[;|()\n]|&(?!>)")
-# A number or `{name}` in front of the sign is the file that it is about.
+# A number or `{name}` in front of a redirect sign names the file descriptor that is redirected.
 REDIRECT = re.compile(r"&>>?|(?:\d+|\{[A-Za-z_]\w*\})?(?:<<<|<<-?|<>|<&|>>|>\||>&|<(?!\()|>(?!\())")
-# Words that come before a command, or around several.
+# Words of the shell that come before a command, or around several commands.
 RESERVED = {"{", "}", "!", "if", "then", "elif", "else", "fi", "while", "until", "do", "done"}
 BRACES = re.compile(r"\{[^{}]*(?:,|\.\.)[^{}]*\}")
 ASSIGNMENT = re.compile(r"[A-Za-z_]\w*(?:\[[^\]]*\])?\+?=")
@@ -124,7 +130,8 @@ QUOTED_TEXT = re.compile(
 
 def quoted_text(text, position):
     """(the text, the place after it) of a `$(cat <<'EOF' ... EOF )`, or None when it is
-    something else. In double quotes it is only its text, as in the message of a commit."""
+    something else. Inside double quotes, such a substitution stands for its text only, as in
+    the message of a commit."""
     opener = QUOTED_TEXT.match(text, position)
     if not opener:
         return None
@@ -135,7 +142,7 @@ def quoted_text(text, position):
 
 
 def after_single_quote(text, position):
-    """The place after the quote that ends what is open at `position`. In `$'...'` a
+    """The place after the quote that ends the quoted part at `position`. In `$'...'` a
     backslash protects a quote."""
     escapes = text[max(0, position - 2):position] == "$'"
     while position < len(text):
@@ -229,14 +236,14 @@ class Reader:
     # A repository's own guards can inherit from this class. A new attribute or method here
     # breaks a subclass that uses its name for something else, so choose a specific name.
 
-    until = float("inf")        # when the guard stops to read texts again; `decide` sets it
+    until = float("inf")        # no text is read again after this; `decide` sets it
 
     def __init__(self, text):
         self.text, self.position = text, 0
         self.commands, self.command, self.start = [], Command(), 0
         self.heredocs = []      # (command, the word that ends it, tabs allowed, quoted)
-        self.open_groups, self.last_group = [], 0  # where those start, and the last ended one
-        self.grouped = False    # a `(`, a loop or a condition is somewhere in the text
+        self.open_groups, self.last_group = [], 0  # starts of the open and last ended group
+        self.grouped = False    # whether the text has a `(`, a loop or a condition
 
     def read(self):
         text = self.text
@@ -325,7 +332,8 @@ class Reader:
         for command, end, tabs, quoted in self.heredocs:
             body, self.position = heredoc(self.text, self.position, end, tabs)
             command.data.append(body)
-            # With a plain word at its start, the shell runs what is in `$(...)`.
+            # When the word that ends the heredoc has no quotes, the shell runs each `$(...)`
+            # in the body.
             if not quoted and re.search(r"\$\(|`", body):
                 command.code.append(body)
                 command.parts[body] = substitutions(body)
@@ -334,7 +342,7 @@ class Reader:
     def word(self):
         """The next word."""
         text, start = self.text, self.position
-        found, bare, sure = [], [], True        # `bare` is what no quote protects
+        found, bare, sure = [], [], True        # `bare`: not in quotes
         while self.position < len(text):
             sign = text[self.position]
             if text.startswith(("<(", ">("), self.position):
@@ -362,7 +370,7 @@ class Reader:
                 bare.append("_")
                 self.position, sure = end, False
             elif text.startswith('$"', self.position):
-                # The same text in the language of the user.
+                # `$"..."` is the text translated into the language of the user.
                 self.position, sure = self.position + 1, False
             elif sign == '"':
                 part, certain = self.double_quoted()
@@ -458,7 +466,7 @@ class Git:
 
     def __init__(self, words, sure=True, quoted=False):
         self.folder, self.options, self.sure = None, [], sure
-        self.quoted = quoted        # in a text, and read with its quotes
+        self.quoted = quoted        # found in a text read with its quotes
         position = 0
         while position < len(words) and words[position].text.startswith("-"):
             option = words[position]
@@ -504,7 +512,7 @@ class Git:
 def is_forced(git):
     """-f or --force. --force-with-lease and --force-if-includes are other options: they
     refuse to overwrite what this clone has not seen."""
-    # What follows `b` in a group is the name of the new branch.
+    # In a group of letters such as `-bfix`, what follows `b` is the name of the new branch.
     return any(flag == "--force" or (
         "--force".startswith(flag) and len(flag) > 2 and git.name != "push")
         or (not flag.startswith("--") and "f" in re.split("[bBcC]", flag[1:])[0])
@@ -528,8 +536,8 @@ def operands(git, with_value=()):
 
 
 def one_operand(git):
-    """The one word that is not an option, or "". When there are more, or it comes after a
-    `--`, they are paths."""
+    """The one word that is not an option, or "". When there are more words, or a word comes
+    after a `--`, those words are paths."""
     before, after, _ = operands(git)
     return before[0].text if len(before) == 1 and not after else ""
 
@@ -544,8 +552,8 @@ class Discard:
 
     def __init__(self, lost, paths=None, source=None, side=False, lone=False):
         self.lost, self.paths, self.source = lost, paths, source
-        self.side = side        # it takes one side of a conflict
-        self.lone = lone        # one word, which is a branch when it is a commit
+        self.side = side        # whether it takes one side of a conflict
+        self.lone = lone        # one word: a switch if it names a commit, else a path
 
 
 def discard_of(git, folder):
@@ -557,7 +565,7 @@ def discard_of(git, folder):
 
 
 def of_reset(git, _folder):
-    # `--h` is `--hard` or `--help`, and git takes neither.
+    # `--h` can be `--hard` or `--help`, so git refuses it.
     hard = any("--hard".startswith(flag) and len(flag) > 3 for flag in git.flags())
     return Discard("tracked") if hard else None
 
@@ -586,7 +594,7 @@ def of_checkout(git, _folder):
 
 
 def of_restore(git, _folder):
-    """It writes files unless --staged is given without --worktree."""
+    """`git restore` writes files unless --staged is given without --worktree."""
     source, paths, staged, worktree, whole = None, [], False, False, False
     words = iter(git.words)
     for word in words:
@@ -602,7 +610,7 @@ def of_restore(git, _folder):
             staged, worktree = staged or text == "--staged", worktree or text == "--worktree"
             whole = whole or text.startswith("--pathspec-from-file=")
         elif text.startswith("-") and len(text) > 1:
-            # What follows `s` in a group is the source.
+            # In a group of letters, what follows `s` is the source.
             letters, has_source, value = text[1:].partition("s")
             staged, worktree = staged or "S" in letters, worktree or "W" in letters
             if has_source:
@@ -630,12 +638,13 @@ def of_clean(git, _folder):
         return None
     lost = "ignored" if git.has("x") else "only ignored" if git.has("X") else "untracked"
     before, after, _ = operands(git)
-    # What the pattern of -e keeps is not known here.
+    # The guard does not work out which files a pattern of -e keeps, so then the whole tree counts.
     return Discard(lost, None if git.has("e", "--exclude") else before + after)
 
 
 def of_mv(git, folder):
-    """With -f it replaces what is where the files go. What moves keeps its changes."""
+    """`git mv -f` replaces the files at the destination. The files that move keep their
+    changes."""
     if not is_forced(git) or git.has("n") or "--dry-run" in git.args:
         return None
     before, after, _ = operands(git)
@@ -682,9 +691,10 @@ def deletes_on_remote(git):
         re.match(r"\+?:[A-Za-z]", arg) for arg in git.args))
 
 
-# (whether a git command is one, the same for a text that is no certain git command, the
-# reason). A pattern is for git through a variable or in the text of another program, and
-# a list of patterns has to match as a whole. The first that fits is the answer.
+# Each entry is (a test of a certain git command, patterns for a text that is no certain git
+# command, the reason). The patterns are for git through a variable or in the text of another
+# program, and all patterns of a list have to match. `reasons_to_ask` takes the reason of each
+# entry that fits.
 FORCE = r"(?:^|\s)(?:-[a-zA-Z]*f[a-zA-Z]*|--force)(?=\s|$)"
 ASKS = (
     (lambda git: git.name == "read-tree" and git.has("u", "--update"),
@@ -730,8 +740,9 @@ ASKS = (
      [r"\bstash\b", r"\b(?:drop|clear)\b"],
      "This permanently discards stashed changes with no undo. Confirm the stash isn't still "
      "needed."),
-    # A status has denied it already when it would discard a change. A dot asks with
-    # --staged too, which only unstages: one ask too many is the safe direction.
+    # When the restore would discard a change, `git status` has led to a deny already. A dot
+    # asks with --staged too, which only unstages, because one ask too many does less harm
+    # than one too few.
     (lambda git: git.name == "restore" and (
         "." in git.args or git.has("wW", "--worktree")
         or any(arg.startswith("--pathspec-from-file") for arg in git.args)),
@@ -757,13 +768,13 @@ ASKS = (
 
 def unnamed_repository(git):
     """Whether a command gives a remote a new URL without a full path to the repository. A
-    `cd` before it does not count: the command alone, pasted into another terminal, changes
-    the repository of that terminal."""
+    `cd` before it does not count, because the command alone, pasted into another terminal,
+    changes the repository of that terminal."""
     words = [arg for arg in git.args if not arg.startswith("-")]
     if git.name != "remote" or words[:1] != ["set-url"]:
         return False
     given = [git.folder] if git.folder else []
-    # `options` has the value of an option before the option.
+    # In `git.options`, the value of an option comes before the option.
     given += [value for value, option in zip(git.options, git.options[1:])
               if option.text in ("-C", "--git-dir")]
     given += [Word(option.text.split("=", 1)[1], option.sure) for option in git.options
@@ -812,15 +823,16 @@ SEPARATORS = re.compile(r"&&|\|\||[;|\n]")
 
 def git_in_text(before, *with_value):
     """A pattern for a git command in a text. `with_value` are the options that can have a
-    value after a space. A value that starts with a hyphen counts as an option: a pattern
-    that can read a text in two ways takes too long on a long one."""
+    value after a space. A value that starts with a hyphen counts as an option, because a
+    regular expression that can read a text in two ways takes too long on a long text."""
     after_one = "|".join(rf"(?<=\s{option})" for option in with_value)
     return re.compile(rf"(?:^|{before})git((?:\s+-\S+|(?:{after_one})\s+[^-\s]\S*)*"
                       r"\s+[a-z][^;&|()<>]*)")
 
 
 GIT_IN_TEXT = git_in_text(r"[^\w-]", "-C", "-c")
-# Only for `git remote set-url`: more options, and not the end of a name such as `.git`.
+# This pattern is only for `git remote set-url`. It knows more options, and does not match the
+# end of a name such as `.git`.
 URL_IN_TEXT = git_in_text(r"[^\w.-]", "-C", "-c", "--git-dir", "--work-tree", "--namespace",
                           "--config-env")
 JOINED = re.compile(r"(?<!\\)((?:\\\\)*)\\\n")
@@ -855,29 +867,33 @@ def text_words(text):
     return [Word(word, bool(LITERAL.fullmatch(word))) for word in words if word]
 
 
-# So many words `git` in one command are looked at. Each one reads the rest of the command.
+# The guard looks at this many words `git` in one command at most, because for each one it
+# reads the rest of the command.
 MOST_GITS = 50
-# So often the guard goes on after a line that it cannot read. Each time reads the rest.
+# The guard goes on after a line that it cannot read this many times at most, because each time
+# it reads the rest of the text.
 MOST_STARTS = 100
 # Seconds after which the guard does not start to read a text again.
 READ_LIMIT = 6
-# They run what they get as a word.
+# These programs can run a word that they get as shell code.
 SHELLS = {"sh", "bash", "dash", "ksh", "zsh", "fish", "eval", "source", "su", "ssh", "watch"}
-# They start the program that comes after them and their options. The letters are the options
-# with a value in the next word.
+# These programs start the program that comes after them and their options. The letters of each
+# one are its options that take the next word as their value.
 STARTERS = {"sudo": "CDghpRrTtUu", "doas": "Cu", "env": "Cu", "command": "", "exec": "a",
             "nohup": "", "time": "fo", "timeout": "ks", "nice": "n", "ionice": "cnpPu",
             "stdbuf": "eio", "setsid": "", "xargs": "adEILnPs", "builtin": ""}
 EXEC = ("-exec", "-execdir", "-ok", "-okdir")
-# The subcommands that can lose something, and those that need one of these options for it.
+# LOSES has the subcommands that can lose something. LOSES_WITH has those that can lose
+# something only with one of the options in LOSING.
 LOSES = (r"(?:reset|restore|clean|checkout|checkout-index|read-tree|update-ref|reflog|filter-\w+|"
          r"stash\s+(?:drop|clear|pop)|remote\s+set-url)\b")
 LOSES_WITH = r"(?:push|branch|switch|rm|mv|worktree|gc)\b"
 LOSING = re.compile(r"\s(?:-\w*[DfMC]|--(?:force|del|mirror|prune|discard)|[+:]\w|remove\b)")
-# The same after `git` and its options, in a line that the guard cannot read.
+# WRITTEN finds those subcommands after `git` and its options, in a line that the guard cannot
+# read.
 WRITTEN = re.compile(r"\bgit(?:\s+-\S+(?:\s+(?:'[^']*'|\"[^\"]*\"))?)*\s+(?:(" + LOSES + ")|"
                      + LOSES_WITH + ")")
-# So much of such a line is looked at.
+# The guard looks at this many characters of such a line at most.
 MOST_OF_A_LINE = 2000
 TOO_LONG = "found the command too long to check in time"
 NOT_READ = "could not read all of the command"
@@ -893,7 +909,8 @@ def needs_reading(text):
     """Whether a line has a git command that can lose something, with a word that is empty or
     has a space, which `read_text` cannot follow."""
     for line in text.replace("\\\n", " ").split("\n"):
-        # A quote in a text in a text is written as several, such as `'"'"'`.
+        # A quote in a quoted text inside another is written as several characters, such as
+        # `'"'"'`.
         line = re.sub(r"['\"\\]{3,}", "'", line)
         found = WRITTEN.search(line[:MOST_OF_A_LINE])
         if not found or not (found[1] or LOSING.search(line, found.start())):
@@ -908,7 +925,7 @@ def needs_reading(text):
 def readable_commands(text):
     """(the commands in a text that can be read, whether the guard got to its end). A shell
     runs the lines before the one that it cannot read, and a text can be code of another
-    language, so this goes on after such a line."""
+    language, so the function goes on after such a line."""
     found, complete = [], True
     for _ in range(MOST_STARTS):
         if time.monotonic() > Reader.until:
@@ -918,7 +935,8 @@ def readable_commands(text):
             return found + reader.read(), complete
         except Unsure:
             found += reader.commands
-        # At the start of the text is the command that cannot be read.
+        # `reader.start` is 0 when the command that cannot be read is at the start of the text.
+        # Then the first line is skipped, so look in it here.
         start = reader.start or text.find("\n") + 1 or len(text)
         if not reader.start:
             complete = complete and not needs_reading(text[:start])
@@ -952,7 +970,8 @@ def shell_steps(text, depth=3, printed_runs=False):
     kinds = [Line.kind_of(command) for command in commands]
     for position, (command, kind) in enumerate(zip(commands, kinds)):
         runs = printed_runs or feeds_a_program(commands, kinds, position)
-        # What only prints or searches runs nothing, unless something could read it.
+        # A command that only prints or searches runs nothing, unless something could read
+        # what it prints.
         if kind != "data" or runs or "other" in kinds:
             steps += steps_of(command, depth, runs)
         else:
@@ -962,9 +981,11 @@ def shell_steps(text, depth=3, printed_runs=False):
 
 def steps_of(command, depth=3, printed_runs=False):
     """The `cd` commands, and the git commands that `read_text` cannot read because a word is
-    empty or has a space, such as `-C 'my repo'`. The others would only be found twice."""
+    empty or has a space, such as `-C 'my repo'`. `read_text` finds the other git commands, so
+    they are left out here."""
     words, steps, texts = command.words, [], [*command.data]
-    # A shell runs the words that `$(...)` prints for it. For another program, they are words.
+    # A shell runs the words that a `$(...)` in its words prints. To another program they are
+    # only words.
     code = steps_of_texts(code_of(command), depth, Line.kind_of(command) == "data" and printed_runs
                           or starts_a_shell(words))
     if words and words[0].sure and words[0].text == "cd":
@@ -1000,7 +1021,8 @@ def steps_of(command, depth=3, printed_runs=False):
             texts.append(word.text)
     if seen > MOST_GITS and can_lose(" ".join(word.text for word in words)):
         steps.append(("unread", NOT_READ))
-    # The caller gives `read_text` what is written, where `\\ngit` looks like one word.
+    # The caller gives `read_text` the command as written, where `\\ngit` looks like one word,
+    # so read the decoded texts too.
     code += [("text", list(read_text(decoded))) for decoded in command.decoded]
     return steps + code + steps_of_texts(texts, depth, printed_runs, named=not sets)
 
@@ -1016,7 +1038,8 @@ def steps_of_texts(texts, depth, printed_runs, named=True):
         known = []
         for reading in readings(text) if named else [re.sub(r"^[\w.-]+=!", "", text)]:
             found = shell_steps(reading, depth - 1, printed_runs)
-            # Nothing says which reading is right, and one can lose what another does not.
+            # Nothing says which reading is right, and one reading can have a command that loses
+            # something while another does not, so keep each different one.
             if any(kind != "cd" for kind, _ in found) and shown(found) not in known:
                 known.append(shown(found))
                 steps.append(("text", found))
@@ -1036,7 +1059,7 @@ def starts_a_shell(words):
     if any(before in EXEC and text.split("/")[-1] in SHELLS
            for before, text in zip(texts, texts[1:])):
         return True
-    # `flock f sh -c`, and `"$SHELL" -c`.
+    # A shell with `-c` can come later, as in `flock f sh -c` and `"$SHELL" -c`.
     if any((name.split("/")[-1] in SHELLS or not word.sure) and re.fullmatch(r"-[a-z]*c", after)
            for name, word, after in zip(texts, words, texts[1:])):
         return True
@@ -1052,7 +1075,7 @@ def starts_a_shell(words):
         elif name in STARTERS:
             with_value = STARTERS[name]
         elif not ASSIGNMENT.match(text) and not re.fullmatch(r"[\d.]+[smhd]?", text):
-            return False                # and not the time of `timeout`
+            return False                # a program, and not the time of `timeout`
     return False
 
 
@@ -1072,7 +1095,7 @@ def readings(text):
     if re.match(r"-*(?:message|msg|note|notes|title|body|description|subject|comment|reason|"
                 r"summary|text|desc|details|label|caption|content)=",
                 text, re.I):
-        return [text]               # it is for a person
+        return [text]               # a message for a person
     named = re.match(r"(?:[\w.-]+\+?=)*!?", text).end()
     return [*([text[named:]] if named else []),
             *([text[2:]] if re.match(r"-[A-Za-z]\S", text) else []), text]
@@ -1089,7 +1112,8 @@ def programs_of(git):
     found, name = [option.text for option in git.options], PROGRAMS.get(git.name)
     for word, following in zip(git.words, [*git.words[1:], None]) if name else ():
         value = re.match(name + "=(.*)", word.text, re.S)
-        # In a group such as `-nO`, a letter that takes a value itself ends the group.
+        # In a group of letters such as `-nO`, a letter that takes a value ends the group, so
+        # an `O` after such a letter is part of the value.
         pager = git.name == "grep" and re.match(r"-[^\WABCefm]*O(.+)", word.text, re.S)
         if value or pager:
             found.append((value or pager)[1])
@@ -1178,7 +1202,8 @@ class Line:
         for text in command.data:
             loose.append(text)
             self.read_shell(text)
-        # After `commit`, a word is a message, also when git has options.
+        # The words of `commit` and the other GIT_DATA subcommands are messages and names, also
+        # when git has options, so only what `programs_of` finds is read for them.
         programs = [word.text for word in command.words if re.search(r"\s", word.text)] \
             if git.name not in GIT_DATA else programs_of(git)
         for text in programs:
@@ -1210,9 +1235,10 @@ SHELL_RM = re.compile(r"((?:^|[^\w-])(?:-exec|-execdir|-ok|-okdir|xargs|sudo|doa
 
 def may_discard(text):
     """Whether a text has a word such as `reset` with its flag anywhere, as in git through a
-    variable or an alias. The shell's own `rm` is not one: it is where the name of a program
-    goes, or after a program that starts another one. The shell joins a line that ends with
-    a backslash with the next one, so an `rm` there is not at the start of a command."""
+    variable or an alias. The shell's own `rm` does not count. An `rm` is the shell's own when
+    it is where the name of a program goes, or after a program that starts another one. The
+    shell joins a line that ends with a backslash with the next one, so an `rm` at the start of
+    that next line is not at the start of a command."""
     text = text.replace("\\\n", " ")
     if re.search(r"\breset\b", text) and re.search(r"--ha(?:rd?)?\b", text):
         return True
@@ -1235,12 +1261,12 @@ class Walk:
         self.unsure = ""        # why a command that discards could not be checked
         self.branch = ""        # why a branch that is moved could lose commits
         self.commits = ""       # which commits a reset would leave in no branch
-        self.trees = {}         # what the rest is for each other working tree
+        self.trees = {}         # what `forget` clears, per other working tree
         self.forget("")
 
     def forget(self, top):
-        """What the commands before this one did in the same working tree, which the status
-        and HEAD do not show yet."""
+        """Clear the record of what earlier commands did in the working tree `top`, which
+        `git status` and HEAD do not show yet."""
         self.top = top          # the working tree that the rest is about
         self.stashes = []       # the stashes that came back into it
         self.on = ""            # the branch that is checked out by then, "" for none
@@ -1372,7 +1398,7 @@ class Walk:
             if not discard_of(git, folder):
                 self.target = one_operand(git)
         elif git.has("bBcC", "--orphan", "--create", "--force-create"):
-            self.on = ""        # a new one, and the old one keeps its commits
+            self.on = ""        # new branch: the old one keeps its commits
         else:
             name = one_operand(git)
             if name and self.has_branch(folder, name):
@@ -1383,10 +1409,10 @@ class Walk:
     def look_at_commits(self, git, folder):
         """Whether a reset leaves commits of the branch in no other branch, tag or remote
         branch. Then only the reflog has them. A target that does not exist makes the reset
-        fail, so it loses none."""
+        fail, so that reset loses no commits."""
         name, target = one_operand(git) if git.name == "reset" else "", self.target
         if name.startswith(("HEAD~", "HEAD^")):
-            # From where the branch is by then, and not from where it is now.
+            # Count from where the branch is when the reset runs, and not from where it is now.
             target = (self.target or self.tip) + name[len("HEAD"):]
         elif name not in ("", "HEAD", "@"):
             target = name
@@ -1415,7 +1441,8 @@ class Walk:
             "tracked": ["-uno"], "untracked": ["-unormal"], "any": ["-uall", "--ignored"]}.get(
                 discard.lost, ["-unormal", "--ignored"]), scope)
         if discard.side and not source and scope and self.in_conflict(folder):
-            # The commits have both sides, and `checkout -m` makes the conflict again.
+            # Taking one side of a conflict loses nothing: the commits have both sides, and
+            # `checkout -m` makes the conflict again.
             lines = [line for line in lines
                      if line[:2] not in ("DD", "AU", "UD", "UA", "DU", "AA", "UU")]
         marks = {"untracked": ("??",), "ignored": ("??", "!!"), "only ignored": ("!!",)}
@@ -1488,7 +1515,8 @@ def deny_dirty(lost):
 
 
 def printable(line):
-    """The name of a file cannot start a new line or control the terminal."""
+    """`line` with `?` for each character that is not printable, so that the name of a file
+    cannot start a new line or control the terminal."""
     return "".join(sign if sign.isprintable() else "?" for sign in line)
 
 
@@ -1507,8 +1535,8 @@ def inherited():
 
 
 def reasons_to_ask(line, walk):
-    """([why the person has to be asked], whether it is a routine step). All of them, because
-    the person sees only what the guard says."""
+    """([why the person has to be asked], whether it is a routine step). The list has every
+    reason, because the person sees only what the guard says."""
     reasons, routine = [], False
     if walk.unsure:
         reasons.append(
@@ -1530,7 +1558,7 @@ def reasons_to_ask(line, walk):
         git = next((git for git in gits if fits(git)), None)
         if git or (line.loose and all(re.search(pattern, line.loose, re.M)
                                      for pattern in patterns)):
-            # In a text, it is not certain that this is all that runs.
+            # For a git command in a text, it is not certain that this is all that runs.
             routine = not reasons and line.count == 1 and bool(git) and all(
                 is_routine(other) and not other.quoted for other in gits if fits(other))
             reasons.append(reason)
@@ -1538,8 +1566,8 @@ def reasons_to_ask(line, walk):
 
 
 def is_routine(git):
-    """Two steps that skills run as cleanup: deleting a remote branch that is not a trunk,
-    and removing a worktree."""
+    """Whether a command is one of two steps that skills run as cleanup: deleting a remote
+    branch that is not a trunk, and removing a worktree."""
     if not git:
         return False
     if deletes_on_remote(git):
@@ -1549,8 +1577,9 @@ def is_routine(git):
 
 def asks_hold(payload):
     """Whether the program that runs the hook waits for the person when a hook asks. ZCode
-    does not. It adds fields of its own, in camelCase, to the input. An environment variable
-    would not do: Claude Code that was started from a ZCode terminal inherits it."""
+    does not. It adds fields of its own, in camelCase, to the input. An environment variable of
+    ZCode would not show this, because Claude Code that was started from a ZCode terminal
+    inherits it."""
     given = os.environ.get("GUARD_ASK_ENFORCED", "")
     if given in ("0", "1"):
         return given == "1"
@@ -1559,7 +1588,7 @@ def asks_hold(payload):
 
 def resolved(command):
     """The command without the text of a commit message in a heredoc, and with the variables
-    that it assigns at its start. Both modules leave what they are not sure of."""
+    that it assigns at its start. Both modules leave unchanged what they are not sure of."""
     if "<<" in command:
         from heredoc_data import strip
         command = strip(command)
@@ -1573,7 +1602,7 @@ def decide(payload):
     """The answer of the hook, or None."""
     given = payload.get("tool_input")
     command = given.get("command") if isinstance(given, dict) else None
-    # A word of git, or a word such as `reset` for git through a variable.
+    # Read on only for `git`, or for a word such as `reset` that git through a variable has.
     if not isinstance(command, str) or not re.search(
             r"git|reset|checkout|switch|clean|\brm\b|\bmv\b|push|branch|stash|restore|"
             r"worktree|reflog|filter-repo|update-ref|read-tree|\bgc\b", command):
@@ -1582,7 +1611,8 @@ def decide(payload):
     Reader.until = started + READ_LIMIT
     line = Line(resolved(command))
     gits = list(gits_in(line.steps))
-    # `read_text` cannot say where a word ends, so its own gits do not count here.
+    # `read_text` cannot say where a word ends, so the git commands that it finds do not count
+    # here.
     known = [git for git in gits if git.sure or git.quoted]
     unnamed = [*filter(unnamed_repository, [*known, *urls_in_text("\n".join(line.texts))])]
     # What is only in a text, such as that of `bash -c`, is not certain to be a command.
@@ -1620,7 +1650,7 @@ def decide(payload):
 
 
 class OutOfTime(Exception):
-    """The guard has to answer now, because the hook is stopped soon."""
+    """The guard has to answer now, because the hook is about to be stopped."""
 
 
 def stop_reading(*_):
@@ -1628,7 +1658,7 @@ def stop_reading(*_):
 
 
 def stop_the_clock():
-    """An answer that is there must not be lost."""
+    """Turn the alarm off, so that it cannot lose an answer that is ready."""
     if hasattr(signal, "SIGALRM"):
         signal.alarm(0)
 

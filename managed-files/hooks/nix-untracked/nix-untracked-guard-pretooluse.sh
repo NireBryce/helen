@@ -8,15 +8,15 @@
 # hook warns before a command that evaluates the flake while such a .nix file exists.
 #
 # It only warns, because an untracked file can be on purpose, and the command does no harm.
-# It says it once in a session for the same files, and once in each subagent, which does not
-# see what the session was told. When a file is added or removed, it says
-# it again. The state is a file in XDG_RUNTIME_DIR, or in /tmp.
+# It gives the warning once in a session for the same files, and once in each subagent,
+# because a subagent does not see what the session was told. When the list of untracked files
+# changes, it warns again. It keeps its state in a file in XDG_RUNTIME_DIR, or in /tmp.
 #
-# It reads the text of the command. `nix eval`, `build`, `run`, `develop`, `profile` and
+# It decides from the text of the command. `nix eval`, `build`, `run`, `develop`, `profile` and
 # `flake`, `nh os`, `home` and `darwin`, `nixos-rebuild`, `darwin-rebuild`, `home-manager`,
-# and `just` with one of the `recipes` count. `echo nix eval` counts too:
-# one warning too many does no harm. `nix fmt` and `nix shell` do not count, because they
-# do not evaluate the flake of this repository.
+# and `just` with one of the `recipes` count. `echo nix eval` counts too, because one warning
+# too many does no harm. `nix fmt` and `nix shell` do not count, because they do not evaluate
+# the flake of this repository.
 #
 # It needs jq.
 set -euo pipefail
@@ -38,7 +38,7 @@ nh_re='\bnh[[:space:]]+(os|home|darwin|d)\b|\b(nixos-rebuild|darwin-rebuild|home
 just_re="\\bjust([[:space:]]+[A-Za-z_][A-Za-z0-9_-]*=[^[:space:]]*)*[[:space:]]+(${recipes// /|})([^[:alnum:]_-]|\$)"
 grep -qE "$nix_re|$nh_re|$just_re" <<<"$command" || exit 0
 
-# The folder that the command runs in, so that it is right in a worktree too.
+# Look in the folder that the command runs in, so that the hook is right in a worktree too.
 cwd=$(jq -r '.cwd // empty' <<<"$input")
 [ -n "$cwd" ] || cwd="${CLAUDE_PROJECT_DIR:-.}"
 root=$(git -C "$cwd" rev-parse --show-toplevel 2>/dev/null) || exit 0

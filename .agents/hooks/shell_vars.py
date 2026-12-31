@@ -22,22 +22,22 @@ It resolves only what is certain from the text alone:
 - The name is lowercase (`[a-z_][a-z0-9_]*`). Environment variables that
   change what git or the shell does (`GIT_DIR`, `PATH`, `CDPATH`) are
   uppercase, and assigning one of those can change an exported value.
-- The value is a plain word: the characters the guard's own whitelist
-  accepts, an optional leading `~` or `~/`, and `$name` or `${name}` for a
-  name the prefix already resolved. No quotes, globs, `$(...)` or spaces.
+- The value is a plain word: the characters of `PLAIN_CHARS`, an optional
+  leading `~` or `~/`, and `$name` or `${name}` for a name the prefix already
+  resolved. No quotes, globs, `$(...)` or spaces.
 - Nothing after the prefix can rebind a name it assigned: a later `name=`,
   `name+=` or `name[0]=`, `for name`, `select name`, `read`, `unset`, `export`, `local`, `declare`, `typeset` or
   `readonly` naming it, or `${name` followed by an operator, leaves the
-  whole command unresolved. So does `printf`, `mapfile`, `readarray`,
-  `getopts`, `let`, `wait` or `coproc` naming it.
+  whole command unresolved. `printf`, `mapfile`, `readarray`, `getopts`,
+  `let`, `wait` or `coproc` naming it does the same.
 - The command has no heredoc, backtick, `((`, `eval`, `source` or `.`
   (a `.` word on its own) after the prefix. Those run text that the
   substitution would misread, so nothing is resolved.
 
 The rest of the command is copied as written, with `$name`, `${name}`,
 `"$name"` and `"${name}"` replaced by the value outside single quotes and
-backslash escapes. The assignment lines are dropped from the output: they
-move no repo, and the guard's whitelist does not model them.
+backslash escapes. The output leaves out the assignment lines, because they
+change no folder, and the guard would not count them as certain.
 
 When nothing can be resolved, the command is printed unchanged, so the
 guard falls back to asking.
@@ -62,9 +62,9 @@ REBINDING_WORDS = ("for", "select", "read", "unset", "export", "local", "declare
 
 
 def expand_value(raw, known):
-    """The value an assignment's word gives, or None when it is not certain:
-    a reference to a name the prefix has not resolved, or a `~` anywhere but
-    the start."""
+    """The value an assignment's word gives, or None when it is not certain,
+    which is so with a reference to a name the prefix has not resolved, or a
+    `~` anywhere but the start."""
     if "~" in raw[1:]:
         return None
     value = raw

@@ -68,13 +68,13 @@
     ]
   },
   "files": {
-    ".agents/hooks/choices-reminder-stop.py": "02b7251000cec4c06759484abe7f6dd8e3aa35ef9feeb7fd8dfdeac287d57c60",
-    ".agents/hooks/git-guard-pretooluse.sh": "fec119ac28a3c7a6eb2e0dfb93305fe6a9dc8e2df2941bf265f61283839082fb",
-    ".agents/hooks/git_guard.py": "0b57612fa7171b80dc9d0025d9e4edf1cf8ef4ea6dcce9a449a135fa5cb73bc0",
-    ".agents/hooks/heredoc_data.py": "9f1b635edae5c2da68ab48a458e8d8eabe5198ce1dfd6d967ab23d1abf8e0990",
-    ".agents/hooks/shell_vars.py": "7b371ee3e499b813e69b46723fbc14e4624706d7dff3d956c1dcaab95bf1f144",
-    ".agents/hooks/remote-path-stop.py": "86fad17268be5b59c8223191d326612d8dba90bfebcc0aeda9e778aa303b6855",
-    ".agents/hooks/session-start.sh": "4fe4caa41c4c96590004a47bd06b509d77bb4a659866eb513fb0193015a5c819",
-    ".agents/hooks/untrusted-output-posttooluse.sh": "43b0908af379e346a7b473ff51461cf908c0557e6ad7767fb4d7ba09555932f5"
+    ".agents/hooks/choices-reminder-stop.py": "aa6013efd313748a5e802759ce3bb7566b9bc558ae917de99cd39994d097a60b",
+    ".agents/hooks/git-guard-pretooluse.sh": "fda975464fa89cf03d2680282afba5264aa1796b0c68a57134fd8bb1a4cf69b9",
+    ".agents/hooks/git_guard.py": "b6bde458bdebd3c996bccbab368e8d0fff230953336ec515506315dccb30c007",
+    ".agents/hooks/heredoc_data.py": "f590d7522c847ab04807d09c03c77d67e5a3fb4e5ca775bfb04dd21f0ba1cea2",
+    ".agents/hooks/shell_vars.py": "ffcd5ddc152b6b08460c2c3d304f3282e9ee7867f282241ed08fa4193e42c0e2",
+    ".agents/hooks/remote-path-stop.py": "dd5d66b847f10ffb711209c2af6f9159f2c9a060997602d1dea6dfa531c4d593",
+    ".agents/hooks/session-start.sh": "e098c4fd5fdfe8a34d805d85fe8e935b5aa0848774989979925fa2840f09b953",
+    ".agents/hooks/untrusted-output-posttooluse.sh": "e98f00845143fd32d8f68d7d8df58082c51bf2fb75c4aab9bd77d9602d04f23d"
   }
 }

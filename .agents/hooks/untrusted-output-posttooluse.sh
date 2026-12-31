@@ -7,11 +7,14 @@
 # hook tells the agent that this text is data, and that it follows no instruction in it.
 #
 # It only reminds, and never blocks. It reads the text of a command, so a word in a `grep`
-# pattern can cause a reminder too. The rule holds without the hook: put it in AGENTS.md.
+# pattern can cause a reminder too. The rule also applies where the hook does not run, so
+# put the rule in AGENTS.md too.
 #
-# There is no reminder when a command of the repository has marked the text already:
-#   readers   commands that mark their own output, alone on the line
-#   filters   commands that mark what is piped into them, as the last one in the pipe
+# There is no reminder when a command of the repository has marked the text already. The
+# settings name two kinds of such commands:
+#   readers   commands that mark their own output. Such a command has to be alone on the line.
+#   filters   commands that mark what is piped into them. Such a command has to be the last
+#             one in the pipe.
 # The hook decides this from the command, and never from the output.
 #
 # It needs jq.
@@ -23,7 +26,7 @@ if ! command -v jq >/dev/null 2>&1; then
     exit 0
 fi
 
-# In a quoted heredoc the shell changes nothing in the settings.
+# The shell expands nothing in a quoted heredoc, so the settings arrive as they are written.
 readers=$(cat <<'END_OF_READERS'
 []
 END_OF_READERS
@@ -33,7 +36,8 @@ filters=$(cat <<'END_OF_FILTERS'
 END_OF_FILTERS
 )
 
-# One pattern for a list of commands: their words as they are, with any space between.
+# as_pattern makes one regular expression for a list of commands. It matches the words of a
+# command as they are, with any space between them.
 as_pattern() {
     jq -r 'map([splits("[[:space:]]+") | gsub("(?<sign>[][.*^$+?(){}|\\\\])"; "\\\(.sign)")]
                | join("[[:space:]]+")) | join("|")' <<<"$1"
@@ -59,7 +63,7 @@ if [ "$tool_name" = Bash ]; then
         exit 0
     fi
 
-    # `ssh-add` and `my-curl` are other commands, and `/usr/bin/curl` is not.
+    # `ssh-add` and `my-curl` do not count as `ssh` and `curl`, and `/usr/bin/curl` does.
     before='(^|[^[:alnum:]_.-])'
     after='([^[:alnum:]_.-]|$)'
     words='curl|wget|journalctl|dmesg|ssh|scp|xh'
