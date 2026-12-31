@@ -1,6 +1,6 @@
 # Recent concepts
 
-_Last modified: 2026-12-29_
+_Last modified: 2026-12-31_
 
 <!-- block:llm-notice -- from .agents/blocks/llm-notice.md; edit it there -->
 
@@ -17,6 +17,16 @@ longer than its word limit, `concepts.py rotate` moves the oldest entries to the
 _Last swept for new concepts: 2026-12-26_
 
 ## Entries
+
+### Compiled skill
+_Introduced: 2026-12-29 · Checked: 2026-12-31_
+
+A compiled skill is a shared skill with the extension of one repository at its end. `portals
+sync` writes it to `skills/compiled/` in the config folder, and links it in place of the
+unchanged copy.
+
+Where: `scripts/helen.py`, `book/src/portals.md`
+Anchor: `def compiled_skill`
 
 ### Portal
 _Introduced: 2026-12-29 · Checked: 2026-12-29_
