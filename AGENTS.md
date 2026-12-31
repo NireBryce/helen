@@ -51,6 +51,7 @@ below are for changes to helen.
 | `templates/` | the templates for pull requests and issues that `helen.py templates sync` writes |
 | `actions/` | the GitHub Actions workflows that `helen.py actions sync` writes, as templates, and `pins.toml`, the version of each action |
 | `nix/`, `scripts/factcheck.sh` | factcheck for checking helen, without an install |
+| `scripts/tests.py` | runs the tests, one process for each test file. Use it to run them |
 | `scripts/stamp.py` | sets the version and the date of each skill that changed, and the version of helen |
 | `scripts/compare_guards.py` | compares the answers of `git-guard` with those of the base branch, on generated commands |
 | `scripts/update_pins.py` | finds newer versions of the actions in `pins.toml`, and checks them against security advisories; `.github/workflows/update-pins.yml` runs it each day |
@@ -381,8 +382,10 @@ wrote a PR or an issue has an emoji on purpose.
 
 ## Before calling it done
 
-- **Run the tests**: `python3 -m unittest discover -t . -s tests`. CI runs the same
-  tests, one process for each file; `wiki/internals/developing.md` has that command.
+- **Run the tests with `python3 scripts/tests.py`**, as CI does. It runs one process for each
+  test file. Do not use `python3 -m unittest discover`, which runs them one after the other
+  and takes several times as long. Name files to run only those:
+  `python3 scripts/tests.py test_helen`.
 - **Say which rung you reached, never more.** *Read*: you re-read the file
   after writing it. *Installed*: the skill was synced or installed into a second
   repo and appeared in its listing. *Ran*: an agent followed the skill on a

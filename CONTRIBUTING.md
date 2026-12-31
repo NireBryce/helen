@@ -15,9 +15,9 @@ send a change, and what happens to it afterwards.
 
 1. Fork the repository, and start a branch from `experimental`. `main` takes only what was
    tried on `experimental`.
-2. Make the change, with a test that fails without it. [Developing
-   helen](wiki/internals/developing.md) says how to run the tests and what CI runs, and
-   [`AGENTS.md`](AGENTS.md) has the rules for every change.
+2. Make the change, with a test that fails without it. Run the tests with `python3
+   scripts/tests.py`. [Developing helen](wiki/internals/developing.md) says more about them and
+   what CI runs, and [`AGENTS.md`](AGENTS.md) has the rules for every change.
 3. If you changed a file that helen shares, such as a skill, run `python3 scripts/stamp.py
    update`.
 4. If you change `AGENTS.md`, edit the files in `.helen/portals/local/` or `portals/` that it is

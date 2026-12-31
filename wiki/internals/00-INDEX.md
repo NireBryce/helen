@@ -19,7 +19,7 @@ These pages are for people and agents who change helen. Read
 
 ## Pages
 
-- [developing.md](developing.md) explains how to run the tests and how to get a change
+- [developing.md](developing.md) explains how to run the tests with `scripts/tests.py` and how to get a change
   merged.
 - [adding-a-skill.md](adding-a-skill.md) lists the files to create or change for a new
   skill.

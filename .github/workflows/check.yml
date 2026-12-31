@@ -19,7 +19,7 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       # One process for each test file. It fails when a test in any of them does.
-      - run: printf '%s\n' tests/test_*.py | xargs -n 1 -P "$(nproc)" python3 -m unittest
+      - run: python3 scripts/tests.py
 
   # Fails when a pull request changes what helen shares and leaves its version as it was. The
   # merge commit and its parents are enough, because the base is the first parent.

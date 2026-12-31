@@ -32,21 +32,15 @@ still says `OK`.
 
 ## Run the tests
 
-CI runs the test files in parallel, with this command:
+Run the tests with `scripts/tests.py`, as CI does:
 
 ```sh
-printf '%s\n' tests/test_*.py | xargs -n 1 -P "$(nproc)" python3 -m unittest
+python3 scripts/tests.py
+python3 scripts/tests.py test_helen test_ship
 ```
 
-Its exit status is not 0 if a test in any file failed. This command runs the same tests one
-after the other, which takes several minutes:
-
-```sh
-python3 -m unittest discover -t . -s tests
-```
-
-To run a single file, name it:
-`python3 -m unittest tests.test_helen`.
+The first command runs every test file, and the second only the two that it names. Each file
+gets its own process. Do not use `unittest discover`, which runs them one after the other.
 
 If you change a script that reads a language, such as the hooks for shell or `check_draft.py`
 for Markdown, also compare it with a program that knows the language, such as bash or a
