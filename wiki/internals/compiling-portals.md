@@ -18,6 +18,7 @@ local portals, and a skill with the extension of a repository. The book's chapte
 
 - [The code](#the-code)
 - [Compiling a skill](#compiling-a-skill)
+- [The generated tests of the merge](#the-generated-tests-of-the-merge)
 - [The reasons](#the-reasons)
 
 ## The code
@@ -63,6 +64,14 @@ text of `SKILL.md`:
 the skill, and an extension that would take the end of the skill into a block of code or a
 marker. `ManagedPortals.skill_files` also copies the other files of the skill, such as its
 scripts. `portals sync` does not write into a folder of `skills/compiled/` that is a link.
+
+## The generated tests of the merge
+
+`tests/test_portals_merge.py` builds rules from a list of words, changes helen's copy and the
+repository's copy in each pair of ways that its table `EXPECTED` lists, and compares what
+`merged` and `judged` do with the table. An example that a person writes shows only the case that
+the person thought of (§24 in [lessons learned](lessons-learned.md)). After you change the merge,
+add the new kind of change to `HELENS` or `HERES`, with its rows in `EXPECTED`.
 
 ## The reasons
 

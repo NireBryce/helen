@@ -227,7 +227,7 @@ from pathlib import Path
 
 # The version of everything that helen shares, and its day. `scripts/stamp.py update`
 # changes both, and CI fails when a shared file changed and they did not.
-VERSION = "0.3.7"
+VERSION = "0.3.8"
 VERSION_DATE = "2026-12-31"
 
 CONFIG_DIRS = (".helen", ".agents/.helen")
@@ -2975,6 +2975,15 @@ CHOICES = {"take-helen": "helen's text (+) is right",
            "setting": "only a value differs, and config.toml sets it now"}
 
 
+def merged(here, base, helen):
+    """The merge of one rule before a finding is thought of: ("helen", None) when helen's text
+    replaces the text here, and (None, None) when `judged` decides. `base` is helen's text at
+    the last sync without a finding."""
+    if base is not None and same_words(here, base) and not same_words(base, helen):
+        return "helen", None
+    return None, None
+
+
 def judged(portals, known, adopted, changed):
     """The entry of the lock file for each portal or rule of helen's that this repository
     replaces or drops. `known` has the entries from before, `adopted` why a text that sync
@@ -3068,10 +3077,10 @@ class PortalPlan:
         known, found = self.managed.lock.get("rules", {}), {}
         for name, text in self.portals.overrides().items():
             rule, base = known.get(name), self.portals.base_of(name)
-            if text is None or name in self.adopted or base is None or not rule \
-                    or rule["open"] or not same_words(text, base):
+            if text is None or name in self.adopted or not rule or rule["open"]:
                 continue
-            if not same_words(base, self.portals.helen_text(name, rendered=True)):
+            side, _ = merged(text, base, self.portals.helen_text(name, rendered=True))
+            if side == "helen":
                 found[self.portals.path_of("local", name)] = name
         return found
 
