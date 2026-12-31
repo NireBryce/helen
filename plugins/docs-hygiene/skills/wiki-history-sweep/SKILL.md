@@ -102,5 +102,5 @@ is now shows that, so read it.
 - **The script lists nothing.** Check that `wiki` in its settings names the right folder, and
   try `--min 1`.
 
-_Version: 1_
-_Last modified: 2026-12-27_
+_Version: 2_
+_Last modified: 2026-12-31_

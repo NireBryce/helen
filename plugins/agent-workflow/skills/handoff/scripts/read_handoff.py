@@ -113,7 +113,7 @@ def feedback(slug, number):
             text, state = (entry.get("body") or "").strip(), \
                 entry.get("state") or ""
             if state == "COMMENTED" and not text:
-                continue        # the wrapper of line comments
+                continue        # a review that only holds comments on lines
             found.append((f"{kind} {state}".rstrip(), login(entry),
                           entry.get("path") or "", text or "(no text)"))
     return found

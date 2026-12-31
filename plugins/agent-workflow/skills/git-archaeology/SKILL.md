@@ -109,5 +109,5 @@ directory it was in. It does not find the file under an earlier filename; use
 - **The history starts too late.** The code can come from another repository.
   Look for the commit that imported it, and search there.
 
-_Version: 1_
-_Last modified: 2026-12-27_
+_Version: 2_
+_Last modified: 2026-12-31_

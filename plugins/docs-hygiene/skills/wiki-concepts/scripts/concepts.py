@@ -707,7 +707,7 @@ def main(argv=None):
         os.environ.pop(name, None)
     try:
         if getattr(args, 'direct', False):
-            refuse_in_ci(os.environ)    # also when there is nothing to ask
+            refuse_in_ci(os.environ)    # refuse even with nothing to ask
         result = subprocess.run(['git', '-C', args.repo, 'rev-parse',
                                  '--show-toplevel'], capture_output=True,
                                 text=True)

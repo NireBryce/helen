@@ -151,5 +151,5 @@ agent cannot verify which one is running it.
   repos/<owner>/<name>/labels -f per_page=100 --jq '.[].name'` and use one of
   those, or none.
 
-_Version: 1_
-_Last modified: 2026-12-27_
+_Version: 2_
+_Last modified: 2026-12-31_
