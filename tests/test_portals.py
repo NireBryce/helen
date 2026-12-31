@@ -385,6 +385,45 @@ class ParagraphTest(PortalsBase):
         self.assertIn("is the same as helen's text now", self.sync())
 
 
+class RenameTest(PortalsBase):
+    """helen gave a rule another name."""
+
+    def test_the_same_text_under_another_name(self):
+        self.replaced()
+        self.change_style("block:style.dates -->\n" + DATES + "<!-- /block:style.dates",
+                          "block:style.days -->\n" + DATES + "<!-- /block:style.days")
+        self.fails("helen renamed it to style.days: rename .helen/portals/local/style.dates.md "
+                   "to .helen/portals/local/style.days.md", "portals", "sync", "--update")
+
+    def test_a_dropped_rule(self):
+        self.table('agents = ["about", "style"]\n[portals.style]\ndrop = ["names"]\n')
+        self.sync()
+        text = (self.source / "managed-files/portals/style.md").read_text()
+        write(self.source / "managed-files/portals/style.md",
+              text.replace("style.names", "style.naming"))
+        self.commit_on("2026-03-01", self.source)
+        self.fails("helen renamed it to style.naming: write naming in place of names in "
+                   "[portals.style]", "portals", "sync", "--update")
+
+    def test_reworded_and_renamed_is_only_a_possibility(self):
+        self.replaced()
+        self.change_style("block:style.dates -->\n" + DATES + "<!-- /block:style.dates",
+                          "block:style.days -->\n"
+                          + DATES.replace("every page", "each page")
+                          + "<!-- /block:style.days")
+        self.fails("Its new name can be style.days", "portals", "sync", "--update")
+
+    def test_a_new_rule_that_is_not_like_it(self):
+        self.replaced()
+        self.change_style("block:style.dates -->\n" + DATES + "<!-- /block:style.dates",
+                          "block:style.units -->\n- Give a unit with each number.\n"
+                          "<!-- /block:style.units")
+        self.fails("helen has no such rule", "portals", "sync", "--update")
+        said = self.run_("portals", "sync", "--update").stderr
+        self.assertNotIn("renamed", said)
+        self.assertNotIn("new name", said)
+
+
 class DecideTest(PortalsBase):
     def setUp(self):
         super().setUp()

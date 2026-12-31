@@ -73,6 +73,8 @@ helen prints these messages about workflows, templates, hooks, rules and checks:
 | `there is no portal named …` | the list `agents` has a name that neither helen nor `portals/local/` has | correct the name, or write the local portal |
 | `is in no file: list …` | there is a local portal that no list has, so its text would be missing | add it to `agents` or `after`, or delete it |
 | `helen's portal has no rule …` | `drop` or `after` names a rule that helen does not have, or does not have any more | choose one of the rules in the message |
+| `helen renamed it to …` | a rule that you replace, drop or add text behind has a new name, and the same text | do what the message says: rename your local file, or change the name in `config.toml` |
+| `Its new name can be …` | the rule is gone, and a new rule has a text that is close to the old one | read both texts. If it is the same rule, use the new name |
 | `replaces the whole portal, so it cannot have changes to its rules too` | there is a local file for the portal and also a change to one of its rules | delete one of the two |
 | `CLAUDE.md is not the same file as AGENTS.md` | both files exist, and neither is a link to the other | put all the text in `AGENTS.md`, and make `CLAUDE.md` a link to it |
 | `line …: portal …` | the markers in the file are wrong, for example because one has no end | correct the markers. The [specification](https://github.com/NireBryce/text-portal/blob/main/SPEC.md) has the rules |
