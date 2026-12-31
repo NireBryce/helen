@@ -1,0 +1,13 @@
+{
+  "source": "here",
+  "config": {
+    "source": "here",
+    "topics": [
+      "scripts"
+    ]
+  },
+  "pins": {},
+  "files": {
+    ".claude/rules/helen/scripts.md": "15615a1e9aafa19a2989969b24b2c4bf4a3009d7f9b657b8ede11a940335db64"
+  }
+}

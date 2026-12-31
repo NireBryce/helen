@@ -61,6 +61,66 @@ class HooksBase(Base):
         return json.loads(self.settings.read_text())
 
 
+class HereTest(HooksBase):
+    """helen itself, which installs its own hooks and rules."""
+
+    def setUp(self):
+        super().setUp()
+        self.guard = self.repo / "managed-files/hooks/guard/guard.sh"
+        write(self.guard, GUARD)
+        write(self.repo / "managed-files/hooks/guard/lib.bash", "true\n")
+        write(self.repo / "managed-files/rules/nix.md", RULE)
+        write(self.folder / "config.toml", 'skills = []\n[hooks]\nsource = "here"\n'
+              'scripts = ["guard"]\n[hooks.guard]\nword = "go"\n'
+              '[rules]\nsource = "here"\ntopics = ["nix"]\n')
+
+    def install(self):
+        self.ok("hooks", "sync")
+        self.ok("rules", "sync")
+
+    def test_it_installs_them(self):
+        os.rename(self.source, self.tmp / "gone")
+        self.assertIn("synced 1 hook(s) from this repository's managed-files/hooks/",
+                      self.ok("hooks", "sync"))
+        self.ok("rules", "sync")
+        text = (self.repo / ".agents/hooks/guard.sh").read_text()
+        self.assertIn('echo "go"', text)
+        self.assertIn("Edit the", text)
+        self.assertIn(COMMAND, str(self.read_settings()))
+        lock = json.loads((self.folder / "hooks-lock.json").read_text())
+        for key in ("commit", "version", "updated"):
+            self.assertNotIn(key, lock)
+        self.ok("check")
+
+    def test_a_change_without_a_sync(self):
+        self.install()
+        write(self.guard, GUARD + "echo new\n")
+        self.fails("changed since the last sync: the source of .agents/hooks/guard.sh; "
+                   "run hooks sync", "check")
+        self.ok("hooks", "sync")
+        self.ok("check")
+        # Another event changes only the settings, and not the script.
+        write(self.guard, GUARD.replace("on: Stop", "on: SessionStart") + "echo new\n")
+        self.fails("the source of .agents/hooks/guard.sh", "check")
+        self.save()
+        self.sync()
+        self.ok("check")
+        write(self.repo / "managed-files/hooks/guard/more.sh", "true\n")
+        self.fails("the source of .agents/hooks/more.sh", "hooks", "check")
+
+    def test_an_edit_of_the_copy(self):
+        self.install()
+        write(self.repo / ".agents/hooks/guard.sh", "x\n")
+        self.fails("edited: .agents/hooks/guard.sh", "check")
+        self.fails("refusing to overwrite", "hooks", "sync")
+
+    def test_what_does_not_fit(self):
+        self.fails("nothing to copy. Run hooks sync and rules sync", "sync", "--all")
+        self.fails("--from is for a source that is a repository", "hooks", "sync", "--from",
+                   str(self.source))
+        self.assertFalse((self.folder / "helen.py").exists())
+
+
 class HooksTest(HooksBase):
     def setUp(self):
         super().setUp()

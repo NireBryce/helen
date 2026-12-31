@@ -30,11 +30,11 @@
   },
   "local": {
     "chat-and-checks": "4fb8290949c14bb3337d2d2fd9651896f14bfc9519cdfcd1df59f19409174742",
-    "guide": "307444a8e141c2965ed47901c8c7efa5c4c1c696a86640101f70639eaddaf3c7",
+    "guide": "c5a94eb860a52055c21bb74ad9d67a51f53a31a8c74642a776fafdb9add428ef",
     "old-wording": "64eddb7300fee05207294c31a3978655e178060a08582bf9d42992f617d2d460",
     "write-plainly.intro": "91e526d4e41c2b1b695a3a9941327b622cdb1aae4220ae86142769158e987d3a"
   },
   "files": {
-    "AGENTS.md": "39c0c4ad2645f90a7566137d67c2ad69d2a80d8d048dca937cd8ac471cc35c15"
+    "AGENTS.md": "52a1b168d1efb7a9cfe6d60b613bdbc9732100a34fd9d1d9ff0b682f443fa6f3"
   }
 }

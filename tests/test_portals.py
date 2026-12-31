@@ -903,9 +903,10 @@ class SharedPortalsTest(unittest.TestCase):
                 self.assertIn(f".helen/skills/extensions/{name}.md", step)
         self.assertTrue(marked)
 
-    def test_helens_own_agents_md_is_compiled(self):
-        """After a change to a portal, run `helen.py portals sync`."""
-        done = subprocess.run(["python3", str(HELEN), "portals", "check", "--repo", str(ROOT)],
+    def test_what_helen_installs_for_itself_is_up_to_date(self):
+        """After a change to a portal, a hook or a rule, run `helen.py portals sync`, `hooks sync`
+        or `rules sync`."""
+        done = subprocess.run(["python3", str(HELEN), "check", "--repo", str(ROOT)],
                               capture_output=True, text=True)
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
 
