@@ -1,4 +1,4 @@
-# Plugins
+# Claude Code plugins
 
 <!-- block:llm-notice -- from .agents/blocks/llm-notice.md; edit it there -->
 
@@ -8,9 +8,13 @@
 
 <!-- /block:llm-notice -->
 
-The folders here are helen's plugins for Claude Code. The skills themselves are in
-[`.agents/skills/`](../.agents/skills/), so edit them there. Each
-`plugins/<plugin>/skills/<name>` is a link to one of those skills.
+A plugin is a feature of [Claude Code](https://code.claude.com/docs/en/plugins): a bundle
+of skills that Claude Code users can install. helen has no plugin system of its own, and the
+folders here only package helen's skills in the form that Claude Code installs. `helen.py`
+reads the links to find which skills it shares, and other agents do not need this folder.
+
+The skills themselves are in [`.agents/skills/`](../.agents/skills/), so edit them there.
+Each `plugins/<plugin>/skills/<name>` is a link to one of those skills.
 
 When somebody installs a plugin, Claude Code copies the skills that the links lead to into
 the installed plugin. [`.claude-plugin/marketplace.json`](../.claude-plugin/marketplace.json)
