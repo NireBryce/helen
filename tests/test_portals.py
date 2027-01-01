@@ -479,7 +479,7 @@ class MovedNameTest(PortalsBase):
         self.renames_rules(("names", "tmp"), ("dates", "names"), ("tmp", "dates"))
         self.fails("portals sync --update --renamed", "portals", "sync", "--update")
         before = self.agents()
-        self.fails("it moved nothing", "portals", "sync", "--renamed")
+        self.fails("run without --renamed", "portals", "sync", "--renamed")
         self.assertEqual(self.agents(), before)
 
     def test_a_similar_rule_is_not_taken_for_a_renamed_one(self):

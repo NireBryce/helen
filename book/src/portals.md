@@ -248,7 +248,8 @@ is indented under it.
 helen can give a rule another name, and use the old name for something else. Your decision
 follows the text of the rule. When a name that you use now means another text, `sync` writes
 nothing and says where your text is. Rename your file, then run `portals sync --renamed` with the options of the run that
-said so, such as `--update`. Run it too when you want your file to stay where it is.
+said so, such as `--update`. Run it too when you want your file to stay where it is. When `sync` then says that nothing
+moved, your rename has settled it: run the same command without `--renamed`.
 
 ## Share portals from your own repository
 
