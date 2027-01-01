@@ -240,7 +240,8 @@ before or after the skill changed. What you decided about a step stays with that
 
 The compiled skill tells an agent that works on another repository to read the unchanged copy
 in `skills/remote/`, so your steps apply only to your repository. helen cannot change a step
-when the skill has two lists with that number.
+when the skill has two lists with that number. A block of code is part of a step only when it
+is indented under it.
 
 ## When helen moves a rule
 
