@@ -125,7 +125,7 @@ def copy_of_helen(directory):
             (copy / name).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(ROOT / name, copy / name, follow_symlinks=False)
     environment = dict(
-        os.environ, GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1",
+        os.environ, GIT_CONFIG_GLOBAL=os.environ["GIT_CONFIG_GLOBAL"], GIT_CONFIG_NOSYSTEM="1",
         GIT_CONFIG_COUNT="2", GIT_CONFIG_KEY_0="init.defaultBranch",
         GIT_CONFIG_VALUE_0="main", GIT_CONFIG_KEY_1=f"url.{copy}.insteadOf",
         GIT_CONFIG_VALUE_1=SOURCE, PYTHONDONTWRITEBYTECODE="1",

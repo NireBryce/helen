@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parent.parent
 # GitHub Actions says there which event it is, and `skill_stamps.py` reads that.
 ENV = {**{name: value for name, value in os.environ.items()
           if not name.startswith("GITHUB_")},
-       "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+       "GIT_CONFIG_GLOBAL": os.environ["GIT_CONFIG_GLOBAL"], "GIT_CONFIG_NOSYSTEM": "1"}
 
 
 class CheckCase(unittest.TestCase):

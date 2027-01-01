@@ -239,6 +239,9 @@ def make_repository(folder, changed):
         subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid",
                         *words], cwd=folder, env=environment, check=True, capture_output=True)
     run("init", "-q", "-b", "main")
+    # Maintenance that git starts by itself can still be at work when the folder is removed.
+    run("config", "maintenance.auto", "false")
+    run("config", "gc.auto", "0")
     run("add", ".")
     run("commit", "-qm", "first")
     run("checkout", "-q", "-b", "x")
