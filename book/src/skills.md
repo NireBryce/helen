@@ -189,6 +189,11 @@ The skill `new-flake-input` has these settings:
 `move-skill-to-helen` moves a skill from another repository into helen, and exists only
 in helen. It reads this table from the repository that the skill comes from.
 
+Before it opens the pull request, the skill has a second agent follow the moved skill on a
+throwaway repository. That run uses your account. To skip it, ask for the move "without
+agent verification". The skill still compiles in the throwaway repository, and the pull
+request says that no agent followed it.
+
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `private` | none; the setting is required | names that must not be published, such as hosts and accounts |

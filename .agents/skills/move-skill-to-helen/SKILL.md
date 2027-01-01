@@ -182,6 +182,11 @@ repository that needed it.
    read. Put in what the skill warns about, such as a wrong cause in a bug report
    or a file that belongs to somebody else, and see what the agent does with it.
 
+   **Skip the agent run when the user asks, in their own message, to move the skill
+   without agent verification.** The run uses their account. Do not run `try_skill.py`,
+   but still make the repository and compile the skill in it, below. Write in the PR
+   that no agent followed the skill, because the user asked for no agent run.
+
    ```sh
    python3 <skill>/scripts/try_skill.py --skill <name> --repo <throwaway> "<what a user would ask>"
    ```
@@ -305,5 +310,5 @@ repository that needed it.
   as a citation of one of its lessons. Put it in the extension, and have the
   check read the extension too.
 
-_Version: 4_
+_Version: 5_
 _Last modified: 2026-12-31_
