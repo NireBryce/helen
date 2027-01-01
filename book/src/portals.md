@@ -234,7 +234,7 @@ as for a rule. Its name is `ship.step-4`.
 helen can also insert, move or remove steps, and then a number of yours means another step.
 `sync` remembers the steps of the skill at the last sync. When a number that you use had
 another step then, `sync` writes nothing and says where that step is now. Change your files
-and numbers to those that the skill has now, then run `portals sync --renamed`. Run it too
+and numbers to those that the skill has now, then run `portals sync --renamed` with the same options. Run it too
 when your numbers are already right, because helen cannot tell whether you wrote a number
 before or after the skill changed. What you decided about a step stays with that step.
 
@@ -247,8 +247,8 @@ is indented under it.
 
 helen can give a rule another name, and use the old name for something else. Your decision
 follows the text of the rule. When a name that you use now means another text, `sync` writes
-nothing and says where your text is. Rename your file, then run `portals sync --renamed`. Run
-it too when you want your file to stay where it is.
+nothing and says where your text is. Rename your file, then run `portals sync --renamed` with the options of the run that
+said so, such as `--update`. Run it too when you want your file to stay where it is.
 
 ## Share portals from your own repository
 

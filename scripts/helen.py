@@ -2334,10 +2334,8 @@ def paragraphs(text):
         if not open_:
             # Indented by 4 after a blank line and outside a list, it is code, whose lines
             # matter, also when one starts like a list item.
-            verbatim = indented_code and not listed
-        if verbatim:
-            item = None
-        elif item and not line.lstrip().startswith(("#", "|")):
+            verbatim = indented_code and not (item and listed)
+        if item and not verbatim and not line.lstrip().startswith(("#", "|")):
             listed = True
         elif not open_ and not line.startswith((" ", "\t")):
             listed = False
@@ -3139,7 +3137,12 @@ class ManagedPortals(Managed):
                   in self.lock.get("skill-steps", {}).get(skill, {}).items() if number.isdigit()}
         if before == {number: steps.get(number) for number in before}:
             return {number: number for number in before}
-        found = {}
+        def places_of(found_in, text):
+            return {number for number, step in found_in.items() if step[0] == text}
+
+        # A step stays when its text is at the same numbers as before.
+        found = {number: number for number, step in before.items()
+                 if places_of(before, step[0]) == places_of(steps, step[0])}
         # By its text, and by its title when helen has reworded it. Only a text or a title
         # that one step had and one step has says which step it was.
         for part in (0, 1):
@@ -3153,18 +3156,21 @@ class ManagedPortals(Managed):
                     found[number] = places[0]
         return {number: found.get(number) for number in before}
 
-    def check_moved(self, replaced, rules=()):
-        """Refuse when a number or a name that the repository uses meant another text at the
-        last sync. `rules` has a line for each such name. All are named at once, because
-        --renamed confirms all of them."""
+    def moved_since(self, replaced, rules=()):
+        """A message for each skill or set of rules where a number or a name that the
+        repository uses meant another text at the last sync. `rules` has a line for each such
+        name. All are named at once, because --renamed confirms all of them."""
         found = [why for why in (self.moved_numbers(skill, replaced)
                                  for skill in self.step_changes) if why]
         if rules:
             found.insert(0, "helen moved rules to other names:\n  " + "\n  ".join(rules))
-        if found:
-            sys.exit("\n".join(found) + "\nUse the names and numbers that have your texts "
-                     "now, and delete what was for a removed one. Then run portals sync "
-                     "--renamed, also when yours are already right")
+        return found
+
+    def refuse_moved(self, found, update):
+        sys.exit("\n".join(found) + "\nUse the names and numbers that have your texts now, "
+                 "and delete what was for a removed one. Then run portals sync "
+                 + ("--update " if update else "") + "--renamed, also when yours are already "
+                 "right")
 
     def moved_numbers(self, skill, replaced):
         """The numbers of one skill that had another step at the last sync, as a message, or
@@ -3241,7 +3247,8 @@ class ManagedPortals(Managed):
         check = replaced is None
         replaced = self.step_files() if check else replaced
         if check:
-            self.check_moved(replaced)
+            if found := self.moved_since(replaced):
+                self.refuse_moved(found, False)
         found, self.titles = {}, {}
         for name in self.skills:
             for path in sorted((self.target.remote / name).rglob("*")):
@@ -3592,11 +3599,17 @@ class PortalPlan:
             self.portals = Portals(managed, self.setup.texts, {**self.local, **self.adopted},
                                    old, steps)
             self.known, moved, renames = self.followed()
-            if not getattr(args, "renamed", False):
-                used = self.portals.overrides()
-                managed.check_moved(steps, [
-                    f"{old}: its text is now {new}" for old, new in sorted(renames.items())
-                    if old in used and not STEP_NAME.fullmatch(old)])
+            found = managed.moved_since(steps, [
+                f"{old}: its text is now {new}" for old, new in sorted(renames.items())
+                if not STEP_NAME.fullmatch(old)])
+            if getattr(args, "renamed", False):
+                # Without --update, sync can read the helen of before the rename.
+                if not found:
+                    sys.exit("--renamed is for what helen moved, and it moved nothing that is "
+                             "used here. Give it with the options of the run that said so, such "
+                             "as --update")
+            elif found:
+                managed.refuse_moved(found, args.update)
             self.portals.moved = moved
             self.outdated, self.carries = self.merges()
             if self.outdated or self.carries:
@@ -3663,11 +3676,12 @@ class PortalPlan:
                          for rule, place in portals_in(text).items())
         digests = {name: {meaning_digest(text), text_digest(text)}
                    for name, text in slots.items()}
-        before = {}
+        old_texts = {}
         for name, text in self.portals.old_shared.items():
-            before[name] = {meaning_digest(text)}
-            before.update((rule, {meaning_digest(text_in(text, place))}) for rule, place
-                          in readable_portals(text, f"the copy of {name}").items())
+            old_texts[name] = text
+            old_texts.update((rule, text_in(text, place)) for rule, place
+                             in readable_portals(text, f"the copy of {name}").items())
+        before = {name: {meaning_digest(text)} for name, text in old_texts.items()}
         entries = {name: entry for name, entry in self.managed.lock.get("rules", {}).items()
                    if not STEP_NAME.fullmatch(name)}
         found = {name: name for name, entry in entries.items()
@@ -3685,21 +3699,25 @@ class PortalPlan:
                 if places:
                     found[name] = places[0]
         # A reworded one: the closest to the base, among the names that have a new text.
-        for name in entries:
+        # Without a copy of the last portals, nobody knows which texts are new.
+        def close_to(one, other):
+            return difflib.SequenceMatcher(
+                None, " ".join(paragraph_texts(one)).split(),
+                " ".join(paragraph_texts(other)).split(), autojunk=False).ratio()
+
+        for name in entries if old_texts else ():
             base = self.portals.base_of(name)
             if name in found or base is None:
                 continue
-            words = " ".join(paragraph_texts(base)).split()
             close = {}
             for place in slots:
-                if not free(name, place) or before.get(place, set()) & digests[place]:
+                if not free(name, place) or place != name and place in old_texts \
+                        and close_to(old_texts[place], slots[place]) >= SAME_RULE:
                     continue
                 portal = place.partition(".")[0]
                 there = self.portals.helen_text(place, rendered=True) \
                     if portal in self.portals.rendered else slots[place]
-                ratio = difflib.SequenceMatcher(
-                    None, words, " ".join(paragraph_texts(there)).split(), autojunk=False
-                ).ratio()
+                ratio = close_to(base, there)
                 if ratio >= SAME_RULE:
                     close[place] = ratio
             if close:
@@ -3723,7 +3741,15 @@ class PortalPlan:
         there = set(shared).union(*(self.portals.rules(name) for name in shared))
         rules = self.rule_moves()
         # What was under the old name stays, for a repository that keeps its file there.
+        # A name that has its own record keeps it, unless the file there is the one from the
+        # other name: then there is a finding, and none is lost.
+        here, taken = self.portals.overrides(), {}
         for old, new in rules.items():
+            if new in before and new not in rules and new in here:
+                taken[old] = new
+                if here[new] is None or before[old]["here"] \
+                        not in (meaning_digest(here[new]), text_digest(here[new])):
+                    continue
             known[new], moved[new] = before[old], old
         for old in sorted(set(known) - there - set(rules)):
             if STEP_NAME.fullmatch(old) and old.rpartition(".step-")[0] not in shared:
@@ -3731,7 +3757,8 @@ class PortalPlan:
             new, _ = renamed(shared, self.portals.old_shared, known, old)
             if new in self.portals.overrides() and new not in known:
                 known[new], moved[new] = known.pop(old), old
-        return known, moved, {old: new for old, new in rules.items() if old in there}
+        return known, moved, {old: new for old, new in rules.items()
+                              if old in there and old in here or old in taken}
 
     def defaults(self):
         """The rules whose text with the settings is not what it was at the last sync, while

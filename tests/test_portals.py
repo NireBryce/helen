@@ -460,6 +460,47 @@ class MovedNameTest(PortalsBase):
         self.sync("--update")
         self.assertEqual(self.open_findings(), ["prose"])
 
+    def test_a_rule_that_takes_a_name_that_is_used_here(self):
+        self.finding_open_on_both()
+        path = self.source / "managed-files/portals/style.md"
+        text = path.read_text()
+        start = text.index("<!-- block:style.names -->")
+        stop = text.index("<!-- /block:style.names -->\n") + len("<!-- /block:style.names -->\n")
+        write(path, (text[:start] + text[stop:]).replace("block:style.dates", "block:style.names"))
+        self.commit_on("2026-04-01", self.source)
+        self.fails("helen renamed it to style.names", "portals", "sync", "--update")
+        self.path("style.dates").unlink()
+        self.fails("style.dates: its text is now style.names", "portals", "sync", "--update")
+        self.sync("--update", "--renamed")
+        self.assertEqual(self.open_findings(), ["style.names"])
+
+    def test_renamed_without_the_options_of_the_refusal(self):
+        self.finding_open_on_both()
+        self.renames_rules(("names", "tmp"), ("dates", "names"), ("tmp", "dates"))
+        self.fails("portals sync --update --renamed", "portals", "sync", "--update")
+        before = self.agents()
+        self.fails("it moved nothing", "portals", "sync", "--renamed")
+        self.assertEqual(self.agents(), before)
+
+    def test_a_similar_rule_is_not_taken_for_a_renamed_one(self):
+        test = "- Use `make test` to run the tests before you commit a change.\n"
+        lint = "- Use `make lint` to run the linter before you commit a change.\n"
+        self.change_style("<!-- block:style.dates -->\n" + DATES,
+                          "<!-- block:style.dates -->\n" + test)
+        self.change_style("- Name variables for what they hold, in any language.\n", lint,
+                          "2026-03-02")
+        self.local("style.dates", OWN_DATES)
+        self.sync("--update")
+        self.commit_on("2026-03-03", self.repo)
+        self.change_style(test, "- Ask first.\n", "2026-04-01")
+        self.change_style("the linter", "a linter", "2026-04-02")
+        self.assertIn("REVIEW  style.dates", self.sync("--update"))
+
+    def test_code_in_a_list_is_compared_as_before(self):
+        helen = load(HELEN)
+        code = "1. Run the checks:\n\n       make lint\n       make test\n"
+        self.assertFalse(helen.same_words(code, code.replace("lint\n       make", "lint make")))
+
     def test_a_default_that_helen_changes(self):
         self.change_style(DATES, "- Dates on @branch@.\n")
         self.local("style.dates", "- Dates on main, always.\n")
@@ -1652,6 +1693,15 @@ class SkillStepsTest(CompiledSkillBase):
         self.helen_changes("4. **Push it.**", "5. **Push it.**")
         self.ok("sync", "--update")
         self.fails("3.md: at the last sync step 3", "portals", "sync")
+
+    def test_steps_with_the_same_text_that_stay(self):
+        self.helen_changes("3. **Push it.**", "3. **Test it.** Run the tests.\n\n4. **Push it.**",
+                           "2026-02-01")
+        self.steps(step_2="**Mine.**\n")
+        self.ok("sync", "--all")
+        self.helen_changes("4. **Push it.**", "4. **Push it all.**")
+        self.ok("sync", "--update")
+        self.sync()
 
     def test_a_rule_after_a_step_ends_it(self):
         helen = load(HELEN)

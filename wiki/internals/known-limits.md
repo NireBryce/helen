@@ -83,7 +83,8 @@ As of 2026-12-31, `portals` has these limits:
   in an extension.
 - **A rule that helen moved and rewrote much in one update is not followed**, because helen
   finds it by how close its text is to the old one. `sync` refuses when the old name is gone,
-  and gives a finding when the name has another text.
+  and gives a finding when the name has another text. With `source = "here"`, only a rule
+  whose text is the same is followed, because there is no copy of the last portals.
 - **A block of code that is not indented is not part of the step before it**, so the block
   stays when you drop or replace the step. helen's skills have to indent it
   (`tests/test_skills.py`). A skill from elsewhere is not checked.
