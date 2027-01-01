@@ -239,7 +239,7 @@ from pathlib import Path
 
 # The version of everything that helen shares, and its day. `scripts/stamp.py update`
 # changes both, and CI fails when a shared file changed and they did not.
-VERSION = "0.3.15"
+VERSION = "0.3.16"
 VERSION_DATE = "2026-12-31"
 
 CONFIG_DIRS = (".helen", ".agents/.helen")
@@ -2315,7 +2315,7 @@ def paragraphs(text):
     line)], with lines counted from 0. A paragraph, a list item, a heading and a row of a
     table are each one, however their words are wrapped. Each line of a block of code is one,
     as it is."""
-    found, fence, open_, verbatim = [], "", False, False
+    found, fence, open_, verbatim, listed = [], "", False, False, False
     for number, line in enumerate(lines_of(text)):
         words, opened = line.split(), FENCE.match(line.lstrip(" \t"))
         if fence or opened:
@@ -2330,9 +2330,17 @@ def paragraphs(text):
             open_ = False
             continue
         item = BLOCK_START.match(line)
+        indented_code = line.startswith(("    ", "\t"))
         if not open_:
-            # Indented by 4 after a blank line, it can be code, whose lines matter.
-            verbatim = not item and line.startswith(("    ", "\t"))
+            # Indented by 4 after a blank line and outside a list, it is code, whose lines
+            # matter, also when one starts like a list item.
+            verbatim = indented_code and not listed
+        if verbatim:
+            item = None
+        elif item and not line.lstrip().startswith(("#", "|")):
+            listed = True
+        elif not open_ and not line.startswith((" ", "\t")):
+            listed = False
         if item or not open_ or verbatim:
             # The indent says which list item a paragraph is part of.
             indent = line[:len(line) - len(line.lstrip(" \t"))]
@@ -2487,6 +2495,7 @@ class Portals:
         self.steps = steps if steps is not None else managed.step_files()
         # {name of a rule: its name at the last sync}
         self.moved = {}
+        self.bases_read = {}
         self.shared = {name: shared[name] for name in managed.names if name in shared}
         self.changes, self.rendered = {}, {}
         # {name of a portal: (owner/name, ref)} of those that do not come from `source`.
@@ -2512,6 +2521,11 @@ class Portals:
         """helen's text of a replaced or dropped rule, as it was when this repository last
         had no open finding about it, or None."""
         name = self.moved.get(name, name)
+        if name not in self.bases_read:
+            self.bases_read[name] = self.read_base(name)
+        return self.bases_read[name]
+
+    def read_base(self, name):
         path = self.managed.folder("base") / f"{name}.md"
         known = self.managed.lock.get("files", {}).get(self.path_of("base", name))
         # A file that somebody edited is not what helen's text was.
@@ -2728,7 +2742,8 @@ def numbered_steps(text):
                 elif here[0] in " \t":
                     start = fence_at(here)
                     inner = start[1] if start else ""
-                elif blank or re.match(r"\d+\.\s|[-*+]\s|#|>|\||<!--|`{3}|~{3}", here):
+                elif blank or re.match(r"\d+\.\s|[-*+]\s|#|>|\||<!--|`{3}|~{3}|(-{3,}|\*{3,}|_{3,})\s*$",
+                                       here):
                     break
                 last, blank, after = after, False, after + 1
             found.setdefault(int(item[1]), []).append((number, last, len(item[0])))
@@ -2806,6 +2821,9 @@ def compiled_skill(target, name, repository, layers=(), steps=None):
                                    and_files=f" and {where}" if files else "").split("\n")
         note += STEPS_NOTE.format(repository=repository,
                                   remote=source.relative_to(target.top)).split("\n")
+        if drop:
+            left = ", ".join(str(number) for number in sorted(set(drop)))
+            note += [f"Left out here: step {left}. Skip each reference to a step that is left out."]
     else:
         note = SKILL_NOTE.format(source=source.relative_to(target.top),
                                  local=where).split("\n")
@@ -2861,6 +2879,10 @@ def compiled_skill(target, name, repository, layers=(), steps=None):
     except PortalError:
         found = {}
     if not set(markers) <= set(found):
+        if any(fence_at(line) and not FENCE.match(line.lstrip(" \t"))
+               for line in lines_of(source.read_text())):
+            sys.exit(f"{shown} opens a block of code after a list marker, so the portals of a "
+                     "compiled copy cannot be read. It cannot be compiled")
         sys.exit(f"{where} cannot be compiled, because the end of the skill would be inside its "
                  "text. Close each block of code, open it on a line of its own and not after a "
                  "list marker, and take out markers of portals")
@@ -3115,28 +3137,34 @@ class ManagedPortals(Managed):
         steps = self.helen_steps(skill)
         before = {int(number): step for number, step
                   in self.lock.get("skill-steps", {}).get(skill, {}).items() if number.isdigit()}
-        found = {number: number for number, step in before.items()
-                 if steps.get(number) == step}
-        # By its text, and by its title when helen has reworded it.
+        if before == {number: steps.get(number) for number in before}:
+            return {number: number for number in before}
+        found = {}
+        # By its text, and by its title when helen has reworded it. Only a text or a title
+        # that one step had and one step has says which step it was.
         for part in (0, 1):
+            then = [step[part] for step in before.values()]
+            now = [step[part] for step in steps.values()]
             for number, step in before.items():
-                if number in found:
-                    continue
                 places = [place for place, there in steps.items()
                           if there[part] == step[part] and place not in found.values()]
-                if places:
-                    found[number] = number if number in places else places[0]
+                if number not in found and then.count(step[part]) == 1 \
+                        and now.count(step[part]) == 1 and places:
+                    found[number] = places[0]
         return {number: found.get(number) for number in before}
 
-    def check_numbers(self, replaced):
-        """Refuse when a number that the repository uses had another step at the last sync,
-        naming every skill at once, because --renumbered confirms all of them."""
+    def check_moved(self, replaced, rules=()):
+        """Refuse when a number or a name that the repository uses meant another text at the
+        last sync. `rules` has a line for each such name. All are named at once, because
+        --renamed confirms all of them."""
         found = [why for why in (self.moved_numbers(skill, replaced)
                                  for skill in self.step_changes) if why]
+        if rules:
+            found.insert(0, "helen moved rules to other names:\n  " + "\n  ".join(rules))
         if found:
-            sys.exit("\n".join(found) + "\nUse the numbers that each skill has now, and "
-                     "delete what was for a removed step. Then run portals sync --renumbered, "
-                     "also when your numbers are already right")
+            sys.exit("\n".join(found) + "\nUse the names and numbers that have your texts "
+                     "now, and delete what was for a removed one. Then run portals sync "
+                     "--renamed, also when yours are already right")
 
     def moved_numbers(self, skill, replaced):
         """The numbers of one skill that had another step at the last sync, as a message, or
@@ -3213,7 +3241,7 @@ class ManagedPortals(Managed):
         check = replaced is None
         replaced = self.step_files() if check else replaced
         if check:
-            self.check_numbers(replaced)
+            self.check_moved(replaced)
         found, self.titles = {}, {}
         for name in self.skills:
             for path in sorted((self.target.remote / name).rglob("*")):
@@ -3265,10 +3293,13 @@ class ManagedPortals(Managed):
                 name = row.split("/")[-2]
                 folder = (self.target.folder / "skills" / "extensions").relative_to(
                     self.target.top)
+                steps = name in getattr(self, "step_changes", {})
                 rows += [f"  edit {folder / file}" for file in
-                         getattr(self, "extensions", {}).get(name, [f"{name}.md"])]
-                if name in getattr(self, "step_changes", {}):
-                    rows.append(f"  or a file in {self.step_file(name, 'x').parent.relative_to(self.target.top)}")
+                         getattr(self, "extensions", {}).get(name, [f"{name}.md"])
+                         if not steps or (self.target.top / folder / file).is_file()]
+                if steps:
+                    rows.append(f"  edit a file in {self.step_file(name, 'x').parent.relative_to(self.target.top)}"
+                                " or [portals.skill-steps] in config.toml")
         return rows
 
     def edited_portals(self):
@@ -3412,7 +3443,10 @@ def finding(portals, name, rule):
             "  kept    " + ("the text here (-), until somebody decides" if here is not None
                             else "it is left out, until somebody decides"),
             f"  decide  helen.py portals decide {name} <choice>",
-            *(f"            {choice:<12} {meaning}" for choice, meaning in CHOICES.items()),
+            *(f"            {choice:<12} {meaning}" for choice, meaning in CHOICES.items()
+              if here is not None or choice == "local"),
+            *(["            to take the text, take it out of `drop` and run portals sync"]
+              if here is None else []),
             "  how     skill sort-portals"]
     return "\n".join(rows)
 
@@ -3477,7 +3511,7 @@ def merged(here, base, helen):
     return ("carried", text) if text else (None, None)
 
 
-def judged(portals, known, adopted, changed, carries=()):
+def judged(portals, known, adopted, changed, carries=(), defaults=()):
     """The entry of the lock file for each portal or rule of helen's that this repository
     replaces or drops. `known` has the entries from before, `adopted` why a text that sync
     found here was kept, and `changed(name)` gives the days of both texts."""
@@ -3498,6 +3532,9 @@ def judged(portals, known, adopted, changed, carries=()):
             reason = adopted.get(name, "")
         elif before["open"]:
             reason = before["open"]
+        elif name in defaults and before["helen"] == now["helen"]:
+            reason = f"{portals.giver(name)} changed a default in the text that this " \
+                "repository " + ("replaces" if text is not None else "drops")
         elif before["helen"] != now["helen"]:
             reason = f"{portals.giver(name)} changed the text that this repository " + (
                 "replaces" if text is not None else "drops")
@@ -3545,8 +3582,6 @@ class PortalPlan:
             old = read_portals(managed.target.folder / "portals" / "shared")
             steps = managed.step_files()
             self.step_moves, self.unsure = {}, set()
-            if not getattr(args, "renumbered", False):
-                managed.check_numbers(steps)
             for skill in managed.step_changes:
                 # What the lock file has for a step follows that step of helen's skill.
                 for then, now in managed.moves_of(skill).items():
@@ -3556,7 +3591,12 @@ class PortalPlan:
                         self.step_moves[f"{skill}.step-{now}"] = f"{skill}.step-{then}"
             self.portals = Portals(managed, self.setup.texts, {**self.local, **self.adopted},
                                    old, steps)
-            self.known, moved = self.followed()
+            self.known, moved, renames = self.followed()
+            if not getattr(args, "renamed", False):
+                used = self.portals.overrides()
+                managed.check_moved(steps, [
+                    f"{old}: its text is now {new}" for old, new in sorted(renames.items())
+                    if old in used and not STEP_NAME.fullmatch(old)])
             self.portals.moved = moved
             self.outdated, self.carries = self.merges()
             if self.outdated or self.carries:
@@ -3568,7 +3608,7 @@ class PortalPlan:
                                        {**self.local, **self.adopted}, old, steps)
                 self.portals.moved = moved
             self.rules = judged(self.portals, self.known, self.reasons,
-                                self.changed, self.carries)
+                                self.changed, self.carries, self.defaults())
         self.skills = managed.skill_files(self.portals.steps)
         # Another source than the one of the lock file is read at its newest commit.
         self.at_locked_commit = managed.lock and not args.update and not args.source_dir \
@@ -3613,9 +3653,62 @@ class PortalPlan:
             checkouts[name] = checkout
         return sources, checkouts
 
+    def rule_moves(self):
+        """{name at the last sync: name now} of the rules and portals that this repository
+        has an entry for, and whose text helen has under another name. Names can swap."""
+        shared = self.portals.shared
+        slots = dict(shared)
+        for name, text in shared.items():
+            slots.update((rule, text_in(text, place))
+                         for rule, place in portals_in(text).items())
+        digests = {name: {meaning_digest(text), text_digest(text)}
+                   for name, text in slots.items()}
+        before = {}
+        for name, text in self.portals.old_shared.items():
+            before[name] = {meaning_digest(text)}
+            before.update((rule, {meaning_digest(text_in(text, place))}) for rule, place
+                          in readable_portals(text, f"the copy of {name}").items())
+        entries = {name: entry for name, entry in self.managed.lock.get("rules", {}).items()
+                   if not STEP_NAME.fullmatch(name)}
+        found = {name: name for name, entry in entries.items()
+                 if entry["helen"] in digests.get(name, ())}
+
+        def free(name, place):
+            return place.count(".") == name.count(".") and place not in found.values()
+
+        # The same text. Not in a rule that had it before too.
+        for name, entry in entries.items():
+            if name not in found:
+                places = [place for place in slots
+                          if free(name, place) and entry["helen"] in digests[place]
+                          and entry["helen"] not in before.get(place, ())]
+                if places:
+                    found[name] = places[0]
+        # A reworded one: the closest to the base, among the names that have a new text.
+        for name in entries:
+            base = self.portals.base_of(name)
+            if name in found or base is None:
+                continue
+            words = " ".join(paragraph_texts(base)).split()
+            close = {}
+            for place in slots:
+                if not free(name, place) or before.get(place, set()) & digests[place]:
+                    continue
+                portal = place.partition(".")[0]
+                there = self.portals.helen_text(place, rendered=True) \
+                    if portal in self.portals.rendered else slots[place]
+                ratio = difflib.SequenceMatcher(
+                    None, words, " ".join(paragraph_texts(there)).split(), autojunk=False
+                ).ratio()
+                if ratio >= SAME_RULE:
+                    close[place] = ratio
+            if close:
+                found[name] = name if name in close else max(close, key=close.get)
+        return {name: place for name, place in found.items() if name != place}
+
     def followed(self):
         """(the rules of the lock file, under the names that they have now, {new name: old
-        name}) for the rules that helen renamed and this repository has under the new name."""
+        name}, {old name: new name} of those that helen still has something under)."""
         before = self.managed.lock.get("rules", {})
         known, moved = dict(before), {}
         # All steps at once, because two can swap their numbers.
@@ -3628,13 +3721,32 @@ class PortalPlan:
                 known[new], moved[new] = before[old], old
         shared = self.portals.shared
         there = set(shared).union(*(self.portals.rules(name) for name in shared))
-        for old in sorted(set(known) - there):
+        rules = self.rule_moves()
+        # What was under the old name stays, for a repository that keeps its file there.
+        for old, new in rules.items():
+            known[new], moved[new] = before[old], old
+        for old in sorted(set(known) - there - set(rules)):
             if STEP_NAME.fullmatch(old) and old.rpartition(".step-")[0] not in shared:
                 continue
             new, _ = renamed(shared, self.portals.old_shared, known, old)
             if new in self.portals.overrides() and new not in known:
                 known[new], moved[new] = known.pop(old), old
-        return known, moved
+        return known, moved, {old: new for old, new in rules.items() if old in there}
+
+    def defaults(self):
+        """The rules whose text with the settings is not what it was at the last sync, while
+        this repository set nothing differently: helen changed a default."""
+        config, found = self.managed.lock.get("config", {}), set()
+        for name in self.portals.overrides():
+            portal = name.partition(".")[0]
+            if name not in self.known or self.portals.step(name) \
+                    or config.get(portal) != self.managed.table.get(portal):
+                continue
+            base = self.portals.base_of(name)
+            if base is not None \
+                    and not same_words(base, self.portals.helen_text(name, rendered=True)):
+                found.add(name)
+        return found
 
     def merges(self):
         """What `merged` does without a finding, for the local portals that had none:
@@ -4070,8 +4182,10 @@ def add_kind(commands, kind):
                              help="take them from this checkout of the source")
     made["sync"].add_argument("--force", action="store_true",
                               help="overwrite edited files that sync wrote, and newer ones")
-    made["sync"].add_argument("--renumbered", action="store_true",
-                              help="your numbers of skill steps are those of the newer skill")
+    for command in (made["compare"], made["sync"]) if portals else ():
+        command.add_argument("--renamed", action="store_true",
+                             help="your names of rules and numbers of steps are those of the "
+                                  "newer helen")
     made["sync"].add_argument("--seen", metavar="KEY",
                               help="the key that compare printed")
     if portals:

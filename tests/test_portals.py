@@ -386,6 +386,96 @@ class ParagraphTest(PortalsBase):
         self.assertIn("is the same as helen's text now", self.sync())
 
 
+class MovedNameTest(PortalsBase):
+    """helen gave the name of a rule to another text."""
+
+    def finding_open_on_both(self):
+        self.local("style.dates", OWN_DATES)
+        self.local("style.names", "- Own names.\n")
+        self.sync()
+        self.commit_on("2026-02-01", self.repo)
+        self.change_style(DATES, "- Write the dates with a zone.\n")
+        self.change_style("in any language", "in all languages", "2026-03-02")
+        self.sync("--update")
+
+    def rename(self, old, new):
+        os.rename(self.path(f"style.{old}"), self.path(f"style.{new}"))
+
+    def open_findings(self):
+        return sorted(name for name, rule in self.lock()["rules"].items() if rule["open"])
+
+    def renames_rules(self, *pairs):
+        path = self.source / "managed-files/portals/style.md"
+        text = path.read_text()
+        for old, new in pairs:
+            text = re.sub(rf"block:style\.{old}(?=\s)", f"block:style.{new}", text)
+        write(path, text)
+        self.commit_on("2026-04-01", self.source)
+
+    def test_a_chain_keeps_both_findings(self):
+        self.finding_open_on_both()
+        self.renames_rules(("names", "vars"), ("dates", "names"))
+        self.rename("names", "vars")
+        self.rename("dates", "names")
+        self.fails("style.names: its text is now style.vars", "portals", "sync", "--update")
+        self.sync("--update", "--renamed")
+        self.assertEqual(self.open_findings(), ["style.names", "style.vars"])
+
+    def test_swapped_names_are_named(self):
+        self.finding_open_on_both()
+        self.renames_rules(("names", "tmp"), ("dates", "names"), ("tmp", "dates"))
+        said = self.run_("portals", "sync", "--update").stderr
+        self.assertIn("style.dates: its text is now style.names", said)
+        self.assertIn("style.names: its text is now style.dates", said)
+        self.sync("--update", "--renamed")
+        self.assertEqual(self.open_findings(), ["style.dates", "style.names"])
+
+    def test_a_name_that_helen_uses_again(self):
+        self.replaced()
+        self.change_style(DATES, "- Write the dates with a zone.\n")
+        self.sync("--update")
+        self.change_style("<!-- block:style.dates -->", "<!-- block:style.days -->",
+                          "2026-04-01")
+        self.change_style("<!-- /block:style.dates -->",
+                          "<!-- /block:style.days -->\n<!-- block:style.dates -->\n"
+                          "- Something else.\n<!-- /block:style.dates -->", "2026-04-02")
+        self.fails("style.dates: its text is now style.days", "portals", "sync", "--update")
+        self.rename("dates", "days")
+        self.sync("--update")
+        self.assertEqual(self.open_findings(), ["style.days"])
+
+    def test_a_whole_portal_with_another_name(self):
+        self.local("style", "## Style\n\nMine.\n")
+        self.sync()
+        self.commit_on("2026-02-01", self.repo)
+        self.change_style("in any language", "in all languages")
+        self.sync("--update")
+        path = self.source / "managed-files/portals/style.md"
+        write(self.source / "managed-files/portals/prose.md",
+              path.read_text().replace("block:style.", "block:prose."))
+        os.remove(path)
+        self.commit_on("2026-05-01", self.source)
+        os.rename(self.path("style"), self.path("prose"))
+        self.table('agents = ["about", "prose"]\n')
+        self.sync("--update")
+        self.assertEqual(self.open_findings(), ["prose"])
+
+    def test_a_default_that_helen_changes(self):
+        self.change_style(DATES, "- Dates on @branch@.\n")
+        self.local("style.dates", "- Dates on main, always.\n")
+        self.sync("--update")
+        self.commit_on("2026-03-02", self.repo)
+        self.change_style('branch = "main"', 'branch = "trunk"', "2026-04-01")
+        self.assertIn("changed a default", self.sync("--update"))
+
+    def test_indented_code_that_looks_like_a_list(self):
+        helen = load(HELEN)
+        self.assertFalse(helen.same_words("Example:\n\n    - a:\n        b: 1\n",
+                                          "Example:\n\n    - a:\n      b: 1\n"))
+        self.assertTrue(helen.same_words("- One\n\n    - two\n      words\n",
+                                         "- One\n\n    - two words\n"))
+
+
 class RenameTest(PortalsBase):
     """helen gave a rule another name."""
 
@@ -1458,7 +1548,7 @@ class SkillStepsTest(CompiledSkillBase):
         self.fails("2.md: at the last sync step 2 was `**Test it.**`, which is now step 3",
                    "portals", "sync")
         os.rename(self.folder_of_steps / "2.md", self.folder_of_steps / "3.md")
-        self.assertNotIn("REVIEW", self.sync("--renumbered"))
+        self.assertNotIn("REVIEW", self.sync("--renamed"))
         self.assertIn("3. **Test here.**", self.skill())
         self.assertIn("2. **Look.** At it.", self.skill())
         self.ok("check")
@@ -1481,8 +1571,8 @@ class SkillStepsTest(CompiledSkillBase):
         self.assertIn("which is now step 4", said)
         self.rename(3, 4)
         self.rename(2, 3)
-        self.fails("sync --renumbered", "portals", "sync")
-        self.assertNotIn("REVIEW", self.sync("--renumbered"))
+        self.fails("sync --renamed", "portals", "sync")
+        self.assertNotIn("REVIEW", self.sync("--renamed"))
         self.assertIn("3. **Test here.**", self.skill())
         self.assertIn("4. **Push here.**", self.skill())
         self.ok("check")
@@ -1499,7 +1589,7 @@ class SkillStepsTest(CompiledSkillBase):
         self.rename(2, "x")
         self.rename(3, 2)
         self.rename("x", 3)
-        self.assertNotIn("REVIEW", self.sync("--renumbered"))
+        self.assertNotIn("REVIEW", self.sync("--renamed"))
         self.ok("check")
 
     def test_a_step_that_helen_removes(self):
@@ -1511,7 +1601,7 @@ class SkillStepsTest(CompiledSkillBase):
         self.ok("sync", "--update")
         self.fails("gone, or has another title", "portals", "sync")
         self.fails("gone, or has another title", "portals", "sync", "--force")
-        self.assertIn("REVIEW  one.step-2", self.sync("--renumbered"))
+        self.assertIn("REVIEW  one.step-2", self.sync("--renamed"))
         self.assertEqual((self.folder_of_steps / "2.md").read_text(), here)
 
     def test_an_added_text_does_not_move_by_itself(self):
@@ -1547,6 +1637,36 @@ class SkillStepsTest(CompiledSkillBase):
         self.steps(step_2="1. First.\n2. Second.\n")
         self.ok("sync", "--all")
         self.assertIn("2. 1. First.\n   2. Second.\n", self.skill())
+
+    def test_steps_with_the_same_text_are_not_told_apart(self):
+        twice = "2. **Again.** Same.\n\n3. **Push it.**"
+        self.helen_changes("3. **Push it.**", twice.replace("3. **Push", "4. **Push"), "2026-02-01")
+        self.helen_changes("2. **Test it.** Run the tests.", "2. **Again.** Same.", "2026-02-02")
+        self.helen_changes("2. **Again.** Same.\n\n4.", "3. **Again.** Same.\n\n4.",
+                           "2026-02-03")
+        self.steps(step_3="**Mine.**\n")
+        self.ok("sync", "--all")
+        self.helen_changes("1. **Fetch first.**", "1. **Look.**\n\n2. **Fetch first.**")
+        self.helen_changes("3. **Again.**", "4. **Again.**")
+        self.helen_changes("2. **Again.**", "3. **Again.**")
+        self.helen_changes("4. **Push it.**", "5. **Push it.**")
+        self.ok("sync", "--update")
+        self.fails("3.md: at the last sync step 3", "portals", "sync")
+
+    def test_a_rule_after_a_step_ends_it(self):
+        helen = load(HELEN)
+        self.assertEqual(helen.numbered_steps("1. One.\n---\n\nText.\n")[1][0][1], 0)
+
+    def test_a_dropped_step_is_named(self):
+        self.steps("\n[portals.skill-steps.one]\ndrop = [2]")
+        self.ok("sync", "--all")
+        self.assertIn("Left out here: step 2.", self.skill())
+        self.commit_on("2026-02-01", self.repo)
+        self.helen_changes("Run the tests.", "Run them all.")
+        self.ok("sync", "--update")
+        said = self.sync()
+        self.assertIn("take it out of `drop`", said)
+        self.assertNotIn("take-helen", said)
 
     def test_one_of_two_drops_renumbered(self):
         self.steps("\n[portals.skill-steps.one]\ndrop = [2, 3]")
@@ -1591,7 +1711,7 @@ class SkillStepsTest(CompiledSkillBase):
         self.insert_a_step()
         self.fails("is now step 3", "portals", "sync")
         self.rename(2, 3)
-        self.assertIn("REVIEW  one.step-3", self.sync("--renumbered"))
+        self.assertIn("REVIEW  one.step-3", self.sync("--renamed"))
 
     def test_decide_refuses_before_it_deletes(self):
         self.local("style.dates", OWN_DATES)
@@ -1602,7 +1722,7 @@ class SkillStepsTest(CompiledSkillBase):
         self.insert_a_step()
         # A sync that stops at the steps leaves the rule without a finding.
         self.fails("is now step 3", "portals", "sync", "--update")
-        self.sync("--update", "--renumbered")
+        self.sync("--update", "--renamed")
         self.helen_changes("**Look.** At it.\n\n2.", "**Look.** At it.\n\n2. **New.**\n\n3.",
                            "2026-04-01")
         self.helen_changes("3. **Test it.**", "4. **Test it.**", "2026-04-02")

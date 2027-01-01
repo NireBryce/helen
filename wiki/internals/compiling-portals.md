@@ -83,7 +83,7 @@ A number alone does not say which step a change is for, because helen can insert
 steps. The lock file keeps a hash and the title of every step of a changed skill. `moves_of`
 compares them with helen's skill, by text and then by title, and the decisions of the lock
 file follow each step. helen never infers which step a number in the repository's files means:
-`check_numbers` refuses when a used number had another step, until `--renumbered` confirms the
+`check_moved` refuses when a used number had another step, until `--renamed` confirms the
 numbers.
 
 ## The generated tests of the merge
