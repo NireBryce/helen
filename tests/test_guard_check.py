@@ -9,8 +9,8 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SCRIPT = ROOT / "plugins/agent-workflow/skills/guards-without-hooks/scripts/guard_check.py"
-ENV = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+SCRIPT = ROOT / ".agents/skills/guards-without-hooks/scripts/guard_check.py"
+ENV = {**os.environ, "GIT_CONFIG_GLOBAL": os.environ["GIT_CONFIG_GLOBAL"], "GIT_CONFIG_NOSYSTEM": "1"}
 
 
 def answer(decision, reason="the reason"):

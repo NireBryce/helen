@@ -20,6 +20,7 @@ delete its section in the same pull request.
 - [`compare` does not understand all YAML](#compare-does-not-understand-all-yaml)
 - [A rewrapped passage counts as new](#a-rewrapped-passage-counts-as-new)
 - [Only some skills can be compiled](#only-some-skills-can-be-compiled)
+- [Some steps and rules cannot be followed](#some-steps-and-rules-cannot-be-followed)
 - [`check` does not report old copies](#check-does-not-report-old-copies)
 - [The `list` commands need a helen checkout](#the-list-commands-need-a-helen-checkout)
 - [The tests do not run the workflows](#the-tests-do-not-run-the-workflows)
@@ -56,8 +57,9 @@ prints the words between them as separate events.
 
 ## A rewrapped passage counts as new
 
-`portals sync` finds the day of a passage with `git blame`, which reports the commit that wrapped
-the lines differently as their last change. If that happened in helen, helen's text can look
+`portals` takes two texts that differ only in their wrapping for the same text. When two texts
+differ in their words, it finds the day of each with `git blame`, which reports the commit that
+wrapped the lines differently as their last change. If that happened in helen, helen's text can look
 newer than it is, and the first `portals sync` in a repository takes it.
 
 **Workaround:** read the lines `helen's text is from … and would replace the one here` that
@@ -65,12 +67,24 @@ newer than it is, and the first `portals sync` in a repository takes it.
 
 ## Only some skills can be compiled
 
-`portals` compiles a skill only when the skill marks the step that reads the extension. As of
-2026-12-29, `boyscouting` does. The extension is added as a whole: a repository cannot replace one
-rule of a skill, as it can in `AGENTS.md`.
+`portals` puts an extension into a skill only when the skill marks the step that reads the
+extension. As of 2026-12-31, `boyscouting` and `ship` do. A change to a numbered step needs no
+mark.
 
 **Workaround:** leave the skill out of `skills` in `[portals]`. The agent then reads the
 extension from its own file.
+
+## Some steps and rules cannot be followed
+
+As of 2026-12-31, `portals` has these limits:
+
+- **A rule that helen moved and rewrote much in one update is not followed**, because helen
+  finds it by how close its text is to the old one. `sync` refuses when the old name is gone,
+  and gives a finding when the name has another text. With `source = "here"`, only a rule
+  whose text is the same is followed, because there is no copy of the last portals.
+- **A block of code that is not indented is not part of the step before it**, so the block
+  stays when you drop or replace the step. helen's skills have to indent it
+  (`tests/test_skills.py`). A skill from elsewhere is not checked.
 
 ## `check` does not report old copies
 
@@ -97,7 +111,7 @@ GitHub accepts a workflow.
 
 ## A new version of an action does not reach helen's own workflows
 
-The workflow `update-pins` changes `actions/pins.toml`, and not the workflows in
+The workflow `update-pins` changes `managed-files/actions/pins.toml`, and not the workflows in
 `.github/workflows/`, because its token has no permission for them. When the versions differ,
 the job of `update-pins` for the lane `own` fails, and the workflow opens an issue.
 

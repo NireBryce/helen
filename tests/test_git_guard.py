@@ -17,7 +17,6 @@ import unittest
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 TOOLS = all(map(shutil.which, ("bash", "git")))
 # A person's git config can sign commits, and would then wait for an approval.
-os.environ["GIT_CONFIG_GLOBAL"] = os.devnull
 os.environ["GIT_CONFIG_NOSYSTEM"] = "1"
 # The module writes the hook here, so that the tests read what a repository gets.
 REPO = pathlib.Path(tempfile.mkdtemp(prefix="git-guard-tests-"))
@@ -553,7 +552,7 @@ class GitGuardPreToolUse(GuardCase):
         limit = re.search(r"^ANSWER_LIMIT = (\d+)$",
                           (self.script.parent / "git_guard.py").read_text(), re.M)[1]
         stopped = re.search(r"#: on: PreToolUse Bash (\d+)", (
-            ROOT / "hooks/git-guard/git-guard-pretooluse.sh").read_text())[1]
+            ROOT / "managed-files/hooks/git-guard/git-guard-pretooluse.sh").read_text())[1]
         self.assertLess(int(limit), int(stopped))
         code = ("import sys, time; sys.path.insert(0, sys.argv[1]); import git_guard; "
                 "git_guard.ANSWER_LIMIT = 1; git_guard.decide = lambda _: time.sleep(30); "
@@ -1301,6 +1300,51 @@ class GitGuardPreToolUse(GuardCase):
                               cmd)
         # Repo unknown: can't tell, so ask.
         self.assertAsk(self.script, 'cd "$W" && git checkout -B fresh', cwd=repo)
+
+    def test_a_branch_name_attached_to_the_option_asks(self):
+        repo = self.repo()
+        git(repo, "branch", "other")
+        for cmd in ("git checkout -Bother", "git checkout -Bother main", "git checkout -qBother",
+                    "git switch -Cother", "git switch -qCother main",
+                    "git switch --force-create=other", "git switch --force-c other"):
+            with self.subTest(cmd):
+                self.assertAsk(self.script, cmd, "already exists", cwd=repo)
+        # After `-b` or `-c`, the rest of the word is the name of a new branch.
+        for cmd in ("git checkout -Bfresh", "git switch -Cfresh", "git checkout -bBother",
+                    "git switch -cCother", "git switch --force-create=fresh"):
+            with self.subTest(cmd):
+                self.assertPass(self.script, cmd, cwd=repo)
+
+    def test_worktree_add_that_resets_a_branch_asks(self):
+        repo = self.repo()
+        git(repo, "branch", "other")
+        for cmd in ("git worktree add -B other ../new", "git worktree add -Bother ../new",
+                    "git worktree add -fB other ../new main"):
+            with self.subTest(cmd):
+                self.assertAsk(self.script, cmd, "already exists", cwd=repo)
+        for cmd in ("git worktree add -B fresh ../new", "git worktree add -b other ../new",
+                    "git worktree add ../new other"):
+            with self.subTest(cmd):
+                self.assertPass(self.script, cmd, cwd=repo)
+
+    def test_worktree_add_in_a_line_that_is_not_read_to_the_end_asks(self):
+        repo = self.repo()
+        git(repo, "branch", "other")
+        self.assertAsk(self.script, "git -c 'user.name=a b' worktree add -B other ../new \"",
+                       cwd=repo)
+
+    def test_a_path_that_looks_like_the_option_is_a_path(self):
+        repo = self.repo()
+        git(repo, "branch", "other")
+        self.assertPass(self.script, "git checkout main -- -Bother", cwd=repo)
+
+    def test_update_ref_that_reads_its_input_asks(self):
+        for cmd in ("git update-ref --stdin <<'EOF'\ndelete refs/heads/x\nEOF",
+                    "git update-ref --stdin < refs.txt", "git update-ref -z --stdin",
+                    "printf 'delete refs/heads/x\\n' | git update-ref --stdin",
+                    "bash -c 'git update-ref --stdin < refs.txt'"):
+            with self.subTest(cmd):
+                self.assertAsk(self.script, cmd, "update-ref --stdin")
 
     def test_everyday_commands_untouched(self):
         # Even with a dirty tree, these lose nothing and must stay silent.

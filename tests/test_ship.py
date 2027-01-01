@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SCRIPT = ROOT / "plugins/agent-workflow/skills/ship/scripts/ship.py"
+SCRIPT = ROOT / ".agents/skills/ship/scripts/ship.py"
 BRANCH = "feat/thing"
 # Answers from state.json, and logs each request that changes something. A
 # merge moves the base branch of the bare repository to a new commit.
@@ -124,7 +124,7 @@ class ShipTest(unittest.TestCase):
         self.base = Path(os.path.realpath(temporary.name))
         self.repo = self.base / "repo"
         self.environment = dict(
-            os.environ, GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1",
+            os.environ, GIT_CONFIG_GLOBAL=os.environ["GIT_CONFIG_GLOBAL"], GIT_CONFIG_NOSYSTEM="1",
             GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@example.invalid",
             GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@example.invalid",
             SHIP_PAUSE="0")

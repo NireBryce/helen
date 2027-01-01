@@ -94,7 +94,7 @@ copy them, and an agent reads them again for each task.
 ## Read it through
 
 Follow the skill
-[`plain-prose`](../../plugins/docs-hygiene/skills/plain-prose/SKILL.md) before you commit
+[`plain-prose`](../../.agents/skills/plain-prose/SKILL.md) before you commit
 a page. It has the steps for the read-through, and the most common problems with an
 example of each. [Language examples](language-examples.md) has longer ones.
 

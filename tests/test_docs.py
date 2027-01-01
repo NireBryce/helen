@@ -20,9 +20,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 BOOK, WIKI = ROOT / "book/src", ROOT / "wiki"
 HELEN = ROOT / "scripts/helen.py"
-CONCEPTS = ROOT / "plugins/docs-hygiene/skills/wiki-concepts/scripts/concepts.py"
-SCRIPTS = sorted([*ROOT.glob("plugins/*/skills/*/scripts/*.py"),
-                  *ROOT.glob(".agents/skills/move-skill-to-helen/scripts/*.py")])
+CONCEPTS = ROOT / ".agents/skills/wiki-concepts/scripts/concepts.py"
+SCRIPTS = sorted(ROOT.glob(".agents/skills/*/scripts/*.py"))
 # The chapter about each kind of file, and the commands of helen.py that are not kinds.
 CHAPTERS = {"actions": "workflows.md", "templates": "templates.md",
             "hooks": "hooks-and-rules.md", "rules": "hooks-and-rules.md",
@@ -103,7 +102,7 @@ class BookTest(unittest.TestCase):
         self.assertEqual(sorted(listed), sorted(set(self.chapters) - {"SUMMARY.md"}))
 
     def test_the_skills_chapter_has_each_skill_under_its_plugin(self):
-        for plugin in sorted((ROOT / "plugins").iterdir()):
+        for plugin in sorted((ROOT / "plugins").glob("*/")):
             with self.subTest(plugin=plugin.name):
                 part = section(self.chapters["skills.md"], f"## {plugin.name}")
                 rows = {match[1]: match[2] for match in re.finditer(
@@ -160,7 +159,7 @@ class BookTest(unittest.TestCase):
             # A kind without `find` comes only from helen, or from the repository itself.
             self.assertEqual(set(kind.defaults) - {kind.listing, "pins"},
                              first_cells(sources) & set(kind.defaults) if kind.find
-                             else {"source", "skills"})
+                             else {"source", "skills", "extensions", "trusted", "skill-steps"})
             self.assertEqual(wrong_defaults(sources, kind.defaults), [])
         self.assertIn('source = "here"', self.chapters["portals.md"])
         self.assertLessEqual({"skills", "source", "ref"},
@@ -256,8 +255,7 @@ def squashed_tables(text):
 class TableTest(unittest.TestCase):
     def test_no_table_is_wrapped_like_text(self):
         paths = [path for pattern in ("*.md", "book/src/*.md", "wiki/**/*.md",
-                                      ".agents/skills/*/SKILL.md",
-                                      "plugins/*/skills/*/SKILL.md")
+                                      ".agents/skills/*/SKILL.md")
                  for path in ROOT.glob(pattern) if not path.is_symlink()]
         self.assertGreater(len(paths), 30)
         for path in paths:
@@ -324,13 +322,14 @@ class ReadmeTest(unittest.TestCase):
 
 
 class NoticeTest(unittest.TestCase):
-    """The README, CONTRIBUTING.md, each chapter and each wiki page say near the top that an
+    """The README, CONTRIBUTING.md, plugins/README.md, each chapter and each wiki page say near the top that an
     LLM wrote them.
     factcheck's check `portals` compares the text with `.agents/blocks/`."""
 
     def pages(self):
         yield "llm-notice-full", ROOT / "README.md"
         yield "llm-notice", ROOT / "CONTRIBUTING.md"
+        yield "llm-notice", ROOT / "plugins/README.md"
         for page in sorted([*(ROOT / "book/src").rglob("*.md"),
                             *(ROOT / "wiki").rglob("*.md")]):
             if page.name != "SUMMARY.md" and not page.is_symlink():

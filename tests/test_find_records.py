@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SCRIPT = (ROOT / "plugins/agent-workflow/skills/investigate-bug"
+SCRIPT = (ROOT / ".agents/skills/investigate-bug"
           / "scripts/find_records.py")
 # Answers each search from a file named by its kind, and logs the query.
 FAKE_GH = """#!/usr/bin/env python3

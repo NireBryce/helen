@@ -1,0 +1,7 @@
+# The global git config of the tests, which tests/__init__.py points git at. Git starts
+# maintenance by itself after a commit and after receiving a push. It can still be at work in a
+# temporary repository when a test removes it, and the removal then fails.
+[maintenance]
+	auto = false
+[gc]
+	auto = 0

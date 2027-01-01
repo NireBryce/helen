@@ -15,7 +15,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-WT = (ROOT / 'plugins/agent-workflow/skills/use-a-worktree'
+WT = (ROOT / '.agents/skills/use-a-worktree'
       / 'scripts/worktree.py')
 
 # Answers the REST path for a branch's pull requests from $FAKE_PRS
@@ -48,7 +48,7 @@ def git_env(**extra):
     env.update(GIT_AUTHOR_NAME='t', GIT_AUTHOR_EMAIL='t@example.invalid',
                GIT_COMMITTER_NAME='t',
                GIT_COMMITTER_EMAIL='t@example.invalid',
-               GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM='1', **extra)
+               GIT_CONFIG_GLOBAL=os.environ["GIT_CONFIG_GLOBAL"], GIT_CONFIG_NOSYSTEM='1', **extra)
     return env
 
 

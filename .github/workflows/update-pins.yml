@@ -1,4 +1,4 @@
-# Keeps the versions in actions/pins.toml current, and checks them against GitHub's
+# Keeps the versions in managed-files/actions/pins.toml current, and checks them against GitHub's
 # security advisories. scripts/update_pins.py decides what changes. There is one pull
 # request for each lane:
 #
@@ -97,7 +97,7 @@ jobs:
           status=${PIPESTATUS[0]}
           {
             echo "status=${status}"
-            if git diff --quiet -- actions/pins.toml; then echo "changed=no"; else echo "changed=yes"; fi
+            if git diff --quiet -- managed-files/actions/pins.toml; then echo "changed=no"; else echo "changed=yes"; fi
           } >> "${GITHUB_OUTPUT}"
           cat found.txt >> "${GITHUB_STEP_SUMMARY}"
       - name: Open the pull request, or bring it up to date
@@ -122,7 +122,7 @@ jobs:
             security) title="fix: update actions that a security advisory names"
                       note="Read the advisory and the release before you merge this. The release is new, and did not wait. This is a point release of helen: merge it into \`main\` by itself, and then bring \`main\` to \`experimental\` (wiki/internals/developing.md)." ;;
           esac
-          files=(actions/pins.toml)
+          files=(managed-files/actions/pins.toml)
           if [[ "${LANE}" == security ]]; then
             python3 -B scripts/stamp.py point
             files+=(scripts/helen.py)

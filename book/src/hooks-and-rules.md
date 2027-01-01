@@ -59,7 +59,7 @@ stashes or branches.
 | Command | What the hook does |
 | --- | --- |
 | `git reset --hard`, `git checkout .`, `git clean -f`, a forced `git checkout`, `git switch` or `git checkout-index`, `git checkout` with paths, `git restore` unless it only unstages, `git rm -f`, `git mv -f` | runs `git status`. If no changes would be lost, it allows the command. If some would be lost, it denies the command and lists them. If it cannot tell which repository the command is for, it asks you. It also asks you before a `git reset --hard` after which some commits would be in no branch, tag or remote branch |
-| a forced push, also with a `+` before the refspec, `push --mirror`, `push --prune`, deleting a remote branch, `branch -D`, `stash drop` and `clear`, `restore .` and `restore --worktree` when no change would be lost, `read-tree -u`, `worktree remove --force`, `filter-branch` and `filter-repo`, `reflog expire` and `delete`, `gc --prune=<when>`, `update-ref -d`, moving a branch that exists | asks you |
+| a forced push, also with a `+` before the refspec, `push --mirror`, `push --prune`, deleting a remote branch, `branch -D`, `stash drop` and `clear`, `restore .` and `restore --worktree` when no change would be lost, `read-tree -u`, `worktree remove --force`, `filter-branch` and `filter-repo`, `reflog expire` and `delete`, `gc --prune=<when>`, `update-ref -d` and `--stdin`, moving a branch that exists | asks you |
 
 The hook also denies `git remote set-url` when the command does not name the repository with a
 full path, as in `git -C /home/me/my-repo remote set-url origin <url>`. Without the path, git
@@ -81,7 +81,7 @@ them to the end before you allow it.
 
 Also write in your `AGENTS.md` that agents have to ask before such commands. The hook
 reads the text of a command and does not run it, so it can miss one that loses work. The
-comment at the top of [the script](../../hooks/git-guard/git-guard-pretooluse.sh) lists
+comment at the top of [the script](../../managed-files/hooks/git-guard/git-guard-pretooluse.sh) lists
 every command that it looks for.
 
 | Setting | Default | Meaning |
@@ -207,8 +207,8 @@ of yours. The rules have no settings.
 
 | Rule | When Claude Code reads it | Subject |
 | --- | --- | --- |
-| [`nix`](../../rules/nix.md) | when it opens a `.nix` file | mistakes in Nix code that evaluate without an error |
-| [`scripts`](../../rules/scripts.md) | when it opens a shell or Python file, or a justfile | how to write a script, a recipe or a test |
+| [`nix`](../../managed-files/rules/nix.md) | when it opens a `.nix` file | mistakes in Nix code that evaluate without an error |
+| [`scripts`](../../managed-files/rules/scripts.md) | when it opens a shell or Python file, or a justfile | how to write a script, a recipe or a test |
 
 If your repository has a rule with the same name, `rules compare` names it. Delete the
 parts of your rule that the shared one repeats.

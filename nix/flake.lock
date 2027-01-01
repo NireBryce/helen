@@ -1,0 +1,49 @@
+{
+  "nodes": {
+    "factcheck": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1798789139,
+        "narHash": "sha256-j++BERv26BUWzjX5Wy9zt7su49VKtCwl4uYRD6/gguc=",
+        "owner": "NireBryce",
+        "repo": "factcheck",
+        "rev": "405d0976adb49c3470d65ff34a6682385f4b9e09",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NireBryce",
+        "ref": "v0.5.0",
+        "repo": "factcheck",
+        "type": "github"
+      }
+    },
+    "nixpkgs": {
+      "locked": {
+        "lastModified": 1798627441,
+        "narHash": "sha256-uL+VwtefSFGHFkQv2/jqwzHQB7WsnK2KZAVAA5dggV8=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "02a9f7a576edafdffba565cbfd9fabf5996e88f6",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "ref": "nixos-26.11",
+        "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
+    "root": {
+      "inputs": {
+        "factcheck": "factcheck",
+        "nixpkgs": "nixpkgs"
+      }
+    }
+  },
+  "root": "root",
+  "version": 7
+}

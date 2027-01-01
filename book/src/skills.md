@@ -12,6 +12,8 @@ This page lists helen's skills by plugin, and the settings that their scripts re
 use a skill, add its name to `skills` in [`config.toml`](config.md), or install its
 plugin. The link in each row leads to the skill itself, which has the steps.
 
+To write a skill of your own, see [Writing a skill](writing-a-skill.md).
+
 `--help` prints the options of a script. The text at the top of the script describes
 everything that it does and refuses.
 
@@ -21,25 +23,25 @@ The plugin `agent-workflow` has skills for working in a repository as an agent:
 
 | Skill | For | Scripts |
 | --- | --- | --- |
-| [`boyscouting`](../../plugins/agent-workflow/skills/boyscouting/SKILL.md) | fixing something small beside a change, and leaving the rest alone | |
-| [`boyscouting-all`](../../plugins/agent-workflow/skills/boyscouting-all/SKILL.md) | sweeping a whole repository for small cleanups, in one scoped change | |
-| [`fact-hygiene`](../../plugins/agent-workflow/skills/fact-hygiene/SKILL.md) | writing facts, dates and cross-references that do not go stale | |
-| [`git-archaeology`](../../plugins/agent-workflow/skills/git-archaeology/SKILL.md) | finding the commit that changed something, through renames | `find_change.py` |
-| [`guards-without-hooks`](../../plugins/agent-workflow/skills/guards-without-hooks/SKILL.md) | asking the guard hooks about a command, in a program that does not run them | `guard_check.py` |
-| [`handoff`](../../plugins/agent-workflow/skills/handoff/SKILL.md) | handing work to a fresh session through a pull request, and picking one up | `check_handoff.py`, `read_handoff.py` |
-| [`handling-contributions`](../../plugins/agent-workflow/skills/handling-contributions/SKILL.md) | reviewing somebody else's pull request, adding fixes to it, and merging it with credit for them | |
-| [`investigate-bug`](../../plugins/agent-workflow/skills/investigate-bug/SKILL.md) | taking a reported bug from a search for an existing record to a failing test and a fix | `find_records.py` |
-| [`maintenance-schedule`](../../plugins/agent-workflow/skills/maintenance-schedule/SKILL.md) | keeping the dates on which tokens, keys and certificates expire | |
-| [`planted-defects`](../../plugins/agent-workflow/skills/planted-defects/SKILL.md) | showing that a checker still catches what it should | |
-| [`propose-issue`](../../plugins/agent-workflow/skills/propose-issue/SKILL.md) | drafting an issue for a bug found along the way, and asking before filing it | `check_draft.py`, `find_issues.py` |
-| [`record-a-lesson`](../../plugins/agent-workflow/skills/record-a-lesson/SKILL.md) | writing down a mistake or a surprise, with a rule that prevents it, for the next session | |
-| [`repo-status`](../../plugins/agent-workflow/skills/repo-status/SKILL.md) | listing what is due: newer files in helen, old dates, open pull requests and docs whose code changed | `repo_status.py` |
-| [`security-release`](../../plugins/agent-workflow/skills/security-release/SKILL.md) | suggesting a release after a security fix, and making it when the user agrees | |
-| [`ship`](../../plugins/agent-workflow/skills/ship/SKILL.md) | landing work through a pull request, one question to the user, the merge and the cleanup | `ship.py` |
-| [`sort-portals`](../../plugins/agent-workflow/skills/sort-portals/SKILL.md) | sorting the rules of an `AGENTS.md` into [shared and local portals](portals.md), and deciding which text to keep | |
-| [`suggest-features`](../../plugins/agent-workflow/skills/suggest-features/SKILL.md) | suggesting a feature for a tool when a missing one cost the agent extra steps, and filing it when asked | |
-| [`task-report`](../../plugins/agent-workflow/skills/task-report/SKILL.md) | keeping long evidence in a file while its task is open | |
-| [`use-a-worktree`](../../plugins/agent-workflow/skills/use-a-worktree/SKILL.md) | doing work that branches or commits in its own git worktree | `worktree.py` |
+| [`boyscouting`](../../.agents/skills/boyscouting/SKILL.md) | fixing something small beside a change, and leaving the rest alone | |
+| [`boyscouting-all`](../../.agents/skills/boyscouting-all/SKILL.md) | sweeping a whole repository for small cleanups, in one scoped change | |
+| [`fact-hygiene`](../../.agents/skills/fact-hygiene/SKILL.md) | writing facts, dates and cross-references that do not go stale | |
+| [`git-archaeology`](../../.agents/skills/git-archaeology/SKILL.md) | finding the commit that changed something, through renames | `find_change.py` |
+| [`guards-without-hooks`](../../.agents/skills/guards-without-hooks/SKILL.md) | asking the guard hooks about a command, in a program that does not run them | `guard_check.py` |
+| [`handoff`](../../.agents/skills/handoff/SKILL.md) | handing work to a fresh session through a pull request, and picking one up | `check_handoff.py`, `read_handoff.py` |
+| [`handling-contributions`](../../.agents/skills/handling-contributions/SKILL.md) | reviewing somebody else's pull request, adding fixes to it, and merging it with credit for them | |
+| [`investigate-bug`](../../.agents/skills/investigate-bug/SKILL.md) | taking a reported bug from a search for an existing record to a failing test and a fix | `find_records.py` |
+| [`maintenance-schedule`](../../.agents/skills/maintenance-schedule/SKILL.md) | keeping the dates on which tokens, keys and certificates expire | |
+| [`planted-defects`](../../.agents/skills/planted-defects/SKILL.md) | showing that a checker still catches what it should | |
+| [`propose-issue`](../../.agents/skills/propose-issue/SKILL.md) | drafting an issue for a bug found along the way, and asking before filing it | `check_draft.py`, `find_issues.py` |
+| [`record-a-lesson`](../../.agents/skills/record-a-lesson/SKILL.md) | writing down a mistake or a surprise, with a rule that prevents it, for the next session | |
+| [`repo-status`](../../.agents/skills/repo-status/SKILL.md) | listing what is due: newer files in helen, old dates, open pull requests and docs whose code changed | `repo_status.py` |
+| [`security-release`](../../.agents/skills/security-release/SKILL.md) | suggesting a release after a security fix, and making it when the user agrees | |
+| [`ship`](../../.agents/skills/ship/SKILL.md) | landing work through a pull request, one question to the user, the merge and the cleanup | `ship.py` |
+| [`sort-portals`](../../.agents/skills/sort-portals/SKILL.md) | sorting the rules of an `AGENTS.md` into [shared and local portals](portals.md), and deciding which text to keep | |
+| [`suggest-features`](../../.agents/skills/suggest-features/SKILL.md) | suggesting a feature for a tool when a missing one cost the agent extra steps, and filing it when asked | |
+| [`task-report`](../../.agents/skills/task-report/SKILL.md) | keeping long evidence in a file while its task is open | |
+| [`use-a-worktree`](../../.agents/skills/use-a-worktree/SKILL.md) | doing work that branches or commits in its own git worktree | `worktree.py` |
 
 ## docs-hygiene
 
@@ -47,15 +49,15 @@ The plugin `docs-hygiene` has skills for keeping docs and comments clear and tru
 
 | Skill | For | Scripts |
 | --- | --- | --- |
-| [`docs-audit-all`](../../plugins/docs-hygiene/skills/docs-audit-all/SKILL.md) | auditing every doc of a repository, with agents that each own some files | `doc_drift.py`, `doc_partition.py`, `docscope.py` |
-| [`docs-sync`](../../plugins/docs-hygiene/skills/docs-sync/SKILL.md) | correcting the docs that a change made false, in the same change | |
-| [`explain-tricky-code`](../../plugins/docs-hygiene/skills/explain-tricky-code/SKILL.md) | writing comments that teach code whose design is hard to follow | |
-| [`new-wiki-page`](../../plugins/docs-hygiene/skills/new-wiki-page/SKILL.md) | creating a wiki page in the right form, and linking it | |
-| [`plain-prose`](../../plugins/docs-hygiene/skills/plain-prose/SKILL.md) | writing or rewriting text so that a reader understands each sentence on the first read | `comments.py` |
-| [`trim-docs`](../../plugins/docs-hygiene/skills/trim-docs/SKILL.md) | tightening docs without losing a fact or breaking what links to them | |
-| [`wiki-concepts`](../../plugins/docs-hygiene/skills/wiki-concepts/SKILL.md) | keeping a page of new concepts and a glossary, and checking them | `concepts.py` |
-| [`wiki-fact-check`](../../plugins/docs-hygiene/skills/wiki-fact-check/SKILL.md) | checking a chosen set of docs against the code, with agents that only read | |
-| [`wiki-history-sweep`](../../plugins/docs-hygiene/skills/wiki-history-sweep/SKILL.md) | moving the story of a solved problem off a wiki page | `history_candidates.py` |
+| [`docs-audit-all`](../../.agents/skills/docs-audit-all/SKILL.md) | auditing every doc of a repository, with agents that each own some files | `doc_drift.py`, `doc_partition.py`, `docscope.py` |
+| [`docs-sync`](../../.agents/skills/docs-sync/SKILL.md) | correcting the docs that a change made false, in the same change | |
+| [`explain-tricky-code`](../../.agents/skills/explain-tricky-code/SKILL.md) | writing comments that teach code whose design is hard to follow | |
+| [`new-wiki-page`](../../.agents/skills/new-wiki-page/SKILL.md) | creating a wiki page in the right form, and linking it | |
+| [`plain-prose`](../../.agents/skills/plain-prose/SKILL.md) | writing or rewriting text so that a reader understands each sentence on the first read | `comments.py` |
+| [`trim-docs`](../../.agents/skills/trim-docs/SKILL.md) | tightening docs without losing a fact or breaking what links to them | |
+| [`wiki-concepts`](../../.agents/skills/wiki-concepts/SKILL.md) | keeping a page of new concepts and a glossary, and checking them | `concepts.py` |
+| [`wiki-fact-check`](../../.agents/skills/wiki-fact-check/SKILL.md) | checking a chosen set of docs against the code, with agents that only read | |
+| [`wiki-history-sweep`](../../.agents/skills/wiki-history-sweep/SKILL.md) | moving the story of a solved problem off a wiki page | `history_candidates.py` |
 
 ## nix-flakes
 
@@ -63,7 +65,7 @@ The plugin `nix-flakes` has skills for working on a Nix flake:
 
 | Skill | For | Scripts |
 | --- | --- | --- |
-| [`new-flake-input`](../../plugins/nix-flakes/skills/new-flake-input/SKILL.md) | adding or bumping one flake input, and proving that its check runs | `lock_changes.py` |
+| [`new-flake-input`](../../.agents/skills/new-flake-input/SKILL.md) | adding or bumping one flake input, and proving that its check runs | `lock_changes.py` |
 
 ## Skills that work together
 
@@ -188,6 +190,11 @@ The skill `new-flake-input` has these settings:
 
 `move-skill-to-helen` moves a skill from another repository into helen, and exists only
 in helen. It reads this table from the repository that the skill comes from.
+
+Before it opens the pull request, the skill has a second agent follow the moved skill on a
+throwaway repository. That run uses your account. To skip it, ask for the move "without
+agent verification". The skill still compiles in the throwaway repository, and the pull
+request says that no agent followed it.
 
 | Key | Default | Meaning |
 | --- | --- | --- |

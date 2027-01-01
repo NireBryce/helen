@@ -70,6 +70,12 @@ class CompareTest(unittest.TestCase):
     def compare_with(self, *change):
         return self.tool.differences(self.seeds, self.answers, self.changed(*change))
 
+    def test_its_repositories_start_no_maintenance(self):
+        # The script does not give git the config of the tests, so each repository has its own.
+        folder = self.tmp / "repository"
+        self.tool.make_repository(folder, changed=False)
+        self.assertEqual(git(folder, "config", "--local", "maintenance.auto").strip(), "false")
+
     def test_the_same_guard_gives_the_same_answers(self):
         again = self.tool.all_answers(self.good, self.seeds)
         self.assertEqual(self.tool.differences(self.seeds, self.answers, again),

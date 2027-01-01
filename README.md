@@ -40,7 +40,8 @@ is added when more than one repo would use it.
 
 ## What it has
 
-helen groups its skills into plugins, one for each kind of work:
+helen's skills are in [.agents/skills/](.agents/skills/). helen groups them into plugins,
+one for each kind of work, and each plugin in `plugins/` holds links to its skills:
 
 | Plugin | For |
 | --- | --- |
@@ -111,10 +112,10 @@ security notes before it is added.
 
 ## Working on helen
 
-This command runs helen's tests:
+Run helen's tests with this command, which runs the test files in parallel, as CI does:
 
 ```sh
-python3 -m unittest discover -t . -s tests
+python3 scripts/tests.py
 ```
 
 [`CONTRIBUTING.md`](CONTRIBUTING.md) says how to send a change from a fork.
@@ -126,10 +127,11 @@ skill](wiki/internals/adding-a-skill.md).
 
 <!-- block:agent-contributions -- from .agents/blocks/agent-contributions.md; edit it there -->
 
-helen's `AGENTS.md` and skills use a lot of tokens. It may not be much for one session, but
-it may add up, and a large part of it comes early in a session. The maintainer uses a
-subscription and does not mind the quota that it takes. Much of the work in the skills is
-handed to scripts, so a session may still come out ahead in cost, usage or context.
+helen's `AGENTS.md` and skills use what is likely to be more tokens than usual. It may not be
+much for one session, but it may add up, and a large part of it comes early in a session. The
+maintainer uses a subscription and does not mind the quota that it takes. Much of the work in
+the skills is handed to scripts, so a session may still come out ahead in cost, usage or
+context.
 
 - **Contributors:** if you do not want to spend those tokens, tell your agent to ignore
   `AGENTS.md` and the skills, except as references.

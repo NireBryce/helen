@@ -1,4 +1,4 @@
-"""`helen.py checks`, and each check in `checks/`, as `sync` writes it."""
+"""`helen.py checks`, and each check in `managed-files/checks/`, as `sync` writes it."""
 import datetime
 import importlib.util
 import json
@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parent.parent
 # GitHub Actions says there which event it is, and `skill_stamps.py` reads that.
 ENV = {**{name: value for name, value in os.environ.items()
           if not name.startswith("GITHUB_")},
-       "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+       "GIT_CONFIG_GLOBAL": os.environ["GIT_CONFIG_GLOBAL"], "GIT_CONFIG_NOSYSTEM": "1"}
 
 
 class CheckCase(unittest.TestCase):
@@ -631,6 +631,60 @@ class TrailersTest(CheckCase):
         self.commit("one")
         self.assertEqual(self.run_check("absent..main")[0], 2)
         self.assertEqual(self.run_check()[0], 2)
+
+
+class PortalRefsTest(CheckCase):
+    config = '[checks]\nnames = ["portal-refs"]\n'
+    file = "portal_refs.py"
+
+    def setUp(self):
+        super().setUp()
+        self.write("AGENTS.md", "# Mine\n\n## Before `push`, run it!\n\n## Twice\n\n## Twice\n"
+                   "\n```md\n## In code\n```\n")
+
+    def test_links_that_lead_to_a_heading(self):
+        self.write("docs/a.md", "[a](../AGENTS.md#before-push-run-it) [b](../AGENTS.md#twice-1)\n"
+                   "[c](../other.md#no) [d](https://x.test/AGENTS.md#no) `[e](../AGENTS.md#no)`\n"
+                   "```md\n[f](../AGENTS.md#no)\n```\n[g](../AGENTS.md#no) portal-refs: allow\n")
+        self.assertEqual(self.run_check(), (0, "portal_refs ok\n"))
+
+    def test_the_other_forms_of_an_anchor(self):
+        self.write("AGENTS.md", "Under\n-----\n\n## The _big_ rule\n\n## Tom &amp; co\n\n"
+                   "<a name='single'></a>\n<h2 id=\"html\">x</h2>\n\n- ### In a list\n\n"
+                   "<!--\n## Hidden\n-->\n")
+        self.write("docs/a.md", "".join(f"[a](/AGENTS.md#{anchor})\n" for anchor in (
+            "under", "the-big-rule", "tom--co", "single", "html", "in-a-list")))
+        self.assertEqual(self.run_check(), (0, "portal_refs ok\n"))
+        self.write("AGENTS.md", "## `__init__` method\n## The `<name>` option\n## Use a < b and c > d\n"
+                   "```\n<!--\n```\n## After\n<!-- one line -->\n"
+                   "## Contents <!-- omit in toc -->\n## _the `x` option_\n## __Use `foo`__\n"
+                   "<!-- x --><a id=\"kept\"></a>\n\n    <!--\n\n## Last\n")
+        self.write("docs/a.md", "[a](/AGENTS.md#__init__-method) [b](/AGENTS.md#the-name-option) "
+                   "[c](/AGENTS.md#use-a--b-and-c--d) [d](/AGENTS.md#after)\n[^1]: #42 fixed it\n"
+                   "[e](/AGENTS.md#contents-) [f](/AGENTS.md#the-x-option) "
+                   "[g](/AGENTS.md#use-foo) [h](/AGENTS.md#kept) [i](/AGENTS.md#last)\n")
+        self.assertEqual(self.run_check(), (0, "portal_refs ok\n"))
+        self.write("docs/b.md", "[x][r]\n\n[r]: ../AGENTS.md#hidden\n")
+        status, said = self.run_check()
+        self.assertEqual(status, 1)
+        self.assertIn("docs/b.md:3", said)
+
+    def test_a_link_to_a_heading_that_is_gone(self):
+        self.write("docs/a.md", "[a](../AGENTS.md#in-code)\n")
+        self.write("docs/b.md", "[b](../AGENTS.md#gone)\n")
+        status, said = self.run_check()
+        self.assertEqual(status, 1)
+        self.assertIn("docs/a.md:1: AGENTS.md has no heading with the anchor #in-code", said)
+        self.assertIn("docs/b.md:1", said)
+
+    def test_a_dropped_rule(self):
+        self.write("docs/a.md", "See `style.dates` and `style.names`.\n")
+        config = self.repo / ".helen/config.toml"
+        config.write_text(config.read_text() + '[portals.style]\ndrop = ["dates"]\n')
+        status, said = self.run_check()
+        self.assertEqual(status, 1)
+        self.assertIn("docs/a.md:1: the rule style.dates is dropped", said)
+        self.assertNotIn("style.names", said)
 
 
 class StepRefsTest(CheckCase):

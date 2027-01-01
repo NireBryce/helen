@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SCRIPT = (ROOT / "plugins/agent-workflow/skills/handoff"
+SCRIPT = (ROOT / ".agents/skills/handoff"
           / "scripts/read_handoff.py")
 # Answers each path from state.json, and logs it. Refuses anything but a read.
 FAKE_GH = """#!/usr/bin/env python3

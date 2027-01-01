@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SCRIPT = ROOT / "plugins/docs-hygiene/skills/wiki-concepts/scripts/concepts.py"
+SCRIPT = ROOT / ".agents/skills/wiki-concepts/scripts/concepts.py"
 TODAY = datetime.date.today()
 NEW = (TODAY - datetime.timedelta(days=1)).isoformat()
 OLD = (TODAY - datetime.timedelta(days=40)).isoformat()
@@ -72,7 +72,7 @@ class Fixture(unittest.TestCase):
                             if name not in concepts.CI_ENV}
         self.environment.update(
             PATH=f"{self.bin}{os.pathsep}{os.environ['PATH']}",
-            GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1",
+            GIT_CONFIG_GLOBAL=os.environ["GIT_CONFIG_GLOBAL"], GIT_CONFIG_NOSYSTEM="1",
             GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@example.invalid",
             GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@example.invalid")
         self.git("init", "-q")

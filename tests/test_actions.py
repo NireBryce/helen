@@ -55,8 +55,8 @@ def step_script(path, name):
 class ActionsBase(Base):
     def setUp(self):
         super().setUp()
-        write(self.source / "actions/pins.toml", PINS)
-        write(self.source / "actions/workflows/weekly.yml", TEMPLATE)
+        write(self.source / "managed-files/actions/pins.toml", PINS)
+        write(self.source / "managed-files/actions/workflows/weekly.yml", TEMPLATE)
         self.first = self.commit("actions")
         git(self.repo, "remote", "add", "origin", "https://github.com/me/mine")
         self.path = self.repo / ".github/workflows/weekly.yml"
@@ -171,7 +171,7 @@ class SyncActionsTest(ActionsBase):
 
     def test_stays_on_the_locked_commit_until_update(self):
         self.ok("actions", "sync")
-        write(self.source / "actions/pins.toml", PINS.replace(ONE, THREE))
+        write(self.source / "managed-files/actions/pins.toml", PINS.replace(ONE, THREE))
         self.commit("newer")
         self.ok("actions", "sync")
         self.assertIn(ONE, self.path.read_text())
@@ -191,7 +191,7 @@ class SyncActionsTest(ActionsBase):
         self.fails("edited: .github/workflows/weekly.yml", "check")
 
     def test_a_local_checkout_as_the_source(self):
-        write(self.source / "actions/workflows/weekly.yml",
+        write(self.source / "managed-files/actions/workflows/weekly.yml",
               TEMPLATE + "      - run: echo NEW\n")
         self.ok("actions", "sync", "--from", str(self.source))
         self.assertIn("NEW", self.path.read_text())
@@ -278,7 +278,7 @@ jobs:
                    key)
         self.ok("actions", "sync", "--seen", self.key())
         # What sync wrote needs no key again, with the same or a newer source.
-        write(self.source / "actions/pins.toml", PINS.replace(ONE, THREE))
+        write(self.source / "managed-files/actions/pins.toml", PINS.replace(ONE, THREE))
         self.commit("newer")
         self.ok("actions", "sync", "--update")
 
@@ -420,7 +420,7 @@ class OtherSourcesTest(ActionsBase):
 
 
 class ShippedTest(ActionsBase):
-    """What helen itself holds in actions/."""
+    """What helen itself holds in managed-files/actions/."""
     USES = re.compile(r"uses: ([\w.-]+/[\w.-]+)\S*@(\S+)")
 
     def shipped(self, settings):
@@ -432,7 +432,7 @@ class ShippedTest(ActionsBase):
                 ).read_text(), said
 
     def test_the_pins_are_commits(self):
-        pins = tomllib.loads((ROOT / "actions/pins.toml").read_text())
+        pins = tomllib.loads((ROOT / "managed-files/actions/pins.toml").read_text())
         for name, pin in pins.items():
             with self.subTest(name=name):
                 self.assertRegex(pin["commit"], r"^[0-9a-f]{40}$")

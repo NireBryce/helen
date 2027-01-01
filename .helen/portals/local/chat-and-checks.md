@@ -27,8 +27,10 @@ wrote a PR or an issue has an emoji on purpose.
 
 ## Before calling it done
 
-- **Run the tests**: `python3 -m unittest discover -t . -s tests`. CI runs the same
-  tests, one process for each file; `wiki/internals/developing.md` has that command.
+- **Run the tests with `python3 scripts/tests.py`**, as CI does. It runs one process for each
+  test file. Do not use `python3 -m unittest discover`, which runs them one after the other
+  and takes several times as long. Name files to run only those:
+  `python3 scripts/tests.py test_helen`.
 - **Say which rung you reached, never more.** *Read*: you re-read the file
   after writing it. *Installed*: the skill was synced or installed into a second
   repo and appeared in its listing. *Ran*: an agent followed the skill on a
@@ -84,5 +86,6 @@ who use helen. `wiki/` has guides, and pages for changing helen.
 - When somebody committed a mistake that a rule would have prevented, add it to
   `wiki/internals/lessons-learned.md` before you end the task (skill `record-a-lesson`).
 - Give the date with each claim about the state of the repo. The book has no dates.
-- Run `factcheck check`, as CI does. If factcheck is not installed, say in your report that
-  you did not run it.
+- Run `scripts/factcheck.sh`, which runs `factcheck check` as CI does and needs no install
+  where there is `nix`, `uvx` or `pipx`. If it exits with 75, say in your report that you did
+  not run factcheck.

@@ -13,7 +13,7 @@ _Last modified: 2026-12-29_
 This guide explains how to merge somebody else's pull request, with your own fixes added, so
 that they stay the author of their work. It is for a maintainer who decides how to do that.
 The skill
-[`handling-contributions`](../../plugins/agent-workflow/skills/handling-contributions/SKILL.md)
+[`handling-contributions`](../../.agents/skills/handling-contributions/SKILL.md)
 has the steps and the commands, also for reading the code safely before you run it.
 
 ## Contents

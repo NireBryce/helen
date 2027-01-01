@@ -20,13 +20,14 @@ that you write yourself:
 ```text
 helen                                    your repository
 -----                                    ---------------
-plugins/<plugin>/skills/<name>/  ----->  .helen/skills/remote/<name>/         an exact copy
+.agents/skills/<name>/           ----->  .helen/skills/remote/<name>/         an exact copy
                                          .helen/skills/extensions/<name>.md   yours
                                          .helen/skills/local/<name>/          yours
-actions/workflows/, templates/,  ----->  .github/, .agents/hooks/,            filled in from
-hooks/, rules/, checks/                  .agents/checks/,                     your settings
+managed-files/
+  actions/workflows/, templates/,  --->  .github/, .agents/hooks/,            filled in from
+  hooks/, rules/, checks/                .agents/checks/,                     your settings
                                          .claude/rules/helen/
-portals/                         ----->  AGENTS.md                            compiled from
+  portals/                         --->  AGENTS.md                            compiled from
                                                                               helen's portals and yours
 ```
 

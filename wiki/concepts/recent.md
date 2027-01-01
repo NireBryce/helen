@@ -18,6 +18,16 @@ _Last swept for new concepts: 2026-12-26_
 
 ## Entries
 
+### Base
+_Introduced: 2026-12-31 · Checked: 2026-12-31_
+
+A base is helen's text of a rule that a repository replaces or drops, as it was at the last sync
+without a finding. `portals sync` writes it to `portals/base/` in the config folder. A finding
+shows how helen's text differs from it.
+
+Where: `scripts/helen.py`, `book/src/portals.md`
+Anchor: `def base_of`
+
 ### Compiled skill
 _Introduced: 2026-12-29 · Checked: 2026-12-31_
 
@@ -72,11 +82,11 @@ Anchor: `--seen KEY`
 _Introduced: 2026-12-26 · Checked: 2026-12-27_
 
 A pin is the commit that helen uses for a GitHub Action, with its version.
-`actions/pins.toml` lists the pins, and `actions sync` writes them into the workflows of
+`managed-files/actions/pins.toml` lists the pins, and `actions sync` writes them into the workflows of
 a repository. A pin is a commit because the owner of an action can move a tag to a
 different commit.
 
-Where: `actions/pins.toml`, `scripts/helen.py`
+Where: `managed-files/actions/pins.toml`, `scripts/helen.py`
 Anchor: `def read_pins`
 
 ### Setting line
@@ -152,7 +162,8 @@ Anchor: `lock.json`
 ### Shared skill
 _Introduced: 2026-12-24 · Checked: 2026-12-27_
 
-A shared skill is a skill in one of helen's plugins. Everything in it is true for any
+A shared skill is a skill in one of helen's plugins. Its files are in `.agents/skills/`,
+and the plugin holds a link to them. Everything in it is true for any
 repository. What is true for only one repository goes into that repository's extension.
 
 Where: `AGENTS.md`

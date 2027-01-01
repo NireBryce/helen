@@ -1,16 +1,20 @@
 """Every skill is shaped as AGENTS.md says, and every shared one is linked."""
 import json
+import os
 import re
 import subprocess
 import sys
 import unittest
 from pathlib import Path
 
+from tests.test_docs import load
+
 ROOT = Path(__file__).resolve().parent.parent
-SKILL_FILES = sorted(ROOT.glob("plugins/*/skills/*/SKILL.md"))
-# Skills for work on helen itself are real directories, not links to a plugin.
-OWN_SKILL_FILES = sorted(path for path in ROOT.glob(".agents/skills/*/SKILL.md")
-                         if not path.parent.is_symlink())
+# Skills for work on helen itself are in no plugin, and are not shared.
+OWN = {"move-skill-to-helen"}
+FOUND = sorted(ROOT.glob(".agents/skills/*/SKILL.md"))
+SKILL_FILES = [path for path in FOUND if path.parent.name not in OWN]
+OWN_SKILL_FILES = [path for path in FOUND if path.parent.name in OWN]
 ALLOWED = {"name", "description", "when_to_use"}
 STAMP = re.compile(r"\n\n_Version: \d+_\n_Last modified: \d{4}-\d\d-\d\d_\n\Z")
 
@@ -39,6 +43,20 @@ def problems(folder_name, text, shared=True):
     if shared and f".helen/skills/extensions/{folder_name}.md" not in text:
         found.append("does not tell the agent to read the extension")
     return found
+
+
+def loose_code(text):
+    """The numbers of the steps that an unindented block of code follows."""
+    helen = load(ROOT / "scripts" / "helen.py")
+    lines, found = helen.lines_of(text), []
+    for number, places in helen.numbered_steps(text).items():
+        for _, last, _ in places:
+            after = last + 1
+            while after < len(lines) and not lines[after].strip():
+                after += 1
+            if after < len(lines) and re.match(r"`{3}|~{3}", lines[after]):
+                found.append(number)
+    return sorted(found)
 
 
 def commands(text):
@@ -109,10 +127,6 @@ class SkillTest(unittest.TestCase):
                 self.assertEqual(problems(path.parent.name, path.read_text(),
                                           shared=False), [])
 
-    def test_no_skill_of_helens_own_hides_a_shared_one(self):
-        own = {path.parent.name for path in OWN_SKILL_FILES}
-        self.assertFalse(own & {path.parent.name for path in SKILL_FILES})
-
     def test_shape_check_catches_each_problem(self):
         good = SKILL_FILES[0].read_text()
         name = SKILL_FILES[0].parent.name
@@ -127,17 +141,33 @@ class SkillTest(unittest.TestCase):
             with self.subTest(old=old):
                 self.assertTrue(problems(name, good.replace(old, new)))
 
-    def test_each_skill_is_linked_for_a_session_started_here(self):
-        links = {path.name: path.resolve()
-                 for path in (ROOT / ".claude/skills").iterdir()
-                 if path.is_symlink()}
-        self.assertEqual(links, {path.parent.name: path.parent
-                                 for path in SKILL_FILES})
+    def test_a_block_of_code_of_a_step_is_indented(self):
+        for path in FOUND:
+            with self.subTest(skill=path.parent.name):
+                self.assertEqual(loose_code(path.read_text()), [])
+
+    def test_the_indent_check_catches_a_loose_block(self):
+        self.assertEqual(loose_code("1. Run:\n\n```sh\nx\n```\n"), [1])
+        self.assertEqual(loose_code("1. Run:\n\n   ```sh\n   x\n   ```\n"), [])
+        self.assertEqual(loose_code("1. Run.\n\nThen:\n\n```sh\nx\n```\n"), [])
+
+    def test_each_shared_skill_is_linked_from_one_plugin(self):
+        links = sorted(ROOT.glob("plugins/*/skills/*"))
+        self.assertEqual(sorted(path.name for path in links),
+                         [path.parent.name for path in SKILL_FILES])
+        for link in links:
+            with self.subTest(link=link):
+                self.assertTrue(link.is_symlink())
+                # Claude Code copies the target on install if it is in this repository.
+                self.assertEqual(os.readlink(link), f"../../../.agents/skills/{link.name}")
+
+    def test_claude_code_finds_each_skill(self):
+        self.assertEqual((ROOT / ".claude/skills").resolve(), ROOT / ".agents/skills")
 
     def test_marketplace_lists_every_plugin(self):
         listed = json.loads(
             (ROOT / ".claude-plugin/marketplace.json").read_text())["plugins"]
-        folders = sorted(path.name for path in (ROOT / "plugins").iterdir())
+        folders = sorted(path.name for path in (ROOT / "plugins").iterdir() if path.is_dir())
         self.assertEqual(sorted(entry["name"] for entry in listed), folders)
         for entry in listed:
             manifest = ROOT / entry["source"] / ".claude-plugin/plugin.json"

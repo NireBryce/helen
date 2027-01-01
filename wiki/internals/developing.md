@@ -1,6 +1,6 @@
 # Developing helen
 
-_Last modified: 2026-12-29_
+_Last modified: 2026-12-31_
 
 <!-- block:llm-notice -- from .agents/blocks/llm-notice.md; edit it there -->
 
@@ -32,21 +32,15 @@ still says `OK`.
 
 ## Run the tests
 
-CI runs the test files in parallel, with this command:
+Run the tests with `scripts/tests.py`, as CI does:
 
 ```sh
-printf '%s\n' tests/test_*.py | xargs -n 1 -P "$(nproc)" python3 -m unittest
+python3 scripts/tests.py
+python3 scripts/tests.py test_helen test_ship
 ```
 
-Its exit status is not 0 if a test in any file failed. This command runs the same tests one
-after the other, which takes several minutes:
-
-```sh
-python3 -m unittest discover -t . -s tests
-```
-
-To run a single file, name it:
-`python3 -m unittest tests.test_helen`.
+The first command runs every test file, and the second only the two that it names. Each file
+gets its own process. Do not use `unittest discover`, which runs them one after the other.
 
 If you change a script that reads a language, such as the hooks for shell or `check_draft.py`
 for Markdown, also compare it with a program that knows the language, such as bash or a
@@ -69,9 +63,10 @@ The text at the top of each test file says what the file covers. There are four 
   skill, `tests/test_copies.py` checks functions that are copied between scripts, and
   `tests/test_docs.py` and `tests/test_book.py` check the [docs](../meta/00-INDEX.md).
 
-`tests/__init__.py` removes the environment variables that git sets when it runs a hook.
-If you run the tests from a git hook, these variables would otherwise make the tests
-change your real repository.
+`tests/__init__.py` removes the variables that git sets for a hook, because with them tests
+would change your real repository. In place of your git config, which can sign commits,
+git reads `tests/gitconfig`. That file turns off git's own maintenance, which can break the
+removal of a temporary repository. Give a test's git this `GIT_CONFIG_GLOBAL`.
 
 ## What CI runs
 
@@ -84,9 +79,9 @@ version did not. `guard.yml` runs [`scripts/compare_guards.py`](comparing-guards
 `experimental` and is not a security fix.
 
 `.github/workflows/update-pins.yml` runs each day. It opens pull requests that change
-`actions/pins.toml`, using `scripts/update_pins.py`. The comment at the top of the
+`managed-files/actions/pins.toml`, using `scripts/update_pins.py`. The comment at the top of the
 workflow says which of them need a person's approval. It also fails when helen's own
-workflows are not at the versions in `actions/pins.toml`.
+workflows are not at the versions in `managed-files/actions/pins.toml`.
 
 CI does not check the workflows that helen writes into other repositories. After you
 change one, [check it with `actionlint`](adding-a-shared-file.md#check-it).
@@ -118,14 +113,14 @@ links in the docs take what is there. Changes reach it only by a pull request fr
 
 1. Try `experimental` in a clone of a repository that uses helen: set `ref = "experimental"` in
    its `config.toml`, run `helen.py sync --all --update`, and run that repository's checks.
-2. Run `python3 plugins/agent-workflow/skills/ship/scripts/ship.py open --promote --title
+2. Run `python3 .agents/skills/ship/scripts/ship.py open --promote --title
    "<title>" <body-file>`. "Promoting one branch to another" in the skill `ship` has the rest.
    The merge keeps both branches.
 
 ## Release a security fix
 
 When a security advisory affects an action, the workflow `update-pins` opens a pull request to
-`main`. It changes only `actions/pins.toml` and the last number of helen's version, so that the
+`main`. It changes only `managed-files/actions/pins.toml` and the last number of helen's version, so that the
 fix does not wait for what is on `experimental`.
 
 1. Read the advisory and the release that fixes it. Then merge the pull request with the skill

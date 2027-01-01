@@ -3,8 +3,9 @@
 
   compare_guards.py [--base REF] [--count N] [--seed N] [--show N]
 
-A review finds a mistake in one command, and the tests have the commands that somebody thought
-of. This script writes many commands. It starts with each subcommand in each wrapper, such as
+A review finds a mistake only in a command that the reviewer looks at, and the tests have only
+the commands that somebody thought of. This script writes many commands. It starts with each
+subcommand in each wrapper, such as
 `bash -c`. Then it puts commands together by chance, from options, wrappers, lines that go on
 after a backslash, and texts that only mention git. Both versions of the guard answer each one,
 in a repository with something to lose and in one without, and also for a program that does not
@@ -50,12 +51,14 @@ from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-HOOK = "hooks/git-guard"
+HOOK = "managed-files/hooks/git-guard"
+HOOK_BEFORE = "hooks/git-guard"     # where a base from before 0.3.0 has it
 SETTINGS = {"trunks": "main experimental", "message-commands": ["just agent commit"]}
 BATCH = 250
 SIMPLE = "simple-"
 RANK = {"": 0, "ask": 1, "deny": 2}
-# Long enough to tell the reasons of the guard apart, and without the names in them.
+# This many characters of a reason tell the reasons of the guard apart, and end before the
+# names in them.
 REASON_START = 30
 DELIBERATE = re.compile(r"^Guard-weaker: *([0-9a-f]{10}) +(\S.*)$", re.M)
 # The folders have no name that the guard could take for a word of git, such as `clean`.
@@ -76,13 +79,15 @@ def load(path, name=None):
 
 # ---- the commands --------------------------------------------------------
 
-# Each rule of the guard needs one. tests/test_compare_guards.py finds a reason that no command
-# causes.
+# Each rule of the guard needs a command here. tests/test_compare_guards.py fails for a reason
+# that no command causes.
 SUBCOMMANDS = (
     "reset --hard", "reset --hard HEAD~1", "reset --hard x", "reset --merge", "checkout .",
     "checkout -f main", "checkout -f x", "checkout -- f", "checkout HEAD f", "checkout x -- f",
     "checkout x -- new", "checkout -- 'my file'", "checkout -- + f", "checkout --theirs f",
-    "checkout --pathspec-from-file=list",    "checkout -B x", "checkout-index -f -a", "switch -C x", "switch -f main",
+    "checkout --pathspec-from-file=list",    "checkout -B x", "checkout -Bx", "switch -Cx",
+    "switch --force-create=x", "update-ref --stdin",
+    "worktree add -B x ../w", "checkout-index -f -a", "switch -C x", "switch -f main",
     "switch --discard-changes main", "switch --force-create x", "clean -f", "clean -fd", "clean -fdx",
     "clean -fx ignored", "clean -fX", "clean -fd -e a", "restore f",
     "restore .", "restore --worktree f", "restore --staged f",
@@ -200,7 +205,7 @@ def answers(job):
             answer = guard.decide({"tool_name": "Bash", "tool_input": {"command": command},
                                    "cwd": places[state],
                                    **({} if waits else {"hookEventName": "x"})}) or {}
-        except Exception as error:  # The hook asks then too, in its `main`.
+        except Exception as error:  # The hook's `main` asks after an error too.
             answer = guard.answer("ask", "", "git-guard stopped with an error "
                                   f"({type(error).__name__}: {error})")
         given = answer.get("hookSpecificOutput", {})
@@ -236,6 +241,9 @@ def make_repository(folder, changed):
         subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid",
                         *words], cwd=folder, env=environment, check=True, capture_output=True)
     run("init", "-q", "-b", "main")
+    # Maintenance that git starts by itself can still be at work when the folder is removed.
+    run("config", "maintenance.auto", "false")
+    run("config", "gc.auto", "0")
     run("add", ".")
     run("commit", "-qm", "first")
     run("checkout", "-q", "-b", "x")
@@ -308,8 +316,9 @@ def fill_in(texts, folder):
 
 
 def scripts_at(repo, commit):
-    names = git(repo, "ls-tree", "--name-only", f"{commit}:{HOOK}").split()
-    return {name: git(repo, "show", f"{commit}:{HOOK}/{name}")
+    hook = HOOK if git(repo, "ls-tree", commit, HOOK) else HOOK_BEFORE
+    names = git(repo, "ls-tree", "--name-only", f"{commit}:{hook}").split()
+    return {name: git(repo, "show", f"{commit}:{hook}/{name}")
             for name in names if name.endswith(".py")}
 
 
@@ -352,7 +361,7 @@ def main():
     args = parser.parse_args()
     for name in set(os.environ) - set(without_git_variables(os.environ)):
         del os.environ[name]
-    base = load(ROOT / "checks/skill-stamps.py").find_base(ROOT, args.base)
+    base = load(ROOT / "managed-files/checks/skill-stamps.py").find_base(ROOT, args.base)
     old, new = scripts_at(ROOT, base), scripts_here(ROOT)
     if git(ROOT, "diff", "--name-only", base, "--", f"{HOOK}/*.sh"):
         print("The shell script that starts git-guard changed. It is not compared here: "

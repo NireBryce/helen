@@ -30,7 +30,7 @@ jobs:
           fi
           if [[ "${HEAD}" == update-pins-security && "${FROM}" == "${GITHUB_REPOSITORY}" ]]; then
             other="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/pulls/${NUMBER}/files" --jq '
-              .[] | select(.filename != "actions/pins.toml")
+              .[] | select(.filename != "managed-files/actions/pins.toml")
               | if .filename == "scripts/helen.py" and .patch
                 then .patch | split("\n")[] | select(test("^[+-]") and (test("^[+-]VERSION(_DATE)? = \"[0-9.-]+\"$") | not))
                 else .filename end')"

@@ -94,12 +94,28 @@ repository that needed it.
    version. A claim you cannot run goes in the PR as not run. Trying the
    mistakes a claim warns about also shows traps the old text missed.
 
-5. **Write the shared skill** in the plugin for the tool it is about, as
-   `AGENTS.md` says: first step reads the extension, no repository's names, no
-   incident history. Link it from `.agents/skills/<name>`. A new plugin needs a
+5. **Write the shared skill** in `.agents/skills/<name>/`, as `AGENTS.md`
+   says: first step reads the extension, no repository's names, no
+   incident history. Link it from the plugin for the tool it is about:
+   `ln -s ../../../.agents/skills/<name> plugins/<plugin>/skills/<name>`. A new plugin needs a
    `plugin.json`, an entry in `.claude-plugin/marketplace.json`, a section in
    `book/src/skills.md` and a row in `README.md`. Add the skill to
    `book/src/skills.md`, in the table of its plugin, and its settings below.
+
+   Put the passage that tells the agent to read the extension between two markers, as
+   the skill `boyscouting` does:
+
+   ```markdown
+   <!-- block:<name>.extension -->
+   Read whichever of these exists, and follow it where it differs from this file: ...
+   <!-- /block:<name>.extension -->
+   ```
+
+   A repository can compile the skill, which puts its extension into the same file
+   ([how that works](../../../book/src/portals.md#compile-a-skill-with-its-extension)).
+   helen refuses to compile a skill without the markers. Each marker needs a line of its
+   own. helen replaces everything between them, so keep other text outside, such as what
+   `<repo>` and `<skill>` stand for. When both are in one paragraph, divide it.
 
    Correct what step 4 showed to be wrong, and otherwise keep the skill's scope.
    A reviewer who reads the diff as a move can miss a new case or section, so
@@ -112,7 +128,7 @@ repository that needed it.
    what it should catch:
 
    ```sh
-   python3 -m unittest discover -t . -s tests
+   python3 scripts/tests.py
    ```
 
    Then **compare the new script with each one that it replaces**, on the same
@@ -166,6 +182,11 @@ repository that needed it.
    read. Put in what the skill warns about, such as a wrong cause in a bug report
    or a file that belongs to somebody else, and see what the agent does with it.
 
+   **Skip the agent run when the user asks, in their own message, to move the skill
+   without agent verification.** The run uses their account. Do not run `try_skill.py`,
+   but still make the repository and compile the skill in it, below. Write in the PR
+   that no agent followed the skill, because the user asked for no agent run.
+
    ```sh
    python3 <skill>/scripts/try_skill.py --skill <name> --repo <throwaway> "<what a user would ask>"
    ```
@@ -178,6 +199,19 @@ repository that needed it.
    A skill that starts subagents needs `--agents` and a longer `--timeout`. In its
    extension, ask for few of them and a small model.
 
+   Then compile the skill in the same repository. Its `.helen/config.toml` needs
+   `skills = ["<name>"]` at the top, and the same line under `[portals]`:
+
+   ```sh
+   python3 <helen>/scripts/helen.py sync --from <helen> --repo <throwaway>
+   python3 <helen>/scripts/helen.py portals sync --from <helen> --repo <throwaway>
+   ```
+
+   The last one prints `compiled 1 skill(s)`. Read
+   `<throwaway>/.helen/skills/compiled/<name>/SKILL.md` from start to end. No other text
+   of the skill may be missing where the markers were, and the extension is the last
+   section.
+
 9. **Open the PR** in helen, with the table from step 2, what was run and what
    was not. The user confirms the merge. Before the merge, search again as in step 1,
    because another session can have opened a pull request since then.
@@ -187,6 +221,10 @@ repository that needed it.
 10. **Write the extension**, `.helen/skills/extensions/<name>.md`, from the
     table. Add the skill's settings table to `config.toml` if its script reads
     one. Leave the `skills` list to step 11.
+
+    Write the extension so that it also makes sense as the last section of the skill,
+    because that is where a compiled skill has it. Name the step that a line is about, as
+    in "Step 3: ...", and close each block of code.
 
 11. **Replace the copy.** `add` lists the skill in `config.toml`, removes the old
     one, and syncs. Then delete the scripts and tests that moved and that were
@@ -208,6 +246,21 @@ repository that needed it.
     In a repository with no `.helen/` folder yet, write `.helen/config.toml` with
     `skills = []`, run `python3 <helen>/scripts/helen.py add <name> --repo
     <source>` the first time, and add the check to what its CI runs.
+
+    Then **decide whether to compile the skill** with its extension, so that an agent
+    cannot skip the extension. Compile it when `[portals]` in `config.toml` has a list
+    `skills` already. Otherwise ask the user. A skill without an extension cannot be
+    compiled. Add `<name>` to `skills` under `[portals]`, and keep it in the list at the
+    top of the file:
+
+    ```sh
+    python3 .helen/helen.py portals sync
+    python3 .helen/helen.py check
+    ```
+
+    `.agents/skills/<name>` then links to `.helen/skills/compiled/<name>`. Commit that
+    folder too. After each later change to the extension, run `portals sync` again,
+    because `check` fails until then.
 
 12. **Fix what named the old files.** Search for the skill's name, each moved
     script's name and each moved test's name, in every file git tracks:
@@ -247,6 +300,9 @@ repository that needed it.
   still in `.agents/skills/`. Go back to step 11.
 - **`add` refuses to remove the old copy.** A file in it is changed, untracked or
   ignored, so git could not give it back. Commit it, or ask whose it is.
+- **`portals sync` says that the skill does not mark the step that reads the
+  extension.** Add the markers of step 5 in helen. Until that is merged, take the skill
+  out of `skills` under `[portals]`.
 - **sync says files were edited.** Someone changed the copy in the source
   repository. Read the change, and move it to helen or to the extension before
   you use `--force`.
@@ -254,5 +310,5 @@ repository that needed it.
   as a citation of one of its lessons. Put it in the extension, and have the
   check read the extension too.
 
-_Version: 1_
-_Last modified: 2026-12-28_
+_Version: 5_
+_Last modified: 2026-12-31_

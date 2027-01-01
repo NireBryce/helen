@@ -1,4 +1,5 @@
 """scripts/helen.py against a throwaway helen and a throwaway consumer."""
+import ast
 import json
 import os
 import re
@@ -10,7 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 TOOL = ROOT / "scripts" / "helen.py"
-ENV = dict(os.environ, GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1",
+ENV = dict(os.environ, GIT_CONFIG_GLOBAL=os.environ["GIT_CONFIG_GLOBAL"], GIT_CONFIG_NOSYSTEM="1",
            GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@example.invalid",
            GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@example.invalid")
 
@@ -550,12 +551,30 @@ class CheckTest(Base):
         self.ok("check", "--repo", str(other), "--repo", str(other))
 
 
+class SharedPythonTest(unittest.TestCase):
+    """helen.py and its scripts are copied into other repositories, which lint them."""
+
+    def test_no_lambda_is_assigned_to_a_name(self):
+        root = Path(__file__).resolve().parents[1]
+        files = [root / "scripts/helen.py", *root.glob(".agents/skills/*/scripts/*.py"),
+                 *root.glob("managed-files/**/*.py")]
+        # A file in managed-files/ can hold `@name@` where a setting goes.
+        found = [f"{path.relative_to(root)}:{node.lineno}"
+                 for path in files
+                 for node in ast.walk(ast.parse(re.sub(r"@[\w-]+@", "0", path.read_text())))
+                 if isinstance(node, (ast.Assign, ast.AnnAssign)) and isinstance(node.value, ast.Lambda)]
+        self.assertGreater(len(files), 10)
+        self.assertEqual(found, [], "use def: ruff's E731 fails in a repository that lints this")
+
+
 class ListTest(unittest.TestCase):
     def test_prints_each_path(self):
         result = subprocess.run(["python3", str(TOOL), "list"],
                                 capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
-        for path in ROOT.glob("plugins/*/skills/*/SKILL.md"):
+        paths = [path.resolve() for path in ROOT.glob("plugins/*/skills/*/SKILL.md")]
+        self.assertTrue(paths)
+        for path in paths:
             self.assertIn(str(path), result.stdout)
 
 

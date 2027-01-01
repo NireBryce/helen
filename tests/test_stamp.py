@@ -11,7 +11,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 ENV = {**{name: value for name, value in os.environ.items()
           if not name.startswith("GITHUB_")},
-       "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+       "GIT_CONFIG_GLOBAL": os.environ["GIT_CONFIG_GLOBAL"], "GIT_CONFIG_NOSYSTEM": "1"}
 SKILL = "plugins/plug/skills/one/SKILL.md"
 
 
@@ -20,12 +20,12 @@ class StampTest(unittest.TestCase):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         self.repo = Path(os.path.realpath(temporary.name))
-        for name in ("scripts/stamp.py", "scripts/helen.py", "checks/skill-stamps.py"):
-            (self.repo / name).parent.mkdir(exist_ok=True)
+        for name in ("scripts/stamp.py", "scripts/helen.py", "managed-files/checks/skill-stamps.py"):
+            (self.repo / name).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(ROOT / name, self.repo / name)
         self.set_version("0.1.9")
         self.write(SKILL, "# one\n\n_Version: 1_\n_Last modified: 2021-01-01_\n")
-        self.write("actions/pins.toml", "[pins]\n")
+        self.write("managed-files/actions/pins.toml", "[pins]\n")
         self.git("init", "-q", "-b", "main")
         self.commit()
         self.git("update-ref", "refs/remotes/origin/experimental", "HEAD")
@@ -63,7 +63,7 @@ class StampTest(unittest.TestCase):
     def test_nothing_changed(self):
         self.assertEqual(self.run_("check"), "")
         self.write("README.md", "not shared\n")
-        self.write("actions/pins.toml", "[pins]\n[names]\n")
+        self.write("managed-files/actions/pins.toml", "[pins]\n[names]\n")
         self.assertEqual(self.run_("update"), "")
 
     def test_a_skill_changed(self):
@@ -78,9 +78,22 @@ class StampTest(unittest.TestCase):
         self.assertEqual(self.run_("check"), "")
         self.assertEqual(self.run_("update"), "")
 
+    def test_a_skill_that_a_plugin_links_is_shared(self):
+        self.write(".agents/skills/two/scripts/run.py", "1\n")
+        link = self.repo / "plugins/plug/skills/two"
+        link.symlink_to("../../../.agents/skills/two")
+        self.commit()
+        self.git("update-ref", "refs/remotes/origin/experimental", "HEAD")
+        self.write(".agents/skills/two/scripts/run.py", "2\n")
+        self.assertIn(".agents/skills/two/scripts/run.py changed", self.run_("check", 1))
+
+    def test_a_skill_that_no_plugin_links_is_not_shared(self):
+        self.write(".agents/skills/own/scripts/run.py", "1\n")
+        self.assertEqual(self.run_("check"), "")
+
     def test_another_shared_file_changed(self):
-        self.write("hooks/guard/guard.sh", "x\n")
-        self.assertIn("hooks/guard/guard.sh changed", self.run_("check", 1))
+        self.write("managed-files/hooks/guard/guard.sh", "x\n")
+        self.assertIn("managed-files/hooks/guard/guard.sh changed", self.run_("check", 1))
 
     def test_helen_itself_changed(self):
         tool = self.repo / "scripts/helen.py"
@@ -90,7 +103,7 @@ class StampTest(unittest.TestCase):
         self.run_("check")
 
     def test_a_version_that_somebody_raised_stays(self):
-        self.write("hooks/guard/guard.sh", "x\n")
+        self.write("managed-files/hooks/guard/guard.sh", "x\n")
         self.set_version("0.2.0")
         self.run_("check")
         self.run_("update")
@@ -109,7 +122,7 @@ class StampTest(unittest.TestCase):
         self.assertEqual(self.run_("update"), "")
 
     def test_a_point_release(self):
-        self.write("actions/pins.toml", "[pins]\n[names]\n")
+        self.write("managed-files/actions/pins.toml", "[pins]\n[names]\n")
         self.assertIn("helen: version 0.1.10", self.run_("point"))
         self.assertEqual(self.version(), "0.1.10")
         self.assertNotIn('VERSION_DATE = "2021', (self.repo / "scripts/helen.py").read_text())

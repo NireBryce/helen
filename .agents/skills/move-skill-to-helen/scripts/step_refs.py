@@ -10,8 +10,8 @@ no check for broken links finds it.
 It prints each line of a tracked file that has a step number ("step 2", "steps
 3-4", "step-0") when the skill's name is on that line or at most two lines away.
 Read each one: it can be about another skill that is named nearby. The skill's
-own text, the old copy and the synced one, is not searched, and its extension is
-searched whole.
+own text, the old copy, the synced one and the compiled one, is not searched, and
+its extension is searched whole.
 
 --repo is any directory inside the repository (default: the current directory).
 
@@ -74,6 +74,7 @@ def main(argv=None):
         path = top / name
         if f"/skills/{args.skill}/" in f"/{name}" \
                 or f"/skills/remote/{args.skill}/" in f"/{name}" \
+                or f"/skills/compiled/{args.skill}/" in f"/{name}" \
                 or path.is_symlink() or not path.is_file():
             continue
         try:
