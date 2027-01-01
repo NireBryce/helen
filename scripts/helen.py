@@ -241,7 +241,7 @@ from pathlib import Path
 # The version of everything that helen shares, and its day. `scripts/stamp.py update`
 # changes both, and CI fails when a shared file changed and they did not.
 VERSION = "0.3.17"
-VERSION_DATE = "2026-12-31"
+VERSION_DATE = "2027-01-01"
 
 CONFIG_DIRS = (".helen", ".agents/.helen")
 DEFAULT_SOURCE = "https://github.com/NireBryce/helen"
@@ -3076,8 +3076,8 @@ class ManagedPortals(Managed):
                 sys.exit(f"{shown}: a portal has the name {skill} too")
             given = table.get(skill, {})
             takes = (f"{shown} takes drop = [6] and after = {{ 2 = [\"name\"] }}, with numbers "
-                     "of steps, or \"2-6\" for step 6 of list 2. A name is not a number and "
-                     "does not start with step-")
+                     "of steps, or \"2-6\" for step 6 of list 2. A name is not a number, is not two "
+                     "numbers such as 2-6, and does not start with step-")
             if not isinstance(given, dict) or set(given) - {"drop", "after"}:
                 sys.exit(takes)
             drop, after = given.get("drop", []), given.get("after", {})
@@ -3180,16 +3180,25 @@ class ManagedPortals(Managed):
         found = {number: number for number, step in before.items()
                  if places_of(before, step[0]) == places_of(steps, step[0])}
         # By its text, and by its title when helen has reworded it. Only a text or a title
-        # that one step had and one step has says which step it was.
+        # that one step had and one step has says which step it was, among the steps that
+        # are not matched yet. A lock file from before helen named the steps of lists has
+        # only the numbers that one list had, so those are looked at first.
+        pools = [steps]
+        if not any("-" in number for number in before):
+            pools.insert(0, {number: step for number, step in steps.items()
+                             if "-" not in number})
         for part in (0, 1):
-            then = [step[part] for step in before.values()]
-            now = [step[part] for step in steps.values()]
-            for number, step in before.items():
-                places = [place for place, there in steps.items()
-                          if there[part] == step[part] and place not in found.values()]
-                if number not in found and then.count(step[part]) == 1 \
-                        and now.count(step[part]) == 1 and places:
-                    found[number] = places[0]
+            for pool in pools:
+                then = collections.Counter(step[part] for number, step in before.items()
+                                           if number not in found)
+                now = {}
+                for place, there in pool.items():
+                    if place not in found.values():
+                        now.setdefault(there[part], []).append(place)
+                for number, step in before.items():
+                    if number not in found and then[step[part]] == 1 \
+                            and len(now.get(step[part], [])) == 1:
+                        found[number] = now[step[part]][0]
         return {number: found.get(number) for number in before}
 
     def moved_since(self, replaced, rules=()):

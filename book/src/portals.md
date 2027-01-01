@@ -241,7 +241,9 @@ before or after the skill changed. What you decided about a step stays with that
 The compiled skill tells an agent that works on another repository to read the unchanged copy
 in `skills/remote/`, so your steps apply only to your repository. When two lists of a skill have the
 same number, name the step by the list and the number: `2-4.md`, or `"2-4"` in `drop` and
-`after`, is step 4 of the second list. A list begins where the numbers start again. A block of code is part of a step only when it
+`after`, is step 4 of the second list. A list begins where the numbers start again.
+Run `portals sync` after you add such a file, before you take an update, so that `sync` knows
+which step you meant. A block of code is part of a step only when it
 is indented under it.
 
 ## When helen moves a rule

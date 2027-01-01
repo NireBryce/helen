@@ -1739,6 +1739,38 @@ class SkillStepsTest(CompiledSkillBase):
         self.assertNotIn("REVIEW", self.sync("--renamed", "--update"))
         self.ok("check")
 
+    def two_titles_alike(self):
+        """Step 3, which one list has, has the title of a step in a second list."""
+        self.helen_changes("3. **Push it.**", "3. **Push it.**\n\nThen:\n\n"
+                           "1. **Tag.** Tag it.\n2. **Push it.** Push the tag.\n\nAlso:\n\n",
+                           "2026-02-01")
+        self.steps(step_3="**Push here.**\n")
+
+    def reword_and_move(self):
+        self.helen_changes("1. **Fetch first.**", "1. **Look.**\n\n2. **Fetch first.**")
+        self.helen_changes("2. **Test it.**", "3. **Test it.**")
+        self.helen_changes("3. **Push it.**\n\nThen:", "4. **Push it.** Now.\n\nThen:")
+        self.ok("sync", "--update")
+
+    def test_a_title_that_another_list_has(self):
+        self.two_titles_alike()
+        self.ok("sync", "--all")
+        self.commit_on("2026-02-02", self.repo)
+        self.reword_and_move()
+        self.fails("which is now step 4", "portals", "sync")
+        os.rename(self.folder_of_steps / "3.md", self.folder_of_steps / "4.md")
+        self.assertIn("REVIEW  one.step-4", self.sync("--renamed", "--update"))
+
+    def test_a_lock_file_without_the_steps_of_lists(self):
+        self.two_titles_alike()
+        self.ok("sync", "--all")
+        self.commit_on("2026-02-02", self.repo)
+        lock = self.lock()
+        lock["skill-steps"]["one"] = {"3": lock["skill-steps"]["one"]["3"]}
+        write(self.folder / "portals-lock.json", json.dumps(lock))
+        self.reword_and_move()
+        self.fails("which is now step 4", "portals", "sync")
+
     def test_a_rule_after_a_step_ends_it(self):
         helen = load(HELEN)
         self.assertEqual(helen.numbered_steps("1. One.\n---\n\nText.\n")[1][0][1], 0)
