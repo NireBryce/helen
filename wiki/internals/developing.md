@@ -101,9 +101,10 @@ To get a change into helen:
 6. Open a pull request to `experimental`. The skill `ship` has the steps, and takes the branch
    from `.helen/config.toml`. A person approves the merge.
 
-helen has no releases. Other repositories copy from whatever commit is the newest on
-`main` when they update, so every commit on `main` has to work. If a change requires
-other repositories to do something, say so in the commit message.
+Other repositories copy the newest commit of `main`, not a tag, so each commit there has to
+work. Say in the commit message if they must act. A
+[release](https://github.com/NireBryce/helen/releases), made when the user asks, is tagged `v`
+plus VERSION.
 
 ## Bring `experimental` to `main`
 
