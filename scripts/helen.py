@@ -240,7 +240,7 @@ from pathlib import Path
 
 # The version of everything that helen shares, and its day. `scripts/stamp.py update`
 # changes both, and CI fails when a shared file changed and they did not.
-VERSION = "0.3.17"
+VERSION = "0.3.18"
 VERSION_DATE = "2027-01-01"
 
 CONFIG_DIRS = (".helen", ".agents/.helen")
@@ -3246,7 +3246,10 @@ class ManagedPortals(Managed):
         changes = self.step_changes.get(skill)
         if not changes:
             return None, {}
-        here = lambda name: str(self.step_file(skill, name).relative_to(self.target.top))
+
+        def here(name):
+            return str(self.step_file(skill, name).relative_to(self.target.top))
+
         numbers = {match["number"]: text for name, text in replaced.items()
                    if (match := STEP_NAME.fullmatch(name)) and match["skill"] == skill}
         after = {number: [(name, here(name), self.step_file(skill, name).read_text())
