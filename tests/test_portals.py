@@ -479,8 +479,13 @@ class MovedNameTest(PortalsBase):
         self.renames_rules(("names", "tmp"), ("dates", "names"), ("tmp", "dates"))
         self.fails("portals sync --update --renamed", "portals", "sync", "--update")
         before = self.agents()
-        self.fails("run without --renamed", "portals", "sync", "--renamed")
+        self.fails("Add the options", "portals", "sync", "--renamed")
         self.assertEqual(self.agents(), before)
+
+    def test_renamed_with_nothing_left_to_confirm(self):
+        self.replaced()
+        self.change_style(DATES, "- Write the dates with a zone.\n")
+        self.sync("--update", "--renamed")
 
     def test_a_similar_rule_is_not_taken_for_a_renamed_one(self):
         test = "- Use `make test` to run the tests before you commit a change.\n"

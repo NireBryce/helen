@@ -3169,8 +3169,8 @@ class ManagedPortals(Managed):
     def refuse_moved(self, found, update):
         sys.exit("\n".join(found) + "\nUse the names and numbers that have your texts now, "
                  "and delete what was for a removed one. Then run portals sync "
-                 + ("--update " if update else "") + "--renamed. When that says nothing moved, "
-                 "leave --renamed out")
+                 + ("--update " if update else "") + "--renamed, also when yours are already "
+                 "right")
 
     def moved_numbers(self, skill, replaced):
         """The numbers of one skill that had another step at the last sync, as a message, or
@@ -3603,12 +3603,13 @@ class PortalPlan:
                 f"{old}: its text is now {new}" for old, new in sorted(renames.items())
                 if not STEP_NAME.fullmatch(old)])
             if getattr(args, "renamed", False):
-                # Without --update, sync can read the helen of before the rename.
-                if not found:
-                    sys.exit("--renamed is for what helen moved, and it moved nothing that is "
-                             "used here. When you have renamed yours already, run without "
-                             "--renamed. Keep the options of the run that said so, such as "
-                             "--update")
+                # Without --update, sync can read the helen of before the rename. With the
+                # files as they are now, nothing left to confirm is no fault.
+                if not found and not args.update and not args.source_dir \
+                        and managed.source != HERE:
+                    sys.exit("--renamed is for what helen moved, and the commit in the lock "
+                             "file moved nothing that is used here. Add the options of the run "
+                             "that said so, such as --update")
             elif found:
                 managed.refuse_moved(found, args.update)
             self.portals.moved = moved
