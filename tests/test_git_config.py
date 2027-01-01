@@ -15,6 +15,8 @@ for args in (["init", "-q"], ["config", "user.name", "t"],
              ["commit", "-q", "--allow-empty", "-m", "one"]):
     subprocess.run(["git", "-C", sys.argv[1], *args], check=True)
 """
+# The same, with git saying on stderr which programs it starts.
+TRACED = COMMIT.replace("import tests\n", "import tests, os\nos.environ['GIT_TRACE'] = '1'\n")
 
 
 class GitConfigTest(unittest.TestCase):
@@ -34,6 +36,15 @@ class GitConfigTest(unittest.TestCase):
                         capture_output=True, env={**os.environ, "HOME": home, **given})
                     self.assertFalse(asked.exists(), "git asked for a signature")
                     self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_a_commit_starts_no_maintenance(self):
+        # Maintenance can still be at work in a repository when a test removes it.
+        with tempfile.TemporaryDirectory() as repo:
+            result = subprocess.run([sys.executable, "-c", TRACED, repo], cwd=ROOT, text=True,
+                                    capture_output=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("commit", result.stderr)          # the trace is on
+            self.assertNotIn("maintenance run", result.stderr)
 
 
 if __name__ == "__main__":

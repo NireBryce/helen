@@ -64,7 +64,8 @@ The text at the top of each test file says what the file covers. There are four 
   `tests/test_docs.py` and `tests/test_book.py` check the [docs](../meta/00-INDEX.md).
 
 `tests/__init__.py` removes the variables that git sets for a hook, because with them tests
-would change your real repository. It also turns off your git config, which can sign commits.
+would change your real repository. It also turns off your git config, which can sign commits,
+and git's own maintenance, which can break the removal of a temporary repository.
 
 ## What CI runs
 
