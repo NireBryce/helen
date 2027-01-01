@@ -1,6 +1,6 @@
 # Adding a skill
 
-_Last modified: 2026-12-28_
+_Last modified: 2026-12-31_
 
 <!-- block:llm-notice -- from .agents/blocks/llm-notice.md; edit it there -->
 
@@ -13,6 +13,8 @@ _Last modified: 2026-12-28_
 Add a skill to helen when more than one repository would use it. This page lists the
 files to create or change. [`AGENTS.md`](../../AGENTS.md) has the rules for the text of
 a skill, under "What belongs in a shared skill" and "Writing a skill".
+[Writing a skill](../../book/src/writing-a-skill.md) in the book says what a skill needs,
+and what helen accepts into its catalog.
 
 ## Contents
 

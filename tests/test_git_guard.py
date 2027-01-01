@@ -17,7 +17,6 @@ import unittest
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 TOOLS = all(map(shutil.which, ("bash", "git")))
 # A person's git config can sign commits, and would then wait for an approval.
-os.environ["GIT_CONFIG_GLOBAL"] = os.devnull
 os.environ["GIT_CONFIG_NOSYSTEM"] = "1"
 # The module writes the hook here, so that the tests read what a repository gets.
 REPO = pathlib.Path(tempfile.mkdtemp(prefix="git-guard-tests-"))

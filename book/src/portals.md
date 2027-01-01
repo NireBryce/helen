@@ -202,7 +202,7 @@ the remote `origin`, and the lock file keeps it. After you rename the repository
 
 The key `skills` is optional, and so is `agents`. The skill has to be in the list `skills` at the
 top of the file, and it needs an extension. helen refuses a skill that does not mark the
-step that reads it. So far, only `boyscouting` does.
+step that reads it. `boyscouting` and `ship` do.
 
 The compiled skill is in another folder than the extension, so `portals sync` changes the relative
 links of the extension. It changes `[text](path)` on one line, and `[label]: path` on a line of

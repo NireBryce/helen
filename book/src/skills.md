@@ -12,6 +12,8 @@ This page lists helen's skills by plugin, and the settings that their scripts re
 use a skill, add its name to `skills` in [`config.toml`](config.md), or install its
 plugin. The link in each row leads to the skill itself, which has the steps.
 
+To write a skill of your own, see [Writing a skill](writing-a-skill.md).
+
 `--help` prints the options of a script. The text at the top of the script describes
 everything that it does and refuses.
 
@@ -188,6 +190,11 @@ The skill `new-flake-input` has these settings:
 
 `move-skill-to-helen` moves a skill from another repository into helen, and exists only
 in helen. It reads this table from the repository that the skill comes from.
+
+Before it opens the pull request, the skill has a second agent follow the moved skill on a
+throwaway repository. That run uses your account. To skip it, ask for the move "without
+agent verification". The skill still compiles in the throwaway repository, and the pull
+request says that no agent followed it.
 
 | Key | Default | Meaning |
 | --- | --- | --- |
