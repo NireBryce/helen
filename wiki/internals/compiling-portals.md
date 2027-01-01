@@ -86,6 +86,11 @@ file follow each step. helen never infers which step a number in the repository'
 `check_moved` refuses when a used number had another step, until `--renamed` confirms the
 numbers.
 
+A step goes on through its indented lines, and through a block of code that is indented under
+it. So a skill of helen's has to indent such a block, and `tests/test_skills.py` fails
+otherwise. One case is allowed: a block that belongs to the whole list is not indented, and has
+a sentence before it.
+
 ## The generated tests of the merge
 
 `tests/test_portals_merge.py` builds rules from a list of words, changes helen's copy and the
