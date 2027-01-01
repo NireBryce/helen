@@ -239,8 +239,11 @@ when your numbers are already right, because helen cannot tell whether you wrote
 before or after the skill changed. What you decided about a step stays with that step.
 
 The compiled skill tells an agent that works on another repository to read the unchanged copy
-in `skills/remote/`, so your steps apply only to your repository. helen cannot change a step
-when the skill has two lists with that number. A block of code is part of a step only when it
+in `skills/remote/`, so your steps apply only to your repository. When two lists of a skill have the
+same number, name the step by the list and the number: `2-4.md`, or `"2-4"` in `drop` and
+`after`, is step 4 of the second list. A list begins where the numbers start again.
+Run `portals sync` after you add such a file, before you take an update, so that `sync` knows
+which step you meant. A block of code is part of a step only when it
 is indented under it.
 
 ## When helen moves a rule

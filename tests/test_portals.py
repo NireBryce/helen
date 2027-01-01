@@ -1708,6 +1708,69 @@ class SkillStepsTest(CompiledSkillBase):
         self.ok("sync", "--update")
         self.sync()
 
+    def two_lists(self):
+        self.helen_changes("3. **Push it.**", "3. **Push it.**\n\nThen:\n\n1. **Tag.** Tag it.\n"
+                           "2. **Tell.** Say so.\n\nAlso:\n\n", "2026-02-01")
+
+    def test_a_number_that_two_lists_have(self):
+        self.two_lists()
+        self.steps('\n[portals.skill-steps.one]\ndrop = ["1-1"]\nafter = { 2-2 = ["more"] }',
+                   more="- And.\n", **{"step_1-2": "**Test here.**\n"})
+        self.ok("sync", "--all")
+        text = self.skill()
+        self.assertIn("2. **Test here.**", text)
+        self.assertIn("1. **Tag.**", text)
+        self.assertNotIn("**Fetch first.**", text)
+        self.assertIn("Left out here: step 1 of list 1.", text)
+        self.ok("check")
+
+    def test_a_bare_number_that_two_lists_have(self):
+        self.two_lists()
+        self.steps(step_1="**Mine.**\n")
+        self.fails("has no step 1, so it cannot be changed. Name it 1-1 or 2-1", "sync", "--all")
+
+    def test_helen_adds_a_list_with_a_number_that_is_used(self):
+        self.steps(step_2="**Test here.**\n")
+        self.ok("sync", "--all")
+        self.two_lists()
+        self.ok("sync", "--update")
+        self.fails("which is now step 1-2", "portals", "sync")
+        os.rename(self.folder_of_steps / "2.md", self.folder_of_steps / "1-2.md")
+        self.assertNotIn("REVIEW", self.sync("--renamed", "--update"))
+        self.ok("check")
+
+    def two_titles_alike(self):
+        """Step 3, which one list has, has the title of a step in a second list."""
+        self.helen_changes("3. **Push it.**", "3. **Push it.**\n\nThen:\n\n"
+                           "1. **Tag.** Tag it.\n2. **Push it.** Push the tag.\n\nAlso:\n\n",
+                           "2026-02-01")
+        self.steps(step_3="**Push here.**\n")
+
+    def reword_and_move(self):
+        self.helen_changes("1. **Fetch first.**", "1. **Look.**\n\n2. **Fetch first.**")
+        self.helen_changes("2. **Test it.**", "3. **Test it.**")
+        self.helen_changes("3. **Push it.**\n\nThen:", "4. **Push it.** Now.\n\nThen:")
+        self.ok("sync", "--update")
+
+    def test_a_title_that_another_list_has(self):
+        self.two_titles_alike()
+        self.ok("sync", "--all")
+        self.commit_on("2026-02-02", self.repo)
+        self.reword_and_move()
+        self.fails("which is now step 4", "portals", "sync")
+        os.rename(self.folder_of_steps / "3.md", self.folder_of_steps / "4.md")
+        self.assertIn("REVIEW  one.step-4", self.sync("--renamed", "--update"))
+
+    def test_a_lock_file_without_the_steps_of_lists(self):
+        self.two_titles_alike()
+        self.ok("sync", "--all")
+        self.commit_on("2026-02-02", self.repo)
+        lock = self.lock()
+        lock["skill-steps"]["one"] = {"3": lock["skill-steps"]["one"]["3"]}
+        write(self.folder / "portals-lock.json", json.dumps(lock))
+        self.reword_and_move()
+        self.fails("which is now step 4", "portals", "sync")
+
     def test_a_rule_after_a_step_ends_it(self):
         helen = load(HELEN)
         self.assertEqual(helen.numbered_steps("1. One.\n---\n\nText.\n")[1][0][1], 0)
@@ -1807,7 +1870,7 @@ class SkillStepsTest(CompiledSkillBase):
                 ("", {"notes": "x\n"}, "notes.md is not used"),
                 ("\n[portals.skill-steps.one]\ndrop = [2]", {"step_2": "x\n"}, "drops 2, and"),
                 ('\n[portals.skill-steps.one]\nafter = { 2 = ["gone"] }', {}, "there is no"),
-                ('\n[portals.skill-steps.one]\ndrop = ["2"]', {}, "takes drop"),
+                ('\n[portals.skill-steps.one]\ndrop = ["two"]', {}, "takes drop"),
                 ("\n[portals.skill-steps.two]\ndrop = [1]", {}, "two is not in `skills`"),
                 ("\n[portals.skill-steps]\none = [2]", {}, "takes drop"),
                 ('\n[portals.skill-steps.one]\nafter = { 1 = ["5"] }', {}, "takes drop"),
