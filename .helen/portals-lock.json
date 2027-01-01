@@ -30,12 +30,12 @@
   },
   "local": {
     "chat-and-checks": "184d37968c16eff82f141e45b1e90163c969a9d528917a1aeb26ce3b720ce411",
-    "guide": "73195efc0b81a72588547aba19d83b6c1729d20cfc8c68d97aad4b158dba9ebb",
+    "guide": "734d3c12feb49ca2f161f75b47b4bf42acc62d486f40128c64194a2487f9e6b5",
     "old-wording": "64eddb7300fee05207294c31a3978655e178060a08582bf9d42992f617d2d460",
     "write-plainly.intro": "91e526d4e41c2b1b695a3a9941327b622cdb1aae4220ae86142769158e987d3a"
   },
   "files": {
     ".helen/portals/base/write-plainly.intro.md": "d2da72cd782c2d000da914602fba38add9036b0840eede967d6362f19dbce770",
-    "AGENTS.md": "6e4849cb663331404bfc8c8d2e72695d307f30cb3391f75fc2794a3cf2241f03"
+    "AGENTS.md": "9fdc3ad33ca32fdee491856a6e8b056382e95d61d266ca5fda408e7a8444ef44"
   }
 }
