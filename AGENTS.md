@@ -206,7 +206,7 @@ back to that repo.
 - Put the passage that tells the agent to read the extension between
   `<!-- block:<name>.extension -->` and `<!-- /block:<name>.extension -->`, with nothing else in
   it. `portals sync` replaces it when a repository compiles the skill. As of 2026-12-29, only
-  `boyscouting` has it. Do the same in a skill that you edit for another reason.
+  `boyscouting` and `ship` have it. Do the same in a skill that you edit for another reason.
 - Number steps so another skill can cite them, and keep a step's number stable
   once cited.
 - Put a step that runs the same way every time in the skill's `scripts/`
