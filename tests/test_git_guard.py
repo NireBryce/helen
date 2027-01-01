@@ -1327,6 +1327,17 @@ class GitGuardPreToolUse(GuardCase):
             with self.subTest(cmd):
                 self.assertPass(self.script, cmd, cwd=repo)
 
+    def test_worktree_add_in_a_line_that_is_not_read_to_the_end_asks(self):
+        repo = self.repo()
+        git(repo, "branch", "other")
+        self.assertAsk(self.script, "git -c 'user.name=a b' worktree add -B other ../new \"",
+                       cwd=repo)
+
+    def test_a_path_that_looks_like_the_option_is_a_path(self):
+        repo = self.repo()
+        git(repo, "branch", "other")
+        self.assertPass(self.script, "git checkout main -- -Bother", cwd=repo)
+
     def test_update_ref_that_reads_its_input_asks(self):
         for cmd in ("git update-ref --stdin <<'EOF'\ndelete refs/heads/x\nEOF",
                     "git update-ref --stdin < refs.txt", "git update-ref -z --stdin",

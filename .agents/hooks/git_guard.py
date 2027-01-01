@@ -668,6 +668,8 @@ def moved_branch(git):
             # The name can be a part of the word, as in `-Bname` and `--force-create=name`.
             # After `-b` or `-c`, the rest of the word is the name of a new branch.
             option, name = word.text, ""
+            if option == "--":
+                break               # the words after it are paths
             group = re.fullmatch(f"-(?:(?![{create}{force}])[a-zA-Z])*{force}(.*)", option)
             if group:
                 name = group[1]
@@ -906,7 +908,7 @@ EXEC = ("-exec", "-execdir", "-ok", "-okdir")
 LOSES = (r"(?:reset|restore|clean|checkout|checkout-index|read-tree|update-ref|reflog|filter-\w+|"
          r"stash\s+(?:drop|clear|pop)|remote\s+set-url)\b")
 LOSES_WITH = r"(?:push|branch|switch|rm|mv|worktree|gc)\b"
-LOSING = re.compile(r"\s(?:-\w*[DfMC]|--(?:force|del|mirror|prune|discard)|[+:]\w|remove\b)")
+LOSING = re.compile(r"\s(?:-\w*[BDfMC]|--(?:force|del|mirror|prune|discard)|[+:]\w|remove\b)")
 # WRITTEN finds those subcommands after `git` and its options, in a line that the guard cannot
 # read.
 WRITTEN = re.compile(r"\bgit(?:\s+-\S+(?:\s+(?:'[^']*'|\"[^\"]*\"))?)*\s+(?:(" + LOSES + ")|"
