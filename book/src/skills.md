@@ -12,6 +12,8 @@ This page lists helen's skills by plugin, and the settings that their scripts re
 use a skill, add its name to `skills` in [`config.toml`](config.md), or install its
 plugin. The link in each row leads to the skill itself, which has the steps.
 
+To write a skill of your own, see [Writing a skill](writing-a-skill.md).
+
 `--help` prints the options of a script. The text at the top of the script describes
 everything that it does and refuses.
 
