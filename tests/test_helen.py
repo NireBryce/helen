@@ -1,4 +1,5 @@
 """scripts/helen.py against a throwaway helen and a throwaway consumer."""
+import ast
 import json
 import os
 import re
@@ -548,6 +549,22 @@ class CheckTest(Base):
             options = [word for place in places for word in ("--repo", str(place))]
             self.fails("edited: helen.py", "check", *options)
         self.ok("check", "--repo", str(other), "--repo", str(other))
+
+
+class SharedPythonTest(unittest.TestCase):
+    """helen.py and its scripts are copied into other repositories, which lint them."""
+
+    def test_no_lambda_is_assigned_to_a_name(self):
+        root = Path(__file__).resolve().parents[1]
+        files = [root / "scripts/helen.py", *root.glob(".agents/skills/*/scripts/*.py"),
+                 *root.glob("managed-files/**/*.py")]
+        # A file in managed-files/ can hold `@name@` where a setting goes.
+        found = [f"{path.relative_to(root)}:{node.lineno}"
+                 for path in files
+                 for node in ast.walk(ast.parse(re.sub(r"@[\w-]+@", "0", path.read_text())))
+                 if isinstance(node, (ast.Assign, ast.AnnAssign)) and isinstance(node.value, ast.Lambda)]
+        self.assertGreater(len(files), 10)
+        self.assertEqual(found, [], "use def: ruff's E731 fails in a repository that lints this")
 
 
 class ListTest(unittest.TestCase):

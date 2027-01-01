@@ -23,7 +23,7 @@
 #    a remote branch, push --mirror and --prune, branch -D, filter-branch and filter-repo,
 #    stash drop and clear, `restore .` and `restore --worktree` also in a clean tree,
 #    read-tree -u, worktree remove --force, `reflog expire` and `delete`,
-#    `gc --prune=<when>`, `update-ref -d`, and `checkout -B`, `switch -C`, `branch -f`,
+#    `gc --prune=<when>`, `update-ref -d` and `--stdin`, and `checkout -B`, `switch -C`, `worktree add -B`, `branch -f`,
 #    `update-ref` or a forced `branch -M|-C` onto a branch that exists.
 #
 #    A harness, which is the program that runs the hook, can take an ask for a yes. There the

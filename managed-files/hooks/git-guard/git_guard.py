@@ -661,13 +661,29 @@ def of_mv(git, folder):
 
 def moved_branch(git):
     """The Word for the branch that a command would put on another commit, or None:
-    `checkout -B`, `switch -C`, `branch -f`, `branch -M|-C`, `update-ref refs/heads/...`."""
-    if git.name in ("checkout", "switch"):
-        letter = "B" if git.name == "checkout" else "C"
-        for word, following in zip(git.words, git.words[1:]):
-            if re.fullmatch(f"-[a-zA-Z]*{letter}", word.text) \
-                    or (git.name == "switch" and word.text == "--force-create"):
-                return following
+    `checkout -B`, `switch -C`, `worktree add -B`, `branch -f`, `branch -M|-C`, `update-ref refs/heads/...`."""
+    if git.name in ("checkout", "switch") or (git.name == "worktree" and git.args[:1] == ["add"]):
+        create, force = ("c", "C") if git.name == "switch" else ("b", "B")
+        for position, word in enumerate(git.words):
+            # The name can be a part of the word, as in `-Bname` and `--force-create=name`.
+            # After `-b` or `-c`, the rest of the word is the name of a new branch.
+            option, name = word.text, ""
+            if option == "--":
+                break               # the words after it are paths
+            group = re.fullmatch(f"-(?:(?![{create}{force}])[a-zA-Z])*{force}(.*)", option)
+            if group:
+                name = group[1]
+            elif git.name == "switch" and option.startswith("--"):
+                option, _, name = option.partition("=")
+                # `--force` is another option, and git takes the start of a long name.
+                if not (option.startswith("--force-") and "--force-create".startswith(option)):
+                    continue
+            else:
+                continue
+            if name:
+                return Word(name, word.sure)
+            if position + 1 < len(git.words):
+                return git.words[position + 1]
     elif git.name == "update-ref" and not git.has("d", "--delete", "--stdin"):
         for word in git.words:
             if word.text.startswith("refs/heads/"):
@@ -719,6 +735,10 @@ ASKS = (
      [r"\breflog\s+(?:expire|delete)\b|\bgc\b.*\s--prune=|\bupdate-ref\b.*\s(?:-d|--delete)\b"],
      "This deletes a ref, or the entries of the reflog or the objects that a lost commit "
      "could be brought back from. Confirm that nothing in them is needed."),
+    (lambda git: git.name == "update-ref" and git.has("", "--stdin"),
+     [r"\bupdate-ref\b.*\s--stdin\b"],
+     "'git update-ref --stdin' can move or delete any ref, and the guard does not read its "
+     "input. Confirm that nothing it names is needed."),
     (deletes_on_remote,
      [r"\bpush\b", r"--delete\b|(?:^|\s)-d(?=\s|$)|\s['\"]?:[A-Za-z]"],
      "This looks like it deletes a remote branch or tag. Confirm the ref is actually meant "
@@ -888,7 +908,7 @@ EXEC = ("-exec", "-execdir", "-ok", "-okdir")
 LOSES = (r"(?:reset|restore|clean|checkout|checkout-index|read-tree|update-ref|reflog|filter-\w+|"
          r"stash\s+(?:drop|clear|pop)|remote\s+set-url)\b")
 LOSES_WITH = r"(?:push|branch|switch|rm|mv|worktree|gc)\b"
-LOSING = re.compile(r"\s(?:-\w*[DfMC]|--(?:force|del|mirror|prune|discard)|[+:]\w|remove\b)")
+LOSING = re.compile(r"\s(?:-\w*[BDfMC]|--(?:force|del|mirror|prune|discard)|[+:]\w|remove\b)")
 # WRITTEN finds those subcommands after `git` and its options, in a line that the guard cannot
 # read.
 WRITTEN = re.compile(r"\bgit(?:\s+-\S+(?:\s+(?:'[^']*'|\"[^\"]*\"))?)*\s+(?:(" + LOSES + ")|"
@@ -1546,7 +1566,7 @@ def reasons_to_ask(line, walk):
     if walk.branch:
         reasons.append(
             "This resets a branch pointer ('checkout -B' / 'switch -C' / 'branch -f' / "
-            f"'branch -M|-C' / 'update-ref') and {walk.branch}. Commits only on its "
+            f"'branch -M|-C' / 'worktree add -B' / 'update-ref') and {walk.branch}. Commits only on its "
             "current tip stop being reachable from any branch. Confirm they are safe to "
             "drop, or create a new branch instead.")
     if walk.commits:
