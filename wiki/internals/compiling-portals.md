@@ -83,8 +83,14 @@ A number alone does not say which step a change is for, because helen can insert
 steps. The lock file keeps a hash and the title of every step of a changed skill. `moves_of`
 compares them with helen's skill, by text and then by title, and the decisions of the lock
 file follow each step. helen never infers which step a number in the repository's files means:
-`check_numbers` refuses when a used number had another step, until `--renumbered` confirms the
-numbers.
+`moved_since` lists each
+number or name that now means another text, and `sync` refuses until `--renamed` confirms
+them.
+
+A step goes on through its indented lines, and through a block of code that is indented under
+it. So a skill of helen's has to indent such a block, and `tests/test_skills.py` fails
+otherwise. One case is allowed: a block that belongs to the whole list is not indented, and has
+a sentence before it.
 
 ## The generated tests of the merge
 

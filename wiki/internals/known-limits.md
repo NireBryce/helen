@@ -20,6 +20,7 @@ delete its section in the same pull request.
 - [`compare` does not understand all YAML](#compare-does-not-understand-all-yaml)
 - [A rewrapped passage counts as new](#a-rewrapped-passage-counts-as-new)
 - [Only some skills can be compiled](#only-some-skills-can-be-compiled)
+- [Some steps and rules cannot be followed](#some-steps-and-rules-cannot-be-followed)
 - [`check` does not report old copies](#check-does-not-report-old-copies)
 - [The `list` commands need a helen checkout](#the-list-commands-need-a-helen-checkout)
 - [The tests do not run the workflows](#the-tests-do-not-run-the-workflows)
@@ -72,6 +73,21 @@ mark.
 
 **Workaround:** leave the skill out of `skills` in `[portals]`. The agent then reads the
 extension from its own file.
+
+## Some steps and rules cannot be followed
+
+As of 2026-12-31, `portals` has these limits:
+
+- **A number that two lists of a skill have cannot be changed.** Several shared skills have
+  such numbers. **Workaround:** replace the step that has a number of its own, or add the text
+  in an extension.
+- **A rule that helen moved and rewrote much in one update is not followed**, because helen
+  finds it by how close its text is to the old one. `sync` refuses when the old name is gone,
+  and gives a finding when the name has another text. With `source = "here"`, only a rule
+  whose text is the same is followed, because there is no copy of the last portals.
+- **A block of code that is not indented is not part of the step before it**, so the block
+  stays when you drop or replace the step. helen's skills have to indent it
+  (`tests/test_skills.py`). A skill from elsewhere is not checked.
 
 ## `check` does not report old copies
 

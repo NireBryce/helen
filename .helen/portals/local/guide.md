@@ -202,6 +202,9 @@ back to that repo.
   `boyscouting` and `ship` have it. Do the same in a skill that you edit for another reason.
 - Number steps so another skill can cite them, and keep a step's number stable
   once cited.
+- Indent a block of code under its step. An unindented one is not part of the step, so a
+  repository that drops or replaces the step keeps the block. When the block belongs to the
+  whole list, put a sentence before it. `tests/test_skills.py` checks this.
 - Put a step that runs the same way every time in the skill's `scripts/`
   folder, as Python 3.11+ using only the standard library, with a test in
   `tests/`. Say in `SKILL.md` what the script does and refuses. A judgment

@@ -7,6 +7,8 @@ import sys
 import unittest
 from pathlib import Path
 
+from tests.test_docs import load
+
 ROOT = Path(__file__).resolve().parent.parent
 # Skills for work on helen itself are in no plugin, and are not shared.
 OWN = {"move-skill-to-helen"}
@@ -41,6 +43,20 @@ def problems(folder_name, text, shared=True):
     if shared and f".helen/skills/extensions/{folder_name}.md" not in text:
         found.append("does not tell the agent to read the extension")
     return found
+
+
+def loose_code(text):
+    """The numbers of the steps that an unindented block of code follows."""
+    helen = load(ROOT / "scripts" / "helen.py")
+    lines, found = helen.lines_of(text), []
+    for number, places in helen.numbered_steps(text).items():
+        for _, last, _ in places:
+            after = last + 1
+            while after < len(lines) and not lines[after].strip():
+                after += 1
+            if after < len(lines) and re.match(r"`{3}|~{3}", lines[after]):
+                found.append(number)
+    return sorted(found)
 
 
 def commands(text):
@@ -124,6 +140,16 @@ class SkillTest(unittest.TestCase):
                 (".helen/skills/extensions/", "")):
             with self.subTest(old=old):
                 self.assertTrue(problems(name, good.replace(old, new)))
+
+    def test_a_block_of_code_of_a_step_is_indented(self):
+        for path in FOUND:
+            with self.subTest(skill=path.parent.name):
+                self.assertEqual(loose_code(path.read_text()), [])
+
+    def test_the_indent_check_catches_a_loose_block(self):
+        self.assertEqual(loose_code("1. Run:\n\n```sh\nx\n```\n"), [1])
+        self.assertEqual(loose_code("1. Run:\n\n   ```sh\n   x\n   ```\n"), [])
+        self.assertEqual(loose_code("1. Run.\n\nThen:\n\n```sh\nx\n```\n"), [])
 
     def test_each_shared_skill_is_linked_from_one_plugin(self):
         links = sorted(ROOT.glob("plugins/*/skills/*"))
