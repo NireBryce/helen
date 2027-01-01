@@ -9,7 +9,7 @@
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
   # scripts/factcheck.sh runs this. It has to be the commit that .github/workflows/check.yml
   # installs, and tests/test_factcheck.py compares the two.
-  inputs.factcheck.url = "github:NireBryce/factcheck/v0.4.0";
+  inputs.factcheck.url = "github:NireBryce/factcheck/v0.5.0";
   inputs.factcheck.inputs.nixpkgs.follows = "nixpkgs";
 
   outputs =
