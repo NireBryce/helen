@@ -78,9 +78,6 @@ extension from its own file.
 
 As of 2026-12-31, `portals` has these limits:
 
-- **A number that two lists of a skill have cannot be changed.** Several shared skills have
-  such numbers. **Workaround:** replace the step that has a number of its own, or add the text
-  in an extension.
 - **A rule that helen moved and rewrote much in one update is not followed**, because helen
   finds it by how close its text is to the old one. `sync` refuses when the old name is gone,
   and gives a finding when the name has another text. With `source = "here"`, only a rule

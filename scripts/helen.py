@@ -222,6 +222,7 @@ Exit status: 0; 1 on a refusal or a failed check; 2 on usage.
 Python 3.11+, standard library only.
 """
 import argparse
+import collections
 import datetime
 import difflib
 import hashlib
@@ -239,7 +240,7 @@ from pathlib import Path
 
 # The version of everything that helen shares, and its day. `scripts/stamp.py update`
 # changes both, and CI fails when a shared file changed and they did not.
-VERSION = "0.3.16"
+VERSION = "0.3.17"
 VERSION_DATE = "2026-12-31"
 
 CONFIG_DIRS = (".helen", ".agents/.helen")
@@ -2633,7 +2634,7 @@ class Portals:
     def helen_text(self, name, rendered=False):
         """helen's text of a portal, a rule or a step, as it is there or with the settings."""
         if step := self.step(name):
-            return self.managed.helen_step(step["skill"], int(step["number"]))
+            return self.managed.helen_step(step["skill"], step["number"])
         portal = name if name in self.shared else name.partition(".")[0]
         text = (self.rendered if rendered else self.shared)[portal]
         if portal != name:
@@ -2695,7 +2696,10 @@ class Portals:
 # A step is an item of a numbered list at the start of a line. A changed one has the name
 # <skill>.step-<number>, and is merged as a rule of a portal is.
 STEP_ITEM = re.compile(r"(\d+)\.[ \t]+(?=\S)")
-STEP_NAME = re.compile(r"(?P<skill>.+)\.step-(?P<number>\d+)$")
+# A step is named by its number, such as 4. When two lists of a skill have that number, by the
+# list and the number, such as 2-4.
+STEP_ID = r"(?:[1-9]\d*-)?[1-9]\d*"
+STEP_NAME = re.compile(rf"(?P<skill>.+)\.step-(?P<number>{STEP_ID})$")
 CHANGED_NOTE = """
 <!-- Written by `helen.py portals sync` from {source},
 [portals.skill-steps] in config.toml{and_files}.
@@ -2750,13 +2754,40 @@ def numbered_steps(text):
     return found
 
 
-def step_of(text, shown, number):
+def step_ids(text):
+    """{the name of a step: (first line, last line, width of the marker)}, in the order of the
+    text. A list begins at a number that is not over the one before it."""
+    places = sorted((place, number) for number, found in numbered_steps(text).items()
+                    for place in found)
+    times = collections.Counter(number for _, number in places)
+    found, listed, before = {}, 0, None
+    for place, number in places:
+        if before is None or number <= before:
+            listed += 1
+        before = number
+        found[str(number) if times[number] == 1 else f"{listed}-{number}"] = place
+    return found
+
+
+def step_order(name):
+    return [int(part) for part in name.split("-")]
+
+
+def step_words(name):
+    """"step 4", or "step 4 of list 2"."""
+    listed, dash, number = name.rpartition("-")
+    return f"step {number}" + (f" of list {listed}" if dash else "")
+
+
+def step_of(text, shown, name):
     """(first line, last line, width, text without the number) of one step."""
-    places = numbered_steps(text).get(number, [])
-    if len(places) != 1:
-        sys.exit(f"{shown} has " + ("no step" if not places else "more than one step")
-                 + f" {number}, so it cannot be changed")
-    first, last, width = places[0]
+    places = step_ids(text)
+    if name not in places:
+        number = name.rpartition("-")[2]
+        others = [other for other in places if other.rpartition("-")[2] == number]
+        sys.exit(f"{shown} has no step {name}, so it cannot be changed"
+                 + (f". Name it {' or '.join(others)}" if others else ""))
+    first, last, width = places[name]
     lines = lines_of(text)[first:last + 1]
     body = [lines[0][width:]] + [line[min(width, len(line) - len(line.lstrip(" "))):]
                                  for line in lines[1:]]
@@ -2820,8 +2851,8 @@ def compiled_skill(target, name, repository, layers=(), steps=None):
         note += STEPS_NOTE.format(repository=repository,
                                   remote=source.relative_to(target.top)).split("\n")
         if drop:
-            left = ", ".join(str(number) for number in sorted(set(drop)))
-            note += [f"Left out here: step {left}. Skip each reference to a step that is left out."]
+            left = ", ".join(step_words(name) for name in sorted(set(drop), key=step_order))
+            note += [f"Left out here: {left}. Skip each reference to a step that is left out."]
     else:
         note = SKILL_NOTE.format(source=source.relative_to(target.top),
                                  local=where).split("\n")
@@ -2839,8 +2870,9 @@ def compiled_skill(target, name, repository, layers=(), steps=None):
         marker = " " * width
         return body, marker
 
-    for number in sorted({*drop, *after, *replaced}):
+    for number in sorted({*drop, *after, *replaced}, key=step_order):
         first, last, width, old = step_of(text, shown, number)
+        plain = number.rpartition("-")[2]
         new = lines[first:last + 1]
         if number in drop:
             new = []
@@ -2848,9 +2880,9 @@ def compiled_skill(target, name, repository, layers=(), steps=None):
             path, words = replaced[number]
             portal = f"{name}.step-{number}"
             markers.append(portal)
-            body, _ = moved(path, re.sub(rf"\A{number}\.[ \t]+", "", words), width)
+            body, _ = moved(path, re.sub(rf"\A{plain}\.[ \t]+", "", words), width)
             new = [f'<!-- block:{portal} source="{path}" -->',
-                   f"{number}. {body[0] if body else ''}", *indented(body[1:], width),
+                   f"{plain}. {body[0] if body else ''}", *indented(body[1:], width),
                    f"<!-- /block:{portal} -->"]
         for added, path, words in after.get(number, []):
             portal = f"{name}.{added}"
@@ -3044,21 +3076,26 @@ class ManagedPortals(Managed):
                 sys.exit(f"{shown}: a portal has the name {skill} too")
             given = table.get(skill, {})
             takes = (f"{shown} takes drop = [6] and after = {{ 2 = [\"name\"] }}, with numbers "
-                     "of steps. A name is not a number and does not start with step-")
+                     "of steps, or \"2-6\" for step 6 of list 2. A name is not a number and "
+                     "does not start with step-")
             if not isinstance(given, dict) or set(given) - {"drop", "after"}:
                 sys.exit(takes)
             drop, after = given.get("drop", []), given.get("after", {})
             if not isinstance(drop, list) or not isinstance(after, dict) \
-                    or not all(type(number) is int for number in drop) \
-                    or not all(re.fullmatch(r"[1-9]\d*", key, re.ASCII) and isinstance(names, list)
+                    or not all(type(number) in (int, str)
+                               and re.fullmatch(STEP_ID, str(number), re.ASCII)
+                               for number in drop) \
+                    or not all(re.fullmatch(STEP_ID, key, re.ASCII) and isinstance(names, list)
                                and all(isinstance(item, str) and SKILL_NAME.fullmatch(item)
                                        and item not in ("here", "extension")
-                                       and not item.isdigit() and not item.startswith("step-")
+                                       and not re.fullmatch(STEP_ID, item) and not item.isdigit()
+                                       and not item.startswith("step-")
                                        for item in names)
                                for key, names in after.items()):
                 sys.exit(takes)
+            drop = [str(number) for number in drop]
             for key in after:
-                if int(key) in drop:
+                if key in drop:
                     sys.exit(f"{shown} drops {key} and adds to it: replace the step with "
                              f"portals/skill-steps/{skill}/{key}.md instead")
             added = [item for names in after.values() for item in names]
@@ -3067,8 +3104,8 @@ class ManagedPortals(Managed):
                     sys.exit(f"{shown} adds {item}, and there is no portals/skill-steps/"
                              f"{skill}/{item}.md")
             for file in files.get(skill, []):
-                number = re.fullmatch(r"([1-9]\d*)\.md", file)
-                if number and int(number[1]) in drop:
+                number = re.fullmatch(rf"({STEP_ID})\.md", file)
+                if number and number[1] in drop:
                     sys.exit(f"{shown} drops {number[1]}, and portals/skill-steps/{skill}/"
                              f"{file} replaces it")
                 if not number and file.removesuffix(".md") not in added:
@@ -3076,8 +3113,7 @@ class ManagedPortals(Managed):
                              "<number of a step>.md, or list it in `after`")
             if len(set(added)) != len(added):
                 sys.exit(f"{shown} adds a text twice")
-            found[skill] = {"drop": sorted(set(drop)),
-                            "after": {int(key): names for key, names in after.items()}}
+            found[skill] = {"drop": sorted(set(drop), key=step_order), "after": after}
         return found
 
     def adds_to(self, skill):
@@ -3097,7 +3133,7 @@ class ManagedPortals(Managed):
         found = {}
         for skill in self.step_changes:
             for path in sorted((self.step_file(skill, "x").parent).glob("*.md")):
-                if not path.stem.isdigit():
+                if not re.fullmatch(STEP_ID, path.stem, re.ASCII):
                     continue
                 text = path.read_text()
                 # A file that starts with its number is read as the step without it.
@@ -3120,21 +3156,21 @@ class ManagedPortals(Managed):
         return step_of(self.helen_skill(skill), f"helen's skill {skill}", number)[3]
 
     def helen_steps(self, skill):
-        """{number: [hash, title] of the step} for each number that the skill has once."""
+        """{name of a step: [hash, title]} of each step of the skill."""
         text = self.helen_skill(skill)
         found = {}
-        for number, places in numbered_steps(text).items():
-            if len(places) == 1:
-                words = step_of(text, f"helen's skill {skill}", number)[3]
-                found[number] = [meaning_digest(words), step_title(words)]
+        for number in step_ids(text):
+            words = step_of(text, f"helen's skill {skill}", number)[3]
+            found[number] = [meaning_digest(words), step_title(words)]
         return found
 
     def moves_of(self, skill):
         """Where each step that the skill had at the last sync is now: {number then: number
         now, or None}. It looks only at helen's skill, never at the files of the repository."""
         steps = self.helen_steps(skill)
-        before = {int(number): step for number, step
-                  in self.lock.get("skill-steps", {}).get(skill, {}).items() if number.isdigit()}
+        before = {number: step for number, step
+                  in self.lock.get("skill-steps", {}).get(skill, {}).items()
+                  if re.fullmatch(STEP_ID, number)}
         if before == {number: steps.get(number) for number in before}:
             return {number: number for number in before}
         def places_of(found_in, text):
@@ -3177,16 +3213,16 @@ class ManagedPortals(Managed):
         "". No program can tell whether somebody wrote a number before or after that."""
         moves, changes = self.moves_of(skill), self.step_changes[skill]
         used = [
-            *((int(match["number"]), f"{match['number']}.md") for name in replaced
+            *((match["number"], f"{match['number']}.md") for name in replaced
               if (match := STEP_NAME.fullmatch(name)) and match["skill"] == skill),
             *((number, f"drop of {number}") for number in changes["drop"]),
             *((number, f"{added}.md after {number}")
               for number, names in changes["after"].items() for added in names)]
         why = []
-        for number, what in sorted(used):
+        for number, what in sorted(used, key=lambda one: (step_order(one[0]), one[1])):
             if moves.get(number, number) == number:
                 continue
-            title = self.lock["skill-steps"][skill][str(number)][1]
+            title = self.lock["skill-steps"][skill][number][1]
             then = (f"is now step {moves[number]}" if moves[number] else
                     "is gone, or has another title")
             why.append(f"{what}: at the last sync step {number} was `{title}`, which {then}")
@@ -3202,11 +3238,11 @@ class ManagedPortals(Managed):
         if not changes:
             return None, {}
         here = lambda name: str(self.step_file(skill, name).relative_to(self.target.top))
-        numbers = {int(match["number"]): text for name, text in replaced.items()
+        numbers = {match["number"]: text for name, text in replaced.items()
                    if (match := STEP_NAME.fullmatch(name)) and match["skill"] == skill}
         after = {number: [(name, here(name), self.step_file(skill, name).read_text())
                           for name in names] for number, names in changes["after"].items()}
-        records = {str(number): step for number, step in self.helen_steps(skill).items()}
+        records = self.helen_steps(skill)
         return (changes["drop"], after,
                 {number: (here(number), words) for number, words in numbers.items()}), records
 

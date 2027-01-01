@@ -1708,6 +1708,37 @@ class SkillStepsTest(CompiledSkillBase):
         self.ok("sync", "--update")
         self.sync()
 
+    def two_lists(self):
+        self.helen_changes("3. **Push it.**", "3. **Push it.**\n\nThen:\n\n1. **Tag.** Tag it.\n"
+                           "2. **Tell.** Say so.\n\nAlso:\n\n", "2026-02-01")
+
+    def test_a_number_that_two_lists_have(self):
+        self.two_lists()
+        self.steps('\n[portals.skill-steps.one]\ndrop = ["1-1"]\nafter = { 2-2 = ["more"] }',
+                   more="- And.\n", **{"step_1-2": "**Test here.**\n"})
+        self.ok("sync", "--all")
+        text = self.skill()
+        self.assertIn("2. **Test here.**", text)
+        self.assertIn("1. **Tag.**", text)
+        self.assertNotIn("**Fetch first.**", text)
+        self.assertIn("Left out here: step 1 of list 1.", text)
+        self.ok("check")
+
+    def test_a_bare_number_that_two_lists_have(self):
+        self.two_lists()
+        self.steps(step_1="**Mine.**\n")
+        self.fails("has no step 1, so it cannot be changed. Name it 1-1 or 2-1", "sync", "--all")
+
+    def test_helen_adds_a_list_with_a_number_that_is_used(self):
+        self.steps(step_2="**Test here.**\n")
+        self.ok("sync", "--all")
+        self.two_lists()
+        self.ok("sync", "--update")
+        self.fails("which is now step 1-2", "portals", "sync")
+        os.rename(self.folder_of_steps / "2.md", self.folder_of_steps / "1-2.md")
+        self.assertNotIn("REVIEW", self.sync("--renamed", "--update"))
+        self.ok("check")
+
     def test_a_rule_after_a_step_ends_it(self):
         helen = load(HELEN)
         self.assertEqual(helen.numbered_steps("1. One.\n---\n\nText.\n")[1][0][1], 0)
@@ -1807,7 +1838,7 @@ class SkillStepsTest(CompiledSkillBase):
                 ("", {"notes": "x\n"}, "notes.md is not used"),
                 ("\n[portals.skill-steps.one]\ndrop = [2]", {"step_2": "x\n"}, "drops 2, and"),
                 ('\n[portals.skill-steps.one]\nafter = { 2 = ["gone"] }', {}, "there is no"),
-                ('\n[portals.skill-steps.one]\ndrop = ["2"]', {}, "takes drop"),
+                ('\n[portals.skill-steps.one]\ndrop = ["two"]', {}, "takes drop"),
                 ("\n[portals.skill-steps.two]\ndrop = [1]", {}, "two is not in `skills`"),
                 ("\n[portals.skill-steps]\none = [2]", {}, "takes drop"),
                 ('\n[portals.skill-steps.one]\nafter = { 1 = ["5"] }', {}, "takes drop"),
