@@ -127,7 +127,8 @@ python3 .helen/helen.py checks sync --update
 python3 .helen/helen.py portals sync --update
 ```
 
-`--update` takes the newest commit of helen's branch `main`. helen has no releases.
+`--update` takes the newest commit of helen's branch `main`. It does not take the newest
+[release](https://github.com/NireBryce/helen/releases).
 `sync` prints the [version](how-it-works.md#versions) of each skill that changed. Read `git
 diff` before you commit, to see what changed.
 
