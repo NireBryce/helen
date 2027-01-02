@@ -1043,39 +1043,48 @@ GIT_RUNS_FROM = re.compile(r"\.git\b|\.gitconfig\b|\bgit/config\b|\.husky\b|hook
 def written_by(command, kind):
     """The words of a command that only prints or changes folder which can name a file or a
     folder that the line writes into."""
+    words = [word.text for word in command.words]
     if kind == "cd":
-        return [word.text for word in command.words[1:]]
+        return words[1:]
     if kind != "data":
         return []
-    # `diff`, `tee` and `uniq` can write a file that is one of their words.
-    writes = command.words[0].text in ("diff", "tee", "uniq")
-    return command.written + [word.text for word in command.words[1:] if writes]
+    # `tee [FILE]...` and `uniq [INPUT [OUTPUT]]` write a file that is one of their words,
+    # as their `--help` says.
+    return command.written + (words[1:] if words[:1] in (["tee"], ["uniq"]) else [])
 
 
-def substitution_can_run(text, depth):
-    """Whether what a `$(...)` holds can run a file that the line writes. It can when that is
-    not certain."""
-    try:
-        commands = read_commands(text)
-    except Unsure:
-        return True
-    # `$(< file)` only reads the file.
-    kinds = ["data" if not command.words and re.fullmatch(r"\s*<(?![<(])[^<>|]+", command.raw)
-             else Line.kind_of(command) for command in commands]
-    return "other" in kinds or can_run_written_text(commands, kinds, depth - 1)
+def line_commands(commands, kinds, depth=3):
+    """(command, kind, whether it is in a substitution) of each command of the line and of
+    its substitutions. A substitution that cannot be read is one of kind "other"."""
+    for command, kind in zip(commands, kinds):
+        yield command, kind, False
+        for text in command.substituted:
+            try:
+                inner = read_commands(text) if depth > 0 else None
+            except Unsure:
+                inner = None
+            if inner is None:
+                yield None, "other", True
+                continue
+            # `$(< file)` only reads the file: "Command Substitution" in the bash manual,
+            # and seen with bash 5.3.
+            inner_kinds = ["data" if not one.words and re.fullmatch(
+                r"\s*<(?![<(])[^<>|]+", one.raw) else Line.kind_of(one) for one in inner]
+            for one, its_kind, _ in line_commands(inner, inner_kinds, depth - 1):
+                yield one, its_kind, True
 
 
-def can_run_written_text(commands, kinds, depth=3):
+def can_run_written_text(commands, kinds):
     """Whether something other than a program of its own can run what a heredoc of the line
-    holds: a `>(...)`, a git command that is not harmless, a substitution, or a file that git
-    runs."""
-    gits = [Git(command.words[1:]) for command, kind in zip(commands, kinds) if kind == "git"]
-    return any(command.feeds_output for command in commands) \
+    holds: a `>(...)`, a git command that is not harmless, a program in a substitution, or a
+    file that git runs."""
+    every = list(line_commands(commands, kinds))
+    gits = [Git(command.words[1:]) for command, kind, _ in every if kind == "git"]
+    return any(inside and kind == "other" for _, kind, inside in every) \
+        or any(command is not None and command.feeds_output for command, _, _ in every) \
         or not all(map(is_harmless, gits)) \
-        or any(depth < 1 or substitution_can_run(text, depth)
-               for command in commands for text in command.substituted) \
         or bool(gits) and any(
-            GIT_RUNS_FROM.search(word) for command, kind in zip(commands, kinds)
+            GIT_RUNS_FROM.search(word) for command, kind, _ in every if command is not None
             for word in written_by(command, kind))
 
 

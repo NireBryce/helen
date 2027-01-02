@@ -1080,6 +1080,18 @@ class GitGuardPreToolUse(GuardCase):
             with self.subTest(tail):
                 self.assertAsk(self.script, write + tail, "force push")
 
+    def test_a_read_and_a_git_command_in_one_substitution_are_judged(self):
+        self.assertAsk(self.script, 'echo "$(git rev-parse HEAD; < x)" && git push -f',
+                       "force push")
+
+    def test_a_write_and_a_git_command_at_different_depths_are_seen(self):
+        write = "cat > x.sh <<'EOF'\ngit push -f\nEOF\n"
+        for tail in ('echo "$(cat x.sh > .git/hooks/pre-commit)" > log; git commit -m x',
+                     'echo "$(cat x.sh > .git/hooks/pre-commit)"; git commit -m x',
+                     'cat x.sh > .git/hooks/pre-commit; echo "$(git commit -m x)"'):
+            with self.subTest(tail):
+                self.assertAsk(self.script, write + tail, "force push")
+
     def test_each_way_to_write_a_file_that_git_runs_is_seen(self):
         body = " <<'EOF'\ngit push -f\nEOF\ngit commit -m x"
         for start in ("cat > .git/hooks/pre-commit", "cat >> .git/hooks/pre-commit",
