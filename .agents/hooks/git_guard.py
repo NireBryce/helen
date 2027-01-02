@@ -94,6 +94,7 @@ class Command:
         self.data = []          # what it reads: the text of heredocs and `<<<`
         self.parts = {}         # {the text of a heredoc in `code`: what the shell runs in it}
         self.code = []          # what the shell runs for it: `$(...)`, `<(...)`
+        self.substituted = []   # those of `code` that are certain to be commands
         self.decoded = []       # the texts in `$'...'`, without the escapes
         self.redirected = False
         self.feeds_output = False       # whether it has a `>(...)`
@@ -338,6 +339,7 @@ class Reader:
             if not quoted and re.search(r"\$\(|`", body):
                 command.code.append(body)
                 command.parts[body] = substitutions(body)
+                command.substituted += command.parts[body]
         self.heredocs, self.start = [], self.position
 
     def word(self):
@@ -436,6 +438,7 @@ class Reader:
             if end >= len(text):
                 raise Unsure("cannot find where a part of it ends")
             self.command.code.append(text[start + 1:end])
+            self.command.substituted.append(text[start + 1:end])
             self.position = end + 1
         elif text.startswith("$(", start):
             self.position += 1
@@ -443,6 +446,7 @@ class Reader:
         elif text.startswith("${", start):
             self.position = closing(text, start + 2, "}")
             self.command.code.append(text[start + 2:self.position - 1])
+            self.command.substituted += substitutions(self.command.code[-1])
         else:
             name = re.compile(r"\$(?:\w+|[@*#?$!-]|(?=['\"]))").match(text, start)
             self.position = name.end() if name else start + 1
@@ -453,6 +457,7 @@ class Reader:
         """Skip a `(...)`, and keep what is in it as code."""
         end = closing(self.text, self.position + 1, ")")
         self.command.code.append(self.text[self.position + 1:end - 1])
+        self.command.substituted.append(self.command.code[-1])
         self.position = end
 
 
@@ -1009,12 +1014,29 @@ def is_harmless(git):
 GIT_RUNS_FROM = re.compile(r"\.git\b|\.gitconfig\b|\bgit/config\b|\.husky\b|hooks")
 
 
-def can_run_written_text(commands, kinds):
+def substitution_can_run(text, depth):
+    """Whether what a `$(...)` holds can run a file that the line writes. It can when that is
+    not certain."""
+    if text.startswith("(") and text.endswith(")"):
+        inner, depth = substitutions(text), depth - 1        # arithmetic, as in `$((1 + 2))`
+        return depth < 0 or any(substitution_can_run(part, depth) for part in inner)
+    try:
+        commands = read_commands(text)
+    except Unsure:
+        return True
+    kinds = [Line.kind_of(command) for command in commands]
+    return "other" in kinds or can_run_written_text(commands, kinds, depth - 1)
+
+
+def can_run_written_text(commands, kinds, depth=3):
     """Whether something other than a program of its own can run what a heredoc of the line
-    holds: a `>(...)`, a git command that is not harmless, or a file that git runs."""
+    holds: a `>(...)`, a git command that is not harmless, a substitution, or a file that git
+    runs."""
     gits = [Git(command.words[1:]) for command, kind in zip(commands, kinds) if kind == "git"]
     return any(command.feeds_output for command in commands) \
         or not all(map(is_harmless, gits)) \
+        or any(depth < 1 or substitution_can_run(text, depth)
+               for command in commands for text in command.substituted) \
         or bool(gits) and any(
             GIT_RUNS_FROM.search(command.raw) for command, kind in zip(commands, kinds)
             if kind == "cd" or kind == "data" and (
