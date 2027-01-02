@@ -210,6 +210,14 @@ def after_double_quote(text, position):
     raise Unsure("cannot find where a quote ends")
 
 
+def commands_of(inner):
+    """The commands of what a `$(...)` holds. In `$((...))`, where the inner `(` closes at the
+    end, it is arithmetic, and only the substitutions in it are commands."""
+    if inner.startswith("(") and closing(inner, 1, ")") == len(inner):
+        return substitutions(inner[1:-1])
+    return [inner]
+
+
 def substitutions(text):
     """What is in each `$(...)` and pair of backticks of a heredoc. The rest is only text."""
     found, position = [], 0
@@ -438,15 +446,22 @@ class Reader:
             if end >= len(text):
                 raise Unsure("cannot find where a part of it ends")
             self.command.code.append(text[start + 1:end])
-            self.command.substituted.append(text[start + 1:end])
+            # The shell takes these backslashes out before it reads the commands.
+            self.command.substituted.append(re.sub(r"\\([`$\\])", r"\1", text[start + 1:end]))
             self.position = end + 1
         elif text.startswith("$(", start):
             self.position += 1
             self.substitution()
+            # `substitution` took it for one command, and it can be arithmetic.
+            self.command.substituted[-1:] = commands_of(self.command.substituted[-1])
         elif text.startswith("${", start):
             self.position = closing(text, start + 2, "}")
             self.command.code.append(text[start + 2:self.position - 1])
-            self.command.substituted += substitutions(self.command.code[-1])
+            inner = self.command.code[-1]
+            self.command.substituted += substitutions(inner)
+            self.command.substituted += [
+                inner[found.end():closing(inner, found.end(), ")") - 1]
+                for found in re.finditer(r"[<>]\(", inner)]
         else:
             name = re.compile(r"\$(?:\w+|[@*#?$!-]|(?=['\"]))").match(text, start)
             self.position = name.end() if name else start + 1
@@ -1017,9 +1032,6 @@ GIT_RUNS_FROM = re.compile(r"\.git\b|\.gitconfig\b|\bgit/config\b|\.husky\b|hook
 def substitution_can_run(text, depth):
     """Whether what a `$(...)` holds can run a file that the line writes. It can when that is
     not certain."""
-    if text.startswith("(") and text.endswith(")"):
-        inner, depth = substitutions(text), depth - 1        # arithmetic, as in `$((1 + 2))`
-        return depth < 0 or any(substitution_can_run(part, depth) for part in inner)
     try:
         commands = read_commands(text)
     except Unsure:

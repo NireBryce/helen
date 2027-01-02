@@ -1052,6 +1052,11 @@ class GitGuardPreToolUse(GuardCase):
                      "cat <<END\n$(bash x.sh)\nEND", "cd \"$(bash x.sh)\""):
             with self.subTest(tail):
                 self.assertAsk(self.script, write + tail, "force push")
+        for tail in ("echo `(bash x.sh)`", "cat <((sh x.sh))", 'echo "$((bash x.sh) && (true))"',
+                     'echo "$((sh x.sh); (true))"', "echo `echo \\`bash x.sh\\``",
+                     "cat ${name:-<(bash x.sh)}"):
+            with self.subTest(tail):
+                self.assertAsk(self.script, write + tail, "force push")
         for tail in ('echo "$(date)"', 'cd "$(git rev-parse --show-toplevel)"',
                      'echo "${HOME}/x" "$((1 + 2))"', "cat <<END\n$(git log -1)\nEND",
                      "git commit -m \"$(cat <<'MSG'\nfix: a thing\nMSG\n)\""):
