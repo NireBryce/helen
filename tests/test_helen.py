@@ -1,5 +1,6 @@
 """scripts/helen.py against a throwaway helen and a throwaway consumer."""
 import ast
+import importlib.util
 import json
 import os
 import re
@@ -565,6 +566,26 @@ class SharedPythonTest(unittest.TestCase):
                  if isinstance(node, (ast.Assign, ast.AnnAssign)) and isinstance(node.value, ast.Lambda)]
         self.assertGreater(len(files), 10)
         self.assertEqual(found, [], "use def: ruff's E731 fails in a repository that lints this")
+
+
+class HelpTest(unittest.TestCase):
+    """Every command of helen.py describes itself in --help."""
+
+    def test_every_command_has_a_description(self):
+        spec = importlib.util.spec_from_file_location("helen_command_line", TOOL)
+        tool = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(tool)
+        queue, names = [tool.build_parser()], []
+        while queue:
+            for action in queue.pop()._actions:
+                choices = getattr(action, "choices", None)
+                if isinstance(choices, dict):
+                    for name, child in choices.items():
+                        self.assertTrue(child.description, f"{name} has no description")
+                        names.append(name)
+                        queue.append(child)
+        # Four commands of the skills, six kinds, four parts for each kind, and portals decide.
+        self.assertEqual(len(names), 4 + 6 + 6 * 4 + 1)
 
 
 class ListTest(unittest.TestCase):
