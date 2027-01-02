@@ -70,7 +70,7 @@
   "files": {
     ".agents/hooks/choices-reminder-stop.py": "aa6013efd313748a5e802759ce3bb7566b9bc558ae917de99cd39994d097a60b",
     ".agents/hooks/git-guard-pretooluse.sh": "fca2c6da325a98b12a014570e566b9e65e9f82bce2471bb5222469e569b9d5fd",
-    ".agents/hooks/git_guard.py": "7a78d2c930fcf0e1689ddc731b129eed6e943214cf88f9c382df2342dab802cf",
+    ".agents/hooks/git_guard.py": "b30a917505ff42ae73cfffd838b0007e7f13e5a868ec8dc25f2b2fb5fd221750",
     ".agents/hooks/heredoc_data.py": "f590d7522c847ab04807d09c03c77d67e5a3fb4e5ca775bfb04dd21f0ba1cea2",
     ".agents/hooks/shell_vars.py": "ffcd5ddc152b6b08460c2c3d304f3282e9ee7867f282241ed08fa4193e42c0e2",
     ".agents/hooks/remote-path-stop.py": "dd5d66b847f10ffb711209c2af6f9159f2c9a060997602d1dea6dfa531c4d593",

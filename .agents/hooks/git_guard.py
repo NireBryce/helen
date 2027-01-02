@@ -97,6 +97,7 @@ class Command:
         self.substituted = []   # those of `code` that are certain to be commands
         self.decoded = []       # the texts in `$'...'`, without the escapes
         self.redirected = False
+        self.written = []       # the targets of its `>` redirects
         self.feeds_output = False       # whether it has a `>(...)`
         self.in_piped_group = False     # `{ ...; } | sh`
         self.piped = False      # whether the next command reads what it prints
@@ -332,6 +333,8 @@ class Reader:
         start = self.position
         target = self.word()
         sign = re.sub(r"^(?:\d+|\{\w+\})", "", sign)
+        if ">" in sign and sign != "<<<":
+            command.written.append(target.text)
         if sign == "<<<":
             command.data.append(target.text)
         elif sign in ("<<", "<<-"):
@@ -1006,14 +1009,22 @@ def feeds_a_program(commands, kinds, position):
 
 # Subcommands and options of git that run no program which the line names. The list is of
 # what is harmless, so that a command which is not on it counts as able to run a written file.
-HARMLESS = GIT_DATA | {"checkout", "mv", "reset", "restore", "rm", "switch"}
+HARMLESS = GIT_DATA | {"cat-file", "checkout", "for-each-ref", "ls-tree", "merge-base", "mv",
+                       "reflog", "reset", "restore", "rm", "show-ref", "switch", "symbolic-ref"}
 HARMLESS_OPTIONS = {"--bare", "--git-dir", "--literal-pathspecs", "--no-optional-locks",
                     "--no-pager", "--work-tree", "-C", "-P"}
 
 
+def only_lists(git):
+    """Whether it is a `remote` or `worktree` command that only prints what there is."""
+    words = [arg for arg in git.args if not arg.startswith("-")]
+    return (git.name == "remote" and words[:1] in ([], ["get-url"])) \
+        or (git.name == "worktree" and words[:1] == ["list"])
+
+
 def is_harmless(git):
     """Whether a git command is on the list, without an option that names a program."""
-    if git.name not in HARMLESS or any(
+    if git.name not in HARMLESS and not only_lists(git) or any(
             option.text.startswith("-") and option.text.split("=")[0] not in HARMLESS_OPTIONS
             for option in git.options):
         return False
@@ -1029,6 +1040,18 @@ def is_harmless(git):
 GIT_RUNS_FROM = re.compile(r"\.git\b|\.gitconfig\b|\bgit/config\b|\.husky\b|hooks")
 
 
+def written_by(command, kind):
+    """The words of a command that only prints or changes folder which can name a file or a
+    folder that the line writes into."""
+    if kind == "cd":
+        return [word.text for word in command.words[1:]]
+    if kind != "data":
+        return []
+    # `diff`, `tee` and `uniq` can write a file that is one of their words.
+    writes = command.words[0].text in ("diff", "tee", "uniq")
+    return command.written + [word.text for word in command.words[1:] if writes]
+
+
 def substitution_can_run(text, depth):
     """Whether what a `$(...)` holds can run a file that the line writes. It can when that is
     not certain."""
@@ -1036,7 +1059,9 @@ def substitution_can_run(text, depth):
         commands = read_commands(text)
     except Unsure:
         return True
-    kinds = [Line.kind_of(command) for command in commands]
+    # `$(< file)` only reads the file.
+    kinds = ["data" if not command.words and re.fullmatch(r"\s*<(?![<(])[^<>|]+", command.raw)
+             else Line.kind_of(command) for command in commands]
     return "other" in kinds or can_run_written_text(commands, kinds, depth - 1)
 
 
@@ -1050,9 +1075,8 @@ def can_run_written_text(commands, kinds, depth=3):
         or any(depth < 1 or substitution_can_run(text, depth)
                for command in commands for text in command.substituted) \
         or bool(gits) and any(
-            GIT_RUNS_FROM.search(command.raw) for command, kind in zip(commands, kinds)
-            if kind == "cd" or kind == "data" and (
-                command.redirected or command.words[0].text == "tee"))
+            GIT_RUNS_FROM.search(word) for command, kind in zip(commands, kinds)
+            for word in written_by(command, kind))
 
 
 def shell_steps(text, depth=3, printed_runs=False):
@@ -1242,11 +1266,11 @@ class Line:
             return
         self.count = len(commands)
         kinds = [self.kind_of(command) for command in commands]
-        # `exit` runs nothing. It counts as running nothing only in a line without git and
-        # without a substitution, because those can run a file or read the text.
+        # `exit`, `return` and `:` run nothing. They count as running nothing only in a line
+        # without git and without a substitution, because those can run a file or read the text.
         plain = not any(kind == "git" or command.code for command, kind in zip(commands, kinds))
         kinds = ["data" if plain and kind == "other" and command.words and command.words[0].sure
-                 and command.words[0].text == "exit" and not ASSIGNMENT.match(command.raw)
+                 and command.words[0].text in ("exit", "return", ":") and not ASSIGNMENT.match(command.raw)
                  else kind for command, kind in zip(commands, kinds)]
         runs_data = "other" in kinds or can_run_written_text(commands, kinds)
         loose = []
