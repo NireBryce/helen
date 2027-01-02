@@ -811,9 +811,9 @@ UNNAMED = (
 
 # ---- sorting the commands -------------------------------------------------
 
-# Programs that print, search or end the shell, and run nothing that they are given.
+# Programs that print or search, and run nothing that they are given.
 DATA_PROGRAMS = {"[", "basename", "cat", "cmp", "cut", "date", "diff", "dirname", "echo",
-                 "egrep", "exit", "false", "fgrep", "file", "grep", "head", "jq", "ls", "printf",
+                 "egrep", "false", "fgrep", "file", "grep", "head", "jq", "ls", "printf",
                  "pwd", "readlink", "realpath", "rg", "stat", "tail", "tee", "test", "tr",
                  "true", "uniq", "wc"}
 GH_DATA = {"create", "comment", "edit", "view", "list", "close", "diff", "review", "checks"}
@@ -825,7 +825,7 @@ GIT_DATA = {"add", "blame", "branch", "cherry-pick", "commit", "describe", "diff
 
 
 def is_data(command):
-    """Whether a command only prints or searches, or ends the shell."""
+    """Whether a command only prints or searches."""
     words = [word.text for word in command.words]
     if not command.words[0].sure:
         return False
@@ -1169,6 +1169,12 @@ class Line:
             return
         self.count = len(commands)
         kinds = [self.kind_of(command) for command in commands]
+        # `exit` runs nothing. It counts as running nothing only in a line without git and
+        # without a substitution, because those can run a file or read the text.
+        plain = not any(kind == "git" or command.code for command, kind in zip(commands, kinds))
+        kinds = ["data" if plain and kind == "other" and command.words and command.words[0].sure
+                 and command.words[0].text == "exit" and not ASSIGNMENT.match(command.raw)
+                 else kind for command, kind in zip(commands, kinds)]
         runs_data = "other" in kinds
         loose = []
         for position, (command, kind) in enumerate(zip(commands, kinds)):

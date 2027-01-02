@@ -1004,7 +1004,11 @@ class GitGuardPreToolUse(GuardCase):
                      "exit $(git push -f)"):
             with self.subTest(tail):
                 self.assertAsk(self.script, write + tail, "force push")
-        for cmd in ("{ echo 'git push -f'; exit; } | sh",
+        body = "<<'EOF' {}|| exit 1\ngit push -f\nEOF"
+        for cmd in ("cat " + body.format("> >(sh) "), "tee >(bash) " + body.format(""),
+                    write + "git rebase --exec 'sh x.md' main || exit 1",
+                    write + "git commit -m x || exit 1",
+                    "{ echo 'git push -f'; exit; } | sh",
                     "cat <<'EOF' | bash || exit 1\ngit push -f\nEOF"):
             with self.subTest(cmd):
                 self.assertAsk(self.script, cmd, "force push")
