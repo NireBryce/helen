@@ -1169,6 +1169,12 @@ class Line:
             return
         self.count = len(commands)
         kinds = [self.kind_of(command) for command in commands]
+        # `exit` runs nothing. It counts as running nothing only in a line without git and
+        # without a substitution, because those can run a file or read the text.
+        plain = not any(kind == "git" or command.code for command, kind in zip(commands, kinds))
+        kinds = ["data" if plain and kind == "other" and command.words and command.words[0].sure
+                 and command.words[0].text == "exit" and not ASSIGNMENT.match(command.raw)
+                 else kind for command, kind in zip(commands, kinds)]
         runs_data = "other" in kinds
         loose = []
         for position, (command, kind) in enumerate(zip(commands, kinds)):
