@@ -984,24 +984,41 @@ def feeds_a_program(commands, kinds, position):
     return False
 
 
-def starts_a_program(git):
-    """Whether a git command can run a program that the line names or writes."""
-    if git.options or programs_of(git) or git.name in ("config", "filter-branch"):
-        return True
-    return (git.name == "rebase" and git.has("x", "--exec")) \
-        or (git.name == "difftool" and git.has("x", "--extcmd")) \
-        or (git.name == "bisect" and git.args[:1] == ["run"]) \
-        or (git.name == "submodule" and "foreach" in git.args)
+# Subcommands and options of git that run no program which the line names. The list is of
+# what is harmless, so that a command which is not on it counts as able to run a written file.
+HARMLESS = GIT_DATA | {"checkout", "mv", "reset", "restore", "rm", "switch"}
+HARMLESS_OPTIONS = {"--bare", "--git-dir", "--literal-pathspecs", "--no-optional-locks",
+                    "--no-pager", "--work-tree", "-C", "-P"}
+
+
+def is_harmless(git):
+    """Whether a git command is on the list, without an option that names a program."""
+    if git.name not in HARMLESS or any(
+            option.text.startswith("-") and option.text.split("=")[0] not in HARMLESS_OPTIONS
+            for option in git.options):
+        return False
+    names = PROGRAMS.get(git.name)
+    return not (names and any(
+        re.fullmatch(names, flag.split("=")[0])
+        # In a group of letters such as `-nO`, `-O` names the pager of `grep`.
+        or git.name == "grep" and re.match(r"-[^\WABCefm-]*O", flag)
+        for flag in git.flags()))
+
+
+# A file in these places can make git run it, so writing one counts when git runs later.
+GIT_RUNS_FROM = re.compile(r"\.git\b|\.gitconfig\b|\bgit/config\b|\.husky\b|hooks")
 
 
 def can_run_written_text(commands, kinds):
     """Whether something other than a program of its own can run what a heredoc of the line
-    holds: a `>(...)`, a git command that starts a program, or git's own hooks."""
+    holds: a `>(...)`, a git command that is not harmless, or a file that git runs."""
     gits = [Git(command.words[1:]) for command, kind in zip(commands, kinds) if kind == "git"]
     return any(command.feeds_output for command in commands) \
-        or any(map(starts_a_program, gits)) \
-        or bool(gits) and any(re.search(r"\.git\b|hooks", command.raw)
-                              for command, kind in zip(commands, kinds) if kind != "git")
+        or not all(map(is_harmless, gits)) \
+        or bool(gits) and any(
+            GIT_RUNS_FROM.search(command.raw) for command, kind in zip(commands, kinds)
+            if kind == "cd" or kind == "data" and (
+                command.redirected or command.words[0].text == "tee"))
 
 
 def shell_steps(text, depth=3, printed_runs=False):
