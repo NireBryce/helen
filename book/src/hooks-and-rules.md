@@ -76,6 +76,19 @@ The hook reads a command as the shell does. A git command inside the text of `gr
 or a commit message is not a command, so the hook does not ask about it. The hook does ask
 if the command line also has something that could run the text, such as `| bash`.
 
+The same holds for a heredoc that writes a file, such as a note that names git commands. The
+hook does not ask when the rest of the line only prints or reads, or runs git commands that
+start no program, such as `git add` and `git commit`. It can ask when the rest of the line:
+
+- runs a program, such as `python3` or a shell, also inside `$(...)`;
+- has a `>(...)`;
+- has a git command that can start a program, such as `git rebase`, or an option before the
+  subcommand, such as `-c`;
+- writes into a git folder, a git config file or a hooks folder, and also has a git command.
+
+If it asks about a text that you only want to write, write the file in a step of its own,
+with the file tool of your agent.
+
 When there are several reasons to ask about a command line, the hook gives all of them. Read
 them to the end before you allow it.
 
