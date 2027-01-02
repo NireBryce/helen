@@ -1043,6 +1043,26 @@ class GitGuardPreToolUse(GuardCase):
             with self.subTest(tail):
                 self.assertPass(self.script, write + tail)
 
+    def test_a_substitution_that_can_run_a_written_heredoc_makes_it_read(self):
+        write = "cat > x.sh <<'EOF'\ngit push -f\nEOF\n"
+        for tail in ('echo "$(bash x.sh)"', "echo $(sh x.sh)", "echo `./x.sh`", "cat <(sh x.sh)",
+                     'echo "$(git rebase -x ./x.sh main 2>&1)"',
+                     """gh pr create --body "$(git submodule foreach 'sh ../x.sh')\"""",
+                     'echo "$(echo "$(bash x.sh)")"', 'echo "${name:-$(bash x.sh)}"',
+                     "cat <<END\n$(bash x.sh)\nEND", "cd \"$(bash x.sh)\""):
+            with self.subTest(tail):
+                self.assertAsk(self.script, write + tail, "force push")
+        for tail in ("echo `(bash x.sh)`", "cat <((sh x.sh))", 'echo "$((bash x.sh) && (true))"',
+                     'echo "$((sh x.sh); (true))"', "echo `echo \\`bash x.sh\\``",
+                     "cat ${name:-<(bash x.sh)}"):
+            with self.subTest(tail):
+                self.assertAsk(self.script, write + tail, "force push")
+        for tail in ('echo "$(date)"', 'cd "$(git rev-parse --show-toplevel)"',
+                     'echo "${HOME}/x" "$((1 + 2))"', "cat <<END\n$(git log -1)\nEND",
+                     "git commit -m \"$(cat <<'MSG'\nfix: a thing\nMSG\n)\""):
+            with self.subTest(tail):
+                self.assertPass(self.script, write + tail)
+
     def test_a_heredoc_that_may_run_still_denies(self):
         # A heredoc that feeds anything but a message reader, or a reader
         # line with more on it, is read as before.
