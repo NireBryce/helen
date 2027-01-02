@@ -811,9 +811,9 @@ UNNAMED = (
 
 # ---- sorting the commands -------------------------------------------------
 
-# Programs that print or search, and run nothing that they are given.
+# Programs that print, search or end the shell, and run nothing that they are given.
 DATA_PROGRAMS = {"[", "basename", "cat", "cmp", "cut", "date", "diff", "dirname", "echo",
-                 "egrep", "false", "fgrep", "file", "grep", "head", "jq", "ls", "printf",
+                 "egrep", "exit", "false", "fgrep", "file", "grep", "head", "jq", "ls", "printf",
                  "pwd", "readlink", "realpath", "rg", "stat", "tail", "tee", "test", "tr",
                  "true", "uniq", "wc"}
 GH_DATA = {"create", "comment", "edit", "view", "list", "close", "diff", "review", "checks"}
@@ -825,7 +825,7 @@ GIT_DATA = {"add", "blame", "branch", "cherry-pick", "commit", "describe", "diff
 
 
 def is_data(command):
-    """Whether a command only prints or searches."""
+    """Whether a command only prints or searches, or ends the shell."""
     words = [word.text for word in command.words]
     if not command.words[0].sure:
         return False

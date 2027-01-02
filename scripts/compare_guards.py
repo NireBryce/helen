@@ -130,7 +130,10 @@ WRAPPERS = ("%s", "%s", "bash -c '%s'", 'bash -c "%s"', "bash <<EOF\n%s\nEOF",
             "find . -exec %s \\;", 'X="cd .; %s"; eval "$X"', 'export X="true; %s"; make',
             # For shell_vars.py and heredoc_data.py.
             "t={dirty}\n%s", "t={clean}; %s", "bash <<'EOF'\n%s\nEOF",
-            "git commit -F - <<'EOF'\n%s\nEOF", "just agent commit -- f <<'EOF'\n%s\nEOF")
+            "git commit -F - <<'EOF'\n%s\nEOF",
+            # A heredoc that is written to a file, which a later command can run or not.
+            "cat > f <<'EOF'\n%s\nEOF\ncd . || exit 1", "cat > f <<'EOF'\n%s\nEOF\nbash f || exit 1",
+            "{ cat <<'EOF'; exit; } | sh\n%s\nEOF", "just agent commit -- f <<'EOF'\n%s\nEOF")
 
 
 def git_command(choose):

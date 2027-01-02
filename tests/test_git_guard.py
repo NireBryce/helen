@@ -994,6 +994,21 @@ class GitGuardPreToolUse(GuardCase):
             self.assertIsNone(run_guard(self.script, bash_payload(cmd, repo)),
                               cmd)
 
+    def test_exit_after_a_heredoc_runs_nothing_of_it(self):
+        write = "cat > x.md <<'EOF'\nDocs for `git push -f` here.\nEOF\n"
+        for tail in ("cd . || exit 1", "cd . || exit", "exit 0"):
+            with self.subTest(tail):
+                self.assertPass(self.script, write + tail)
+        # A program that can run the file still makes the guard read the text.
+        for tail in ("bash x.md", "bash x.md || exit 1", "cd . || exit 1\n./x.md",
+                     "exit $(git push -f)"):
+            with self.subTest(tail):
+                self.assertAsk(self.script, write + tail, "force push")
+        for cmd in ("{ echo 'git push -f'; exit; } | sh",
+                    "cat <<'EOF' | bash || exit 1\ngit push -f\nEOF"):
+            with self.subTest(cmd):
+                self.assertAsk(self.script, cmd, "force push")
+
     def test_a_heredoc_that_may_run_still_denies(self):
         # A heredoc that feeds anything but a message reader, or a reader
         # line with more on it, is read as before.
