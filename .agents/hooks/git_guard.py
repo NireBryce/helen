@@ -96,6 +96,7 @@ class Command:
         self.code = []          # what the shell runs for it: `$(...)`, `<(...)`
         self.decoded = []       # the texts in `$'...'`, without the escapes
         self.redirected = False
+        self.feeds_output = False       # whether it has a `>(...)`
         self.in_piped_group = False     # `{ ...; } | sh`
         self.piped = False      # whether the next command reads what it prints
         self.alone = True       # false in a pipe, a group, a loop or the background
@@ -346,6 +347,7 @@ class Reader:
         while self.position < len(text):
             sign = text[self.position]
             if text.startswith(("<(", ">("), self.position):
+                self.command.feeds_output |= sign == ">"
                 self.position += 1
                 self.substitution()
                 sure = False
@@ -982,6 +984,26 @@ def feeds_a_program(commands, kinds, position):
     return False
 
 
+def starts_a_program(git):
+    """Whether a git command can run a program that the line names or writes."""
+    if git.options or programs_of(git) or git.name in ("config", "filter-branch"):
+        return True
+    return (git.name == "rebase" and git.has("x", "--exec")) \
+        or (git.name == "difftool" and git.has("x", "--extcmd")) \
+        or (git.name == "bisect" and git.args[:1] == ["run"]) \
+        or (git.name == "submodule" and "foreach" in git.args)
+
+
+def can_run_written_text(commands, kinds):
+    """Whether something other than a program of its own can run what a heredoc of the line
+    holds: a `>(...)`, a git command that starts a program, or git's own hooks."""
+    gits = [Git(command.words[1:]) for command, kind in zip(commands, kinds) if kind == "git"]
+    return any(command.feeds_output for command in commands) \
+        or any(map(starts_a_program, gits)) \
+        or bool(gits) and any(re.search(r"\.git\b|hooks", command.raw)
+                              for command, kind in zip(commands, kinds) if kind != "git")
+
+
 def shell_steps(text, depth=3, printed_runs=False):
     """The `cd` and git commands in a text, read as the shell reads it. None of them is
     certain. `printed_runs` is whether another program can run what the text prints."""
@@ -1175,7 +1197,7 @@ class Line:
         kinds = ["data" if plain and kind == "other" and command.words and command.words[0].sure
                  and command.words[0].text == "exit" and not ASSIGNMENT.match(command.raw)
                  else kind for command, kind in zip(commands, kinds)]
-        runs_data = "other" in kinds
+        runs_data = "other" in kinds or can_run_written_text(commands, kinds)
         loose = []
         for position, (command, kind) in enumerate(zip(commands, kinds)):
             runs = feeds_a_program(commands, kinds, position)

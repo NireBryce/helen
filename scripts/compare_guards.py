@@ -135,6 +135,9 @@ WRAPPERS = ("%s", "%s", "bash -c '%s'", 'bash -c "%s"', "bash <<EOF\n%s\nEOF",
             "cat > f <<'EOF'\n%s\nEOF\ncd . || exit 1", "cat > f <<'EOF'\n%s\nEOF\nbash f || exit 1",
             "cat > f <<'EOF'\n%s\nEOF\ngit rebase --exec 'sh f' main || exit 1",
             "cat > f <<'EOF'\n%s\nEOF\ngit commit -m x || exit 1",
+            "cat > f <<'EOF'\n%s\nEOF\ngit rebase -x ./f main", "cat > f <<'EOF'\n%s\nEOF\ngit bisect run ./f",
+            "cat > .git/hooks/pre-commit <<'EOF'\n%s\nEOF\ngit commit -m x",
+            "tee >(bash) <<'EOF'\n%s\nEOF", "cat <<'EOF' > >(sh)\n%s\nEOF",
             # A heredoc that a shell gets through a pipe or a substitution.
             "{ cat <<'EOF'; exit; } | sh\n%s\nEOF", "tee >(bash) <<'EOF' || exit 1\n%s\nEOF",
             "cat <<'EOF' > >(sh) || exit 1\n%s\nEOF")
