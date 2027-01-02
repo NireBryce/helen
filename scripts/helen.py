@@ -240,7 +240,7 @@ from pathlib import Path
 
 # The version of everything that helen shares, and its day. `scripts/stamp.py update`
 # changes both, and CI fails when a shared file changed and they did not.
-VERSION = "0.3.20"
+VERSION = "0.3.21"
 VERSION_DATE = "2027-01-01"
 
 CONFIG_DIRS = (".helen", ".agents/.helen")

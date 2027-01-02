@@ -1013,6 +1013,36 @@ class GitGuardPreToolUse(GuardCase):
             with self.subTest(cmd):
                 self.assertAsk(self.script, cmd, "force push")
 
+    def test_a_heredoc_that_a_substitution_or_git_can_run_is_read(self):
+        body = "<<'EOF'{}\ngit push -f\nEOF"
+        write = "cat > x.sh " + body.format("") + "\n"
+        for cmd in ("cat " + body.format(" > >(sh)"), "tee >(bash) " + body.format(""),
+                    write + "git rebase --exec 'sh x.sh' main",
+                    write + "git rebase -x ./x.sh main",
+                    write + "git submodule foreach 'sh ../x.sh'",
+                    write + "git bisect run ./x.sh",
+                    write + "git -c alias.z='!sh x.sh' z",
+                    write + "git config alias.z '!sh x.sh' && git z",
+                    "cat > .git/hooks/pre-commit " + body.format("") + "\ngit commit -m x",
+                    "cat > .husky/pre-commit " + body.format("") + "\ngit commit -m x",
+                    "cat > ~/.gitconfig " + body.format("") + "\ngit status",
+                    "cd .git/hooks && cat > pre-commit " + body.format("") + "\ngit commit -m x",
+                    write + "git fetch --upload-pack=./x.sh origin",
+                    write + "git push --receive-pack=./x.sh",
+                    write + "git grep -O./x.sh foo",
+                    write + "git ls-remote --upload-pack=./x.sh .",
+                    write + "git clone -u ./x.sh . ../clone",
+                    write + "git pull --upload-pack=./x.sh",
+                    write + "git rebase main",
+                    write + "git some-alias"):
+            with self.subTest(cmd):
+                self.assertAsk(self.script, cmd, "force push")
+        for tail in ("git add x.sh && git commit -m x", "git commit -F x.sh", "git status",
+                     "git --no-pager diff --stat", "git log -1 && git push -u origin feat/x",
+                     "git switch -c feat/x && git add x.sh", "ls .agents/hooks && git status"):
+            with self.subTest(tail):
+                self.assertPass(self.script, write + tail)
+
     def test_a_heredoc_that_may_run_still_denies(self):
         # A heredoc that feeds anything but a message reader, or a reader
         # line with more on it, is read as before.
