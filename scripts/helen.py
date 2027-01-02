@@ -240,7 +240,7 @@ from pathlib import Path
 
 # The version of everything that helen shares, and its day. `scripts/stamp.py update`
 # changes both, and CI fails when a shared file changed and they did not.
-VERSION = "0.3.19"
+VERSION = "0.3.20"
 VERSION_DATE = "2027-01-01"
 
 CONFIG_DIRS = (".helen", ".agents/.helen")
@@ -4230,11 +4230,60 @@ def cmd_portals_decide(args):
 
 # ---- the command line -------------------------------------------------
 
+# The description that --help prints for the command of each kind, and what a part of
+# one says beyond the sentences that every kind's parts share. A kind that is not here,
+# as one that only a newer helen has, gets the plain sentence for its command.
+KIND_ABOUT = {
+    "actions": "Compare, write and check the workflows that `config.toml` lists. They go "
+               "in .github/workflows/, and sync sets the versions of the actions that "
+               "they use.",
+    "templates": "Compare, write and check the templates of pull requests and issues. "
+                 "Each file says where it goes with a line `#: path: `, and the forms that "
+                 "are not listed stay as they are.",
+    "hooks": "Compare, write and check the hooks of Claude Code. sync writes the scripts "
+             "into .agents/hooks/, and adds what runs them to `.claude/settings.json`, and "
+             "takes the entry out again with the script.",
+    "rules": "Compare, write and check the rules of Claude Code. They go into "
+             ".claude/rules/helen/, beside your rules, and never over them.",
+    "checks": "Compare, write and check the check scripts. They go into "
+              "`.agents/checks/`, for your CI, git hooks or recipes to run; sync runs "
+              "none of them.",
+    "portals": "Compare, write and check the portals that `AGENTS.md` is compiled from. "
+               "They are helen's shared portals and your local ones, and sync copies the "
+               "shared ones to `portals/shared/`.",
+}
+PART_NOTES = {
+    ("actions", "sync"): "It never changes a setting or a secret on GitHub: it prints "
+                         "what is left to do there.",
+    ("checks", "sync"): "It names each file elsewhere in the repository that has the name "
+                        "of one of these checks, because such a file is often an older "
+                        "copy.",
+    ("portals", "compare"): "It prints each passage that would be lost, and each new "
+                            "finding.",
+    ("portals", "sync"): "It compiles `AGENTS.md` from them. When your text of a rule and "
+                         "helen's differ, it keeps yours and prints a finding, for "
+                         "`portals decide` to settle.",
+}
+
+
 def add_kind(commands, kind):
     """The command line of one kind of file."""
-    parts = commands.add_parser(
-        kind.name, help=f"compare, write and check {kind.word}s"
-        ).add_subparsers(dest="part", required=True)
+    parent = commands.add_parser(
+        kind.name, help=f"compare, write and check {kind.word}s",
+        description=KIND_ABOUT.get(kind.name, f"Compare, write and check {kind.word}s."))
+    parts = parent.add_subparsers(dest="part", required=True)
+    about = {
+        "list": f"Print helen's {kind.word}s, with their settings and defaults. It works "
+                "only in a helen checkout, and writes nothing.",
+        "compare": "Print what sync would change, and change nothing. For a file that "
+                   "helen did not write, it also prints a key; sync changes such a file "
+                   "only with `--seen KEY`.",
+        "sync": f"Write the {kind.word}s that `config.toml` lists, and remove the ones "
+                "that sync wrote before and that are no longer listed. It refuses to "
+                "overwrite a file that was edited, unless `--force`.",
+        "check": f"Do the part of helen.py check that is about the {kind.word}s. It "
+                 "changes nothing and uses no network.",
+    }
     made, portals = {}, kind.name == "portals"
     for name, function, text in (
             ("list", cmd_offer, f"list this checkout's {kind.word}s"),
@@ -4243,7 +4292,10 @@ def add_kind(commands, kind):
             ("sync", cmd_portals_sync if portals else cmd_write,
              f"write the configured {kind.word}s"),
             ("check", cmd_verify, f"check the {kind.word}s")):
-        made[name] = parts.add_parser(name, help=text)
+        description = about[name]
+        if (kind.name, name) in PART_NOTES:
+            description += " " + PART_NOTES[(kind.name, name)]
+        made[name] = parts.add_parser(name, help=text, description=description)
         several = name in ("compare", "check")
         made[name].set_defaults(
             run=each_repository(function) if several else function, kind=kind)
@@ -4266,26 +4318,49 @@ def add_kind(commands, kind):
     made["sync"].add_argument("--seen", metavar="KEY",
                               help="the key that compare printed")
     if portals:
-        deciding = parts.add_parser("decide", help="settle a finding of sync")
+        deciding = parts.add_parser(
+            "decide", help="settle a finding of sync",
+            description="Settle a finding that portals sync printed, and compile "
+                        "`AGENTS.md` again. `take-helen` takes helen's text and deletes "
+                        "your file, which has to be committed first; `to-helen` keeps "
+                        "yours, and you open a pull request to helen with it; `local` "
+                        "keeps yours for this repository; `setting` is for the case where "
+                        "only a value differs, and you set it in `config.toml`. A decision "
+                        "holds until one of the two texts changes.")
         deciding.add_argument("name", help="the portal or rule, as the finding names it")
-        deciding.add_argument("choice", choices=list(CHOICES))
+        deciding.add_argument("choice", choices=list(CHOICES),
+                              help="what to do with your text")
         deciding.add_argument("--repo", default=".", help="the repository")
         deciding.set_defaults(run=cmd_portals_decide, kind=kind)
 
 
-def main(argv=None):
+def build_parser():
+    """The command line of helen.py. Every command describes itself in --help."""
     parser = argparse.ArgumentParser(prog="helen.py",
                                      description=__doc__.split("\n\n")[0])
     commands = parser.add_subparsers(dest="command", required=True)
-    listing = commands.add_parser("list", help="list this checkout's skills")
+    listing = commands.add_parser(
+        "list", help="list this checkout's skills",
+        description="Print each skill of this helen checkout: its name, the path of its "
+                    "SKILL.md, and its description. It works only in a helen checkout, and "
+                    "writes nothing.")
     listing.set_defaults(run=cmd_list)
     adding = commands.add_parser(
-        "add", help="list one more skill, remove the old copy, and sync")
+        "add", help="list one more skill, remove the old copy, and sync",
+        description="Add a skill to the list in `config.toml`, remove your repository's "
+                    "skill of the same name, and run sync. It refuses to remove your skill "
+                    "if the skill has uncommitted changes, or if it can be newer than "
+                    "helen's. When add refuses, it has changed nothing.")
     adding.add_argument("skill", help="the name of one of helen's skills")
     adding.add_argument("--force", action="store_true",
                         help="replace a skill that is newer, and edited copies")
     adding.set_defaults(run=cmd_add)
-    syncing = commands.add_parser("sync", help="copy the configured skills in")
+    syncing = commands.add_parser(
+        "sync", help="copy the configured skills in",
+        description="Copy the skills that `config.toml` lists, and link them into "
+                    "`.agents/skills/`. It links `.claude/skills` to that folder too, when "
+                    "nothing is at that path. It refuses to overwrite a copy that was "
+                    "edited, or to replace a skill with an older version, unless `--force`.")
     syncing.add_argument("--force", action="store_true",
                          help="overwrite edited copies, and newer ones")
     syncing.add_argument("--all", action="store_true",
@@ -4298,13 +4373,22 @@ def main(argv=None):
                              help="move to the commit `ref` names now")
         command.add_argument("--from", dest="source_dir", metavar="DIR",
                              help="copy from this local helen checkout")
-    check = commands.add_parser("check", help="check the copies and links")
+    check = commands.add_parser(
+        "check", help="check the copies and links",
+        description="Report each problem with the copies, the links, the extensions, and "
+                    "the workflows, templates, hooks, rules, checks and portals from helen. "
+                    "It prints the open findings about portals too, which are no problem. "
+                    "It changes nothing and uses no network.")
     check.add_argument("--repo", action="append",
                        help="the repository to check; repeat it for more")
     check.set_defaults(run=each_repository(cmd_check))
     for kind in KINDS.values():
         add_kind(commands, kind)
-    args = parser.parse_args(argv)
+    return parser
+
+
+def main(argv=None):
+    args = build_parser().parse_args(argv)
     for name in list(os.environ):
         # A git hook exports these, and they would redirect every git call.
         if name in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE",
