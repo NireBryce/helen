@@ -58,5 +58,5 @@ it missed, add the part that was missing, such as an option, to the lists at the
 `scripts/compare_guards.py`. A new rule of the guard needs a command in `SUBCOMMANDS`. `tests/test_compare_guards.py` plants mistakes in the guard, and
 checks that the script finds them.
 
-See also: [developing helen](developing.md) · [lessons learned](lessons-learned.md) ·
+See also: [how `git-guard` works](git-guard.md) · [developing helen](developing.md) · [lessons learned](lessons-learned.md) ·
 [changing helen](00-INDEX.md)

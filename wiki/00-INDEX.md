@@ -45,6 +45,7 @@ Find your task in this table, and read the page next to it:
 | Add a workflow, a template, a hook, a rule, a check or a portal to helen | [internals/adding-a-shared-file.md](internals/adding-a-shared-file.md) |
 | Understand the lines that start with `#:` | [internals/setting-lines.md](internals/setting-lines.md) |
 | Write or change a script of a skill | [internals/writing-a-script.md](internals/writing-a-script.md) |
+| Change `git-guard`, or find out why it asked | [internals/git-guard.md](internals/git-guard.md) |
 | Find a function in `helen.py` | [internals/how-helen-py-works.md](internals/how-helen-py-works.md) |
 | Run the tests (`python3 scripts/tests.py`), or see what CI runs | [internals/developing.md](internals/developing.md) |
 | Find the reason for a design decision | [internals/design-notes.md](internals/design-notes.md) |
